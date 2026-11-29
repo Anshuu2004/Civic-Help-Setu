@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { CheckSquare, Square } from 'lucide-react';
 import {
   CHECKLIST_STORAGE_KEY,
@@ -38,6 +38,10 @@ const Checklist = ({ items = [], checklistId, label = 'Checklist', requirements 
     session.getState
   );
 
+  // Remember which session asked, so the question does not carry over to
+  // another checklist or account.
+  const [confirmingFor, setConfirmingFor] = useState(null);
+
   useEffect(() => {
     const onStorage = (event) => {
       if (event.key === null || event.key === CHECKLIST_STORAGE_KEY) {
@@ -50,6 +54,12 @@ const Checklist = ({ items = [], checklistId, label = 'Checklist', requirements 
 
   const done = items.filter((item) => checked.includes(item)).length;
   const blocked = status === 'conflict';
+  const canReset = done > 0 && !blocked;
+  const confirming = canReset && confirmingFor === session;
+  const resetProgress = () => {
+    session.deleteChecklistData();
+    setConfirmingFor(null);
+  };
   const summary = requirements
     ? summarizeRequirementProgress(items, checked, requirements)
     : null;
@@ -112,6 +122,24 @@ const Checklist = ({ items = [], checklistId, label = 'Checklist', requirements 
       <p className="cl-status" role="status" aria-live="polite">
         {STATUS_TEXT[status] || ''}
       </p>
+
+      {canReset && !confirming && (
+        <button type="button" className="btn btn-secondary" onClick={() => setConfirmingFor(session)}>
+          Reset progress
+        </button>
+      )}
+
+      {confirming && (
+        <div className="cl-actions" role="group" aria-label="Confirm reset">
+          <span>Clear all ticks on this checklist?</span>
+          <button type="button" className="btn btn-secondary" onClick={resetProgress}>
+            Yes, reset
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => setConfirmingFor(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
 
       {status === 'error' && (
         <div className="cl-alert cl-alert-error" role="alert">
