@@ -95,6 +95,7 @@ const NoticeOrderExplainerWorkspace = lazy(() => import('./pages/NoticeOrderExpl
 const CaregiverChecklistWorkspace = lazy(() => import('./pages/CaregiverChecklistWorkspace'));
 const SeniorProxyAssistanceWorkspace = lazy(() => import('./pages/SeniorProxyAssistanceWorkspace'));
 const MgnregaEvidenceWorkspace = lazy(() => import('./pages/MgnregaEvidenceWorkspace'));
+const GuidedChecklistBuilderPage = lazy(() => import('./pages/GuidedChecklistBuilderPage'));
 const PmKisanExceptionGuideWorkspace = lazy(() => import('./pages/PmKisanExceptionGuideWorkspace'));
 const SchemeRenewalCalendarWorkspace = lazy(() => import('./pages/SchemeRenewalCalendarWorkspace'));
 const ServiceAvailabilityStatusPage = lazy(() => import('./pages/ServiceAvailabilityStatusPage'));
@@ -284,6 +285,7 @@ function AppRoot() {
 
                             {/* Public service journey benchmark and open evaluation dataset */}
                             <Route path="/journey-benchmark" element={<JourneyBenchmarkPage />} />
+                            <Route path="/checklist-builder" element={<GuidedChecklistBuilderPage />} />
                             <Route path="/benchmark" element={<JourneyBenchmarkPage />} />
                             <Route path="/knowledge-graph" element={<KnowledgeGraphQueryWorkspace />} />
                             <Route path="/knowledge-graph-query" element={<KnowledgeGraphQueryWorkspace />} />
