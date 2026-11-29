@@ -83,6 +83,7 @@ const CommunityFacilityDirectory = lazy(() => import('./pages/CommunityFacilityD
 const RoadSafetyDashboard = lazy(() => import('./pages/RoadSafetyDashboard'));
 const UpSchoolZoneSafetyAudit = lazy(() => import('./pages/UpSchoolZoneSafetyAudit'));
 const LibraryDirectory = lazy(() => import('./pages/LibraryDirectory'));
+const MultilingualGlossaryPage = lazy(() => import('./pages/MultilingualGlossaryPage'));
 const TransitConcessionsDirectory = lazy(() => import('./pages/TransitConcessionsDirectory'));
 const WaterTankerTracker = lazy(() => import('./pages/WaterTankerTracker'));
 const AddressChangePlanner = lazy(() => import('./pages/AddressChangePlanner'));
@@ -315,6 +316,7 @@ function AppRoot() {
                             <Route path="/procurement-analytics" element={<OpenContractingWorkspace />} />
                             <Route path="/open-contracting/:id" element={<OpenContractingWorkspace />} />
                             <Route path="/community-facilities" element={<CommunityFacilityDirectory />} />
+                            <Route path="/glossary" element={<MultilingualGlossaryPage />} />
                             <Route path="/facility-directory" element={<CommunityFacilityDirectory />} />
                             <Route path="/neighbourhood-resource-exchange" element={<ResourceExchangePage />} />
                             <Route path="/water-tanker" element={<WaterTankerTracker />} />

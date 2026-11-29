@@ -6,6 +6,8 @@
  * in Indian public service applications.
  */
 
+import { getAllTranslationMemory } from './civicTranslationMemory.js';
+
 export const CIVIC_GLOSSARY = [
   {
     id: 'affidavit',
