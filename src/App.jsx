@@ -49,6 +49,7 @@ const TemporalPolicyWorkspace = lazy(() => import('./pages/TemporalPolicyWorkspa
 const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
+const ServiceArchiveRestoreWorkspace = lazy(() => import('./pages/ServiceArchiveRestoreWorkspace'));
 const CatalogChangeReasonWorkspace = lazy(() => import('./pages/CatalogChangeReasonWorkspace'));
 const RoleScopedCatalogPermissionsWorkspace = lazy(() => import('./pages/RoleScopedCatalogPermissionsWorkspace'));
 const StaleServiceReviewQueueWorkspace = lazy(() => import('./pages/StaleServiceReviewQueueWorkspace'));
@@ -447,6 +448,8 @@ function AppRoot() {
                             <Route path="/track" element={<Track />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
+                            <Route path="/service-archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
+                            <Route path="/archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
                             <Route path="/catalog-change-reason" element={<CatalogChangeReasonWorkspace />} />
                             <Route path="/change-reason" element={<CatalogChangeReasonWorkspace />} />
                             <Route path="/role-scoped-catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
