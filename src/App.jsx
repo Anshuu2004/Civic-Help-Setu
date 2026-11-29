@@ -94,6 +94,7 @@ const SeniorProxyAssistanceWorkspace = lazy(() => import('./pages/SeniorProxyAss
 const MgnregaEvidenceWorkspace = lazy(() => import('./pages/MgnregaEvidenceWorkspace'));
 const PmKisanExceptionGuideWorkspace = lazy(() => import('./pages/PmKisanExceptionGuideWorkspace'));
 const SchemeRenewalCalendarWorkspace = lazy(() => import('./pages/SchemeRenewalCalendarWorkspace'));
+const OfficialUrlValidatorWorkspace = lazy(() => import('./pages/OfficialUrlValidatorWorkspace'));
 const RentalTransitionWorkspace = lazy(() => import('./pages/RentalTransitionWorkspace'));
 const CitizenDraftSyncWorkspace = lazy(() => import('./pages/CitizenDraftSyncWorkspace'));
 const CivicDataApi = lazy(() => import('./pages/CivicDataApi'));
@@ -352,6 +353,8 @@ function AppRoot() {
                             <Route path="/notice-explainer" element={<NoticeOrderExplainerWorkspace />} />
                             <Route path="/order-explainer" element={<NoticeOrderExplainerWorkspace />} />
                             <Route path="/caregiver-checklist" element={<CaregiverChecklistWorkspace />} />
+                            <Route path="/official-url-validator" element={<OfficialUrlValidatorWorkspace />} />
+                            <Route path="/url-validator" element={<OfficialUrlValidatorWorkspace />} />
                             <Route path="/household-checklists" element={<CaregiverChecklistWorkspace />} />
                             <Route path="/senior-proxy" element={<SeniorProxyAssistanceWorkspace />} />
                             <Route path="/proxy-assistance" element={<SeniorProxyAssistanceWorkspace />} />
