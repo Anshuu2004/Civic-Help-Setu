@@ -1,0 +1,81 @@
+/**
+ * api/_lib/handlers/performance-budget-checks.js
+ *
+ * Application Performance Budget and Regression Checks API (#1588).
+ *
+ * Enforces:
+ *   - Public/authenticated budget listing & regression evaluation (GET /budgets, POST /check)
+ *   - Admin/maintainer authorization on budget updates & audit logs (401/403)
+ *   - Zero-PII & numeric validation (400)
+ *   - Rate limiting (429)
+ */
+
+import { createRateLimiter } from '../abuseGuard.js';
+import {
+  listPerformanceBudgets,
+  evaluatePerformanceRegression,
+  updatePerformanceBudget,
+  getPerformanceBudgetAuditLog,
+  hasForbiddenPII,
+} from '../../../src/services/performanceBudgetService.js';
+
+const limiter = createRateLimiter({ limit: 40, windowMs: 60_000 });
+
+const memoryMap = new Map();
+const serverStorage = {
+  getItem: (k) => (memoryMap.has(k) ? memoryMap.get(k) : null),
+  setItem: (k, v) => memoryMap.set(k, String(v)),
+  removeItem: (k) => memoryMap.delete(k),
+};
+
+function getActor(req) {
+  const id = req.user?.id || req.headers?.['x-user-id'] || null;
+  const role = req.user?.role || req.headers?.['x-user-role'] || 'citizen';
+  return { actorId: id ? String(id).trim() : null, role: String(role).trim() };
+}
+
+export default async function handler(req, res) {
+  const clientIp = req.headers?.['x-forwarded-for'] || 'local';
+  const rate = limiter.take(clientIp);
+  if (!rate.allowed) {
+    return res.status(429).json({ error: 'rate_limit_exceeded', message: 'Too many requests.' });
+  }
+
+  const { actorId, role } = getActor(req);
+  const url = String(req.url || '/');
+  const path = url.split('?')[0];
+  const body = req.body || {};
+
+  if (hasForbiddenPII(body)) {
+    return res.status(400).json({ error: 'pii_rejected', message: 'Sensitive PII is forbidden.' });
+  }
+
+  if (req.method === 'GET' && path.endsWith('/budgets')) {
+    return res.status(200).json({ ok: true, budgets: listPerformanceBudgets(serverStorage) });
+  }
+
+  if (req.method === 'POST' && path.endsWith('/check')) {
+    const result = evaluatePerformanceRegression({
+      measurements: body.measurements,
+      baselineMeasurements: body.baselineMeasurements || {},
+      storage: serverStorage,
+    });
+    return res.status(result.ok ? 200 : result.code || 400).json(result);
+  }
+
+  if (!actorId) {
+    return res.status(401).json({ error: 'unauthorized', message: 'Authentication required.' });
+  }
+
+  if (req.method === 'POST' && path.endsWith('/budgets')) {
+    const result = updatePerformanceBudget({ ...body, actorId, role, storage: serverStorage });
+    return res.status(result.ok ? 200 : result.code || 400).json(result);
+  }
+
+  if (req.method === 'GET' && path.endsWith('/audit-log')) {
+    const result = getPerformanceBudgetAuditLog({ actorId, role, storage: serverStorage });
+    return res.status(result.ok ? 200 : result.code || 400).json(result);
+  }
+
+  return res.status(405).json({ error: 'method_not_allowed' });
+}
