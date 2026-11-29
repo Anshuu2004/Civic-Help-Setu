@@ -1376,6 +1376,9 @@ const Navbar = ({ initialOpen = false, defaultOpen } = {}) => {
                 activeTarget: '/rbi-banking-workspace',
                 label: t('nav.rbiBanking', 'RBI Banking Ombudsman'),
                 icon: Landmark
+              })}
+
+              {renderNavLink({
                 to: '/traffic-echallan-workspace',
                 activeTarget: '/traffic-echallan-workspace',
                 label: t('nav.trafficChallan', 'E-Challan Dispute'),
