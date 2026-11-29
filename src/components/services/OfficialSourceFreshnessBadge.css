@@ -1,0 +1,114 @@
+.osfb-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  margin-top: 0.5rem;
+}
+
+.osfb-current {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.osfb-current .osfb-icon,
+.osfb-current .osfb-status-label {
+  color: #16a34a;
+}
+
+.osfb-stale {
+  border-color: #fef08a;
+  background: #fefce8;
+}
+
+.osfb-stale .osfb-icon,
+.osfb-stale .osfb-status-label {
+  color: #ca8a04;
+}
+
+.osfb-expired,
+.osfb-unverified {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.osfb-expired .osfb-icon,
+.osfb-expired .osfb-status-label,
+.osfb-unverified .osfb-icon,
+.osfb-unverified .osfb-status-label {
+  color: #dc2626;
+}
+
+.osfb-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.osfb-header-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.osfb-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.osfb-days-count {
+  font-size: 0.7rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.osfb-source-details {
+  display: flex;
+  align-items: center;
+}
+
+.osfb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.osfb-link:hover {
+  text-decoration: underline;
+}
+
+.osfb-no-link {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.osfb-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.osfb-action-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
