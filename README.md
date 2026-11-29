@@ -70,6 +70,8 @@ Understand service eligibility, requirements, application steps, and other relev
 
 Use **Copy instructions** under **How to apply** for a plain-text summary of the service's steps, document requirements, jurisdiction (when verified), and official sources. If automatic copying is unavailable, the page selects a read-only text area so you can copy manually. This summary uses public service details only; saved notes, assessment answers, and vault data are not included. Always verify current requirements with the official source.
 
+On **Appointment preparation** (`/appointment-prep`), use the service checklist and local document naming helper to prepare clearly named PDF/JPG/PNG copies. Files remain in the browser and are not uploaded to Civic Help Setu; government portal requirements must be checked at the linked official source. See [the document naming helper guide](docs/appointment-document-naming-helper.md).
+
 ### ❤️ 4. Saved Services
 
 Save useful services for convenient access and revisit important information when needed.

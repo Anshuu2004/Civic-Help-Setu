@@ -5,7 +5,7 @@ import AppointmentPrepChecklistPage from './AppointmentPrepChecklistPage.jsx';
 describe('AppointmentPrepChecklistPage', () => {
   it('renders the service picker, checklist, progress and source note', () => {
     const html = renderToStaticMarkup(<AppointmentPrepChecklistPage />);
-    for (const text of ['Service', 'Original:', 'packed', 'Clear ticks', 'Last verified']) {
+    for (const text of ['Service', 'Original:', 'packed', 'Clear ticks', 'Last verified', 'Name a document file', 'Files are read only in this browser']) {
       expect(html).toContain(text);
     }
   });
