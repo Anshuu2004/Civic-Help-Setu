@@ -141,6 +141,7 @@ import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
 import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
+import catalogDuplicateReview from "./_lib/handlers/catalog-duplicate-review.js";
 import serviceArchiveRestore from "./_lib/handlers/service-archive-restore.js";
 import catalogChangeReason from "./_lib/handlers/catalog-change-reason.js";
 import roleScopedCatalogPermissions from "./_lib/handlers/role-scoped-catalog-permissions.js";
@@ -274,6 +275,7 @@ const baseHandlers = {
   "multi-region-metrics": multiRegionStatus,
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
+  "catalog-duplicate-review": catalogDuplicateReview,
   "service-archive-restore": serviceArchiveRestore,
   "catalog-change-reason": catalogChangeReason,
   "role-scoped-catalog-permissions": roleScopedCatalogPermissions,
