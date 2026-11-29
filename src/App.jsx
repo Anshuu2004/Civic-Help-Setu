@@ -94,6 +94,7 @@ const SeniorProxyAssistanceWorkspace = lazy(() => import('./pages/SeniorProxyAss
 const MgnregaEvidenceWorkspace = lazy(() => import('./pages/MgnregaEvidenceWorkspace'));
 const PmKisanExceptionGuideWorkspace = lazy(() => import('./pages/PmKisanExceptionGuideWorkspace'));
 const SchemeRenewalCalendarWorkspace = lazy(() => import('./pages/SchemeRenewalCalendarWorkspace'));
+const ServiceCatalogExportWorkspace = lazy(() => import('./pages/ServiceCatalogExportWorkspace'));
 const StaleDataAlertsWorkspace = lazy(() => import('./pages/StaleDataAlertsWorkspace'));
 const AdminSourceCitationCheckerWorkspace = lazy(() => import('./pages/AdminSourceCitationCheckerWorkspace'));
 const ServiceNextStepGuideWorkspace = lazy(() => import('./pages/ServiceNextStepGuideWorkspace'));
@@ -362,6 +363,8 @@ function AppRoot() {
                             <Route path="/notice-explainer" element={<NoticeOrderExplainerWorkspace />} />
                             <Route path="/order-explainer" element={<NoticeOrderExplainerWorkspace />} />
                             <Route path="/caregiver-checklist" element={<CaregiverChecklistWorkspace />} />
+                            <Route path="/catalog-export" element={<ServiceCatalogExportWorkspace />} />
+                            <Route path="/service-catalog-export" element={<ServiceCatalogExportWorkspace />} />
                             <Route path="/stale-alerts" element={<StaleDataAlertsWorkspace />} />
                             <Route path="/stale-data-alerts" element={<StaleDataAlertsWorkspace />} />
                             <Route path="/admin/citation-checker" element={<AdminSourceCitationCheckerWorkspace />} />

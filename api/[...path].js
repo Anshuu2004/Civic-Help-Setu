@@ -67,6 +67,7 @@ import seniorProxyAssistance from "./_lib/handlers/senior-proxy-assistance.js";
 import mgnregaEvidenceBuilder from "./_lib/handlers/mgnrega-evidence-builder.js";
 import pmKisanExceptionGuide from "./_lib/handlers/pm-kisan-exception-guide.js";
 import schemeRenewalCalendar from "./_lib/handlers/scheme-renewal-calendar.js";
+import serviceCatalogExport from "./_lib/handlers/service-catalog-export.js";
 import staleDataAlerts from "./_lib/handlers/stale-data-alerts.js";
 import adminSourceCitationChecker from "./_lib/handlers/admin-source-citation-checker.js";
 import serviceNextStepGuide from "./_lib/handlers/service-next-step-guide.js";
@@ -236,6 +237,7 @@ const baseHandlers = {
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
   "scheme-renewal-calendar": schemeRenewalCalendar,
+  "service-catalog-export": serviceCatalogExport,
   "stale-data-alerts": staleDataAlerts,
   "admin-source-citation-checker": adminSourceCitationChecker,
   "service-next-step-guide": serviceNextStepGuide,
