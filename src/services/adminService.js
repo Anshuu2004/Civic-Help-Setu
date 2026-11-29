@@ -138,11 +138,15 @@ export const saveAdminService = (serviceData, actorName = 'SuperAdmin') => {
 
     localStorage.setItem(SERVICES_KEY, JSON.stringify(updated));
 
+    const reasonSuffix = serviceData.changeReason
+      ? ` Reason (${serviceData.changeReasonCategory || 'other'}): ${String(serviceData.changeReason).trim()}`
+      : '';
+
     addAuditLog({
       action: isEdit ? 'SERVICE_UPDATED' : 'SERVICE_CREATED',
       actor: actorName,
       target: serviceData.name,
-      details: isEdit ? 'Modified service fields and source references.' : 'Created new service catalog entry.',
+      details: `${isEdit ? 'Modified service fields and source references.' : 'Created new service catalog entry.'}${reasonSuffix}`,
     });
 
     return getAdminServices();
