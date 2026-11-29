@@ -4,6 +4,14 @@ import {
   CONCESSION_CATEGORIES,
   calculateEstimatedCost,
 } from '../../services/serviceFeeEstimatorService';
+import { safeHttpUrl } from '../../utils/safeContent';
+
+const FEE_NOTES = {
+  free: 'The published government fee is nil.',
+  fixed: 'One government fee is published for this service.',
+  range: 'The fee depends on your case. The total below uses the lowest published amount.',
+  unknown: 'No government fee amount is published here. The total below does not include it.',
+};
 
 export default function InteractiveFeeEstimatorModal({ service, isOpen, onClose }) {
   const [isTatkal, setIsTatkal] = useState(false);
@@ -114,6 +122,24 @@ export default function InteractiveFeeEstimatorModal({ service, isOpen, onClose 
             <X size={20} />
           </button>
         </div>
+
+        <section aria-label="Published government fee" style={{ fontSize: '0.85rem' }}>
+          <p style={{ margin: 0 }}>
+            <strong>{FEE_NOTES[cost.publishedFee.kind]}</strong>
+          </p>
+          {cost.publishedFee.text && <p style={{ margin: '0.35rem 0' }}>{cost.publishedFee.text}</p>}
+          <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+            {cost.officialSource ? (
+              <a href={safeHttpUrl(cost.officialSource.url) || undefined} target="_blank" rel="noopener noreferrer">
+                {cost.officialSource.name || cost.officialSource.title || 'Official source'}
+              </a>
+            ) : (
+              'No official source is linked.'
+            )}{' '}
+            Last verified: {cost.lastVerified || 'unknown'}. Delivery, notary and kiosk amounts are
+            estimates, not official fees.
+          </p>
+        </section>
 
         {/* Options Selection */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
