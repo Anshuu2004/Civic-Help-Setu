@@ -141,6 +141,7 @@ import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
 import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
+import roleScopedCatalogPermissions from "./_lib/handlers/role-scoped-catalog-permissions.js";
 import staleServiceReviewQueue from "./_lib/handlers/stale-service-review-queue.js";
 import syntheticDatasets from "./_lib/syntheticDatasets.js";
 import cacheManagement from "./_lib/handlers/cache-management.js";
@@ -271,6 +272,7 @@ const baseHandlers = {
   "multi-region-metrics": multiRegionStatus,
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
+  "role-scoped-catalog-permissions": roleScopedCatalogPermissions,
   "stale-service-review-queue": staleServiceReviewQueue,
   "redacted-sharing-room": redactedSharingRoom,
   "synthetic-datasets": syntheticDatasets,
