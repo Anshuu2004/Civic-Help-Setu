@@ -195,6 +195,40 @@ describe('createChecklistSession', () => {
     expect(readChecklist('BEREAVEMENT-1', storage).checked).toEqual([]);
   });
 
+  it('saves normally again after the data is deleted', () => {
+    const storage = makeStorage();
+    const { session, flush } = makeSession(storage);
+    session.toggle('Affidavit');
+    flush();
+    session.deleteChecklistData();
+    session.toggle('Aadhaar Card');
+    flush();
+    expect(session.getState()).toEqual({ checked: ['Aadhaar Card'], status: 'saved' });
+    expect(readChecklist('SRV-1', storage)).toMatchObject({ checked: ['Aadhaar Card'], rev: 1 });
+  });
+
+  it('drops a pending save when the data is deleted first', () => {
+    const storage = makeStorage();
+    const { session, flush } = makeSession(storage);
+    session.toggle('Affidavit');
+    session.deleteChecklistData();
+    flush();
+    expect(session.getState()).toEqual({ checked: [], status: 'idle' });
+    expect(readChecklist('SRV-1', storage).checked).toEqual([]);
+  });
+
+  it('reports an error when the stored entry cannot be removed', () => {
+    const storage = makeStorage();
+    writeChecklist('SRV-1', ['Affidavit'], 0, storage);
+    const { session } = makeSession(storage);
+    storage.setItem.mockImplementationOnce(() => {
+      throw new Error('quota');
+    });
+    session.deleteChecklistData();
+    expect(session.getState().status).toBe('error');
+    expect(readChecklist('SRV-1', storage).checked).toEqual(['Affidavit']);
+  });
+
   it('picks up another tab quietly when nothing is unsaved', () => {
     const storage = makeStorage();
     const { session } = makeSession(storage);
@@ -224,6 +258,16 @@ describe('saved progress across accounts', () => {
   it('comes back for the same account in a new session', () => {
     const storage = savedByAlice();
     expect(makeSession(storage).session.getState()).toEqual({ checked: ['Affidavit'], status: 'idle' });
+  });
+
+  it('is not removed, or reported as removed, by another account', () => {
+    const storage = savedByAlice();
+    setCurrentActor({ id: 'bob' });
+    const { session } = makeSession(storage);
+    session.deleteChecklistData();
+    expect(session.getState().status).toBe('forbidden');
+    setCurrentActor({ id: 'alice' });
+    expect(readChecklist('SRV-1', storage).checked).toEqual(['Affidavit']);
   });
 
   it.each([['another account', { id: 'bob' }], ['a signed-out visitor', null]])(
