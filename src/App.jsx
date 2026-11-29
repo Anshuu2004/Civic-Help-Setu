@@ -49,6 +49,11 @@ const TemporalPolicyWorkspace = lazy(() => import('./pages/TemporalPolicyWorkspa
 const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
+const CatalogDuplicateReviewWorkspace = lazy(() => import('./pages/CatalogDuplicateReviewWorkspace'));
+const ServiceArchiveRestoreWorkspace = lazy(() => import('./pages/ServiceArchiveRestoreWorkspace'));
+const CatalogChangeReasonWorkspace = lazy(() => import('./pages/CatalogChangeReasonWorkspace'));
+const RoleScopedCatalogPermissionsWorkspace = lazy(() => import('./pages/RoleScopedCatalogPermissionsWorkspace'));
+const StaleServiceReviewQueueWorkspace = lazy(() => import('./pages/StaleServiceReviewQueueWorkspace'));
 const Saved = lazy(() => import('./pages/Saved'));
 const Vault = lazy(() => import('./pages/Vault'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -90,6 +95,7 @@ const MgnregaEvidenceWorkspace = lazy(() => import('./pages/MgnregaEvidenceWorks
 const PmKisanExceptionGuideWorkspace = lazy(() => import('./pages/PmKisanExceptionGuideWorkspace'));
 const SchemeRenewalCalendarWorkspace = lazy(() => import('./pages/SchemeRenewalCalendarWorkspace'));
 const CatalogCompletenessWorkspace = lazy(() => import('./pages/CatalogCompletenessWorkspace'));
+const OfficialUrlValidatorWorkspace = lazy(() => import('./pages/OfficialUrlValidatorWorkspace'));
 const RentalTransitionWorkspace = lazy(() => import('./pages/RentalTransitionWorkspace'));
 const CitizenDraftSyncWorkspace = lazy(() => import('./pages/CitizenDraftSyncWorkspace'));
 const CivicDataApi = lazy(() => import('./pages/CivicDataApi'));
@@ -350,6 +356,8 @@ function AppRoot() {
                             <Route path="/caregiver-checklist" element={<CaregiverChecklistWorkspace />} />
                             <Route path="/catalog-completeness" element={<CatalogCompletenessWorkspace />} />
                             <Route path="/completeness-score" element={<CatalogCompletenessWorkspace />} />
+                            <Route path="/official-url-validator" element={<OfficialUrlValidatorWorkspace />} />
+                            <Route path="/url-validator" element={<OfficialUrlValidatorWorkspace />} />
                             <Route path="/household-checklists" element={<CaregiverChecklistWorkspace />} />
                             <Route path="/senior-proxy" element={<SeniorProxyAssistanceWorkspace />} />
                             <Route path="/proxy-assistance" element={<SeniorProxyAssistanceWorkspace />} />
@@ -447,6 +455,16 @@ function AppRoot() {
                             <Route path="/track" element={<Track />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
+                            <Route path="/catalog-duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
+                            <Route path="/duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
+                            <Route path="/service-archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
+                            <Route path="/archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
+                            <Route path="/catalog-change-reason" element={<CatalogChangeReasonWorkspace />} />
+                            <Route path="/change-reason" element={<CatalogChangeReasonWorkspace />} />
+                            <Route path="/role-scoped-catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
+                            <Route path="/catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
+                            <Route path="/stale-service-review-queue" element={<StaleServiceReviewQueueWorkspace />} />
+                            <Route path="/stale-review-queue" element={<StaleServiceReviewQueueWorkspace />} />
                             <Route path="/civic-works" element={<CivicWorksBoard />} />
                             <Route path="/micro-volunteer-board" element={<MicroVolunteerTaskBoard />} />
                             <Route path="/micro-volunteer" element={<MicroVolunteerTaskBoard />} />
