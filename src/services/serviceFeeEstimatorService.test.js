@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   CONCESSION_CATEGORIES,
   parseBaseFeeAmount,
+  describePublishedFee,
   calculateEstimatedCost,
 } from './serviceFeeEstimatorService';
 
@@ -63,5 +64,47 @@ describe('serviceFeeEstimatorService', () => {
     expect(cost.notaryFee).toBe(150);
     expect(cost.kioskFee).toBe(60);
     expect(cost.netPayable).toBe(1500 + 2250 + 50 + 150 + 60);
+  });
+});
+
+describe('published fee reading', () => {
+  it('does not read a day count as a fee', () => {
+    const fee = describePublishedFee('Registration within 21 days: free. After that a late fee of ₹100 applies.');
+    expect(fee.min).toBe(100);
+    expect(fee.kind).toBe('range');
+  });
+
+  it('tells an unpublished fee apart from a free one', () => {
+    expect(describePublishedFee('Varies by state and municipality').kind).toBe('unknown');
+    expect(describePublishedFee('Free').kind).toBe('free');
+    expect(describePublishedFee('').kind).toBe('unknown');
+  });
+
+  it('keeps both ends of a range', () => {
+    expect(describePublishedFee('Approx ₹200 - ₹1000 depending on vehicle class')).toMatchObject({
+      kind: 'range',
+      min: 200,
+      max: 1000,
+    });
+    expect(describePublishedFee('₹15 - ₹30')).toMatchObject({ kind: 'range', min: 15, max: 30 });
+  });
+
+  it('never marks an unknown fee as exempt', () => {
+    const cost = calculateEstimatedCost(
+      { name: 'Voter ID', fees: 'Varies by state' },
+      { needsPostalDelivery: false },
+    );
+    expect(cost.netPayable).toBe(0);
+    expect(cost.isFullyExempt).toBe(false);
+  });
+
+  it('passes the official source and verification date through', () => {
+    const cost = calculateEstimatedCost({
+      fees: '₹107',
+      officialSources: [{ name: 'Income Tax Department', url: 'https://www.incometax.gov.in' }],
+      lastVerified: '2024-01-10',
+    });
+    expect(cost.officialSource.name).toBe('Income Tax Department');
+    expect(cost.lastVerified).toBe('2024-01-10');
   });
 });

@@ -23,17 +23,49 @@ export const DEFAULT_ESTIMATOR_OPTIONS = {
   concessionId: 'NONE',
 };
 
+// A number is only a fee when it is written as money. "within 21 days" is not a charge of 21.
+const RUPEE_AMOUNT = /(?:₹|\bRs\.?|\bINR)\s*([\d,]*\d)(?:\s*[-–]\s*(?:₹|Rs\.?|INR)?\s*([\d,]*\d))?|\b([\d,]*\d)\s*(?:INR\b|rupees\b)/gi;
+const STARTS_FREE = /^\s*(?:free\b|nil\b|no government fee)/i;
+const MENTIONS_FREE = /\bfree\b/i;
+const NOT_EXACT = /\b(?:approx|varies|depending|additional|nominal|typically|assessed)/i;
+
+const toNumber = (text) => parseInt(text.replace(/,/g, ''), 10);
+
 /**
- * Parses numeric fee from free-form fee strings (e.g. "₹50 (Free for BPL)", "1500 INR", "Free").
+ * Reads a published fee sentence without inventing a figure.
+ *
+ * kind is "free", "fixed" (one amount), "range" (several or approximate amounts) or "unknown".
+ */
+export function describePublishedFee(feeString = '') {
+  const text = typeof feeString === 'string' || typeof feeString === 'number' ? String(feeString).trim() : '';
+  if (/^[\d,]*\d$/.test(text)) {
+    const amount = toNumber(text);
+    return { kind: amount ? 'fixed' : 'free', min: amount, max: amount, text };
+  }
+  const amounts = [...text.matchAll(RUPEE_AMOUNT)]
+    .flatMap((m) => [m[1], m[2], m[3]])
+    .filter(Boolean)
+    .map(toNumber)
+    .filter((n) => !Number.isNaN(n));
+  if (amounts.length === 0) {
+    return STARTS_FREE.test(text)
+      ? { kind: 'free', min: 0, max: 0, text }
+      : { kind: 'unknown', min: null, max: null, text };
+  }
+  if (STARTS_FREE.test(text)) return { kind: 'range', min: 0, max: Math.max(...amounts), text };
+  const min = Math.min(...amounts);
+  const max = Math.max(...amounts);
+  const mayBeFree = MENTIONS_FREE.test(text);
+  const exact = min === max && !mayBeFree && !NOT_EXACT.test(text);
+  return { kind: exact ? 'fixed' : 'range', min, max, text };
+}
+
+/**
+ * The lowest published amount in a fee string, or 0 when none is published.
+ * Use describePublishedFee to tell "free" apart from "unknown".
  */
 export function parseBaseFeeAmount(feeString = '') {
-  if (!feeString || typeof feeString !== 'string') return 0;
-  const match = feeString.match(/(\d+[\d,]*)/);
-  if (match) {
-    const numeric = parseInt(match[1].replace(/,/g, ''), 10);
-    return Number.isNaN(numeric) ? 0 : numeric;
-  }
-  return 0;
+  return describePublishedFee(feeString).min ?? 0;
 }
 
 /**
@@ -44,7 +76,9 @@ export function calculateEstimatedCost(serviceRecord = {}, userOptions = {}) {
   const opts = { ...DEFAULT_ESTIMATOR_OPTIONS, ...userOptions };
 
   const rawFeeString = service.fees || (service.fee ? String(service.fee) : '0');
-  const baseFee = parseBaseFeeAmount(rawFeeString);
+  const publishedFee = describePublishedFee(rawFeeString);
+  const baseFee = publishedFee.min ?? 0;
+  const source = (service.officialSources || []).find((item) => item?.url) || null;
 
   // Surcharges
   const tatkalFee = opts.isTatkal ? Math.max(500, Math.round(baseFee * 1.5)) : 0;
@@ -59,7 +93,8 @@ export function calculateEstimatedCost(serviceRecord = {}, userOptions = {}) {
 
   const grossTotal = baseFee + tatkalFee + postalFee + notaryFee + kioskFee;
   const netPayable = discountedBaseFee + tatkalFee + postalFee + notaryFee + kioskFee;
-  const isFullyExempt = netPayable === 0;
+  // An unpublished fee is not an exemption.
+  const isFullyExempt = netPayable === 0 && publishedFee.kind !== 'unknown' && (publishedFee.max === 0 || waiverDiscount > 0);
 
   const breakdownItems = [
     {
@@ -105,6 +140,9 @@ export function calculateEstimatedCost(serviceRecord = {}, userOptions = {}) {
 
   return {
     serviceName: service.name || 'Civic Service',
+    publishedFee,
+    officialSource: source,
+    lastVerified: service.lastVerified || null,
     baseFee,
     tatkalFee,
     postalFee,
