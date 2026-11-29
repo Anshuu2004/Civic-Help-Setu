@@ -94,6 +94,7 @@ const SeniorProxyAssistanceWorkspace = lazy(() => import('./pages/SeniorProxyAss
 const MgnregaEvidenceWorkspace = lazy(() => import('./pages/MgnregaEvidenceWorkspace'));
 const PmKisanExceptionGuideWorkspace = lazy(() => import('./pages/PmKisanExceptionGuideWorkspace'));
 const SchemeRenewalCalendarWorkspace = lazy(() => import('./pages/SchemeRenewalCalendarWorkspace'));
+const SearchResultExplanationsWorkspace = lazy(() => import('./pages/SearchResultExplanationsWorkspace'));
 const PerformanceBudgetWorkspace = lazy(() => import('./pages/PerformanceBudgetWorkspace'));
 const PrivacySafeAnalyticsWorkspace = lazy(() => import('./pages/PrivacySafeAnalyticsWorkspace'));
 const ContributorVerificationGuideWorkspace = lazy(() => import('./pages/ContributorVerificationGuideWorkspace'));
@@ -357,6 +358,8 @@ function AppRoot() {
                             <Route path="/notice-explainer" element={<NoticeOrderExplainerWorkspace />} />
                             <Route path="/order-explainer" element={<NoticeOrderExplainerWorkspace />} />
                             <Route path="/caregiver-checklist" element={<CaregiverChecklistWorkspace />} />
+                            <Route path="/search-explanations" element={<SearchResultExplanationsWorkspace />} />
+                            <Route path="/directory-explanations" element={<SearchResultExplanationsWorkspace />} />
                             <Route path="/performance-budget" element={<PerformanceBudgetWorkspace />} />
                             <Route path="/performance-checks" element={<PerformanceBudgetWorkspace />} />
                             <Route path="/feature-analytics" element={<PrivacySafeAnalyticsWorkspace />} />
