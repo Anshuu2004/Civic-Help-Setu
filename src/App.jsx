@@ -47,6 +47,7 @@ const Acronyms = lazy(() => import('./pages/Acronyms'));
 const Eligibility = lazy(() => import('./pages/Eligibility'));
 const TemporalPolicyWorkspace = lazy(() => import('./pages/TemporalPolicyWorkspace'));
 const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
+const AppointmentPrepChecklistPage = lazy(() => import('./pages/AppointmentPrepChecklistPage'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
 const CatalogDuplicateReviewWorkspace = lazy(() => import('./pages/CatalogDuplicateReviewWorkspace'));
@@ -352,6 +353,7 @@ function AppRoot() {
 
                             <Route path="/services/water-quality-register" element={<WaterQualityRegister />} />
                             <Route path="/water-quality" element={<WaterQualityRegister />} />
+                            <Route path="/appointment-prep" element={<AppointmentPrepChecklistPage />} />
                             <Route path="/water-quality-register" element={<WaterQualityRegister />} />
 
                             <Route path="/rental-checklist" element={<RentalTransitionWorkspace />} />
