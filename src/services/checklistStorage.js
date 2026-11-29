@@ -217,9 +217,13 @@ export const createChecklistSession = ({
     deleteChecklistData: () => {
       desired = [];
       latest = null;
-      if (persisted) {
-        deleteChecklist(id, storage);
+      if (persisted && !deleteChecklist(id, storage)) {
+        // Nothing was removed: say why instead of reporting a clean list.
+        publish(canAccessChecklist(id, storage) ? 'error' : 'forbidden');
+        return;
       }
+      // The entry is gone, so the next save starts a new one.
+      rev = 0;
       publish('idle');
     },
     // Called when another tab changed storage. Only adopts the newer copy
