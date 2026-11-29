@@ -50,6 +50,7 @@ const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
 const RoleScopedCatalogPermissionsWorkspace = lazy(() => import('./pages/RoleScopedCatalogPermissionsWorkspace'));
+const StaleServiceReviewQueueWorkspace = lazy(() => import('./pages/StaleServiceReviewQueueWorkspace'));
 const Saved = lazy(() => import('./pages/Saved'));
 const Vault = lazy(() => import('./pages/Vault'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -447,6 +448,8 @@ function AppRoot() {
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/role-scoped-catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
                             <Route path="/catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
+                            <Route path="/stale-service-review-queue" element={<StaleServiceReviewQueueWorkspace />} />
+                            <Route path="/stale-review-queue" element={<StaleServiceReviewQueueWorkspace />} />
                             <Route path="/civic-works" element={<CivicWorksBoard />} />
                             <Route path="/micro-volunteer-board" element={<MicroVolunteerTaskBoard />} />
                             <Route path="/micro-volunteer" element={<MicroVolunteerTaskBoard />} />
