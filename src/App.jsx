@@ -166,6 +166,7 @@ const RedactedSharingRoomWorkspace = lazy(() => import('./pages/RedactedSharingR
 const CaseCollaborationWorkspace = lazy(() => import('./components/caseCollaboration/CaseCollaborationWorkspace'));
 const JourneyBenchmarkPage = lazy(() => import('./pages/JourneyBenchmarkPage'));
 const Services = lazy(() => import('./pages/Services'));
+const ApplicationStatusGuidePage = lazy(() => import('./pages/ApplicationStatusGuidePage'));
 const SearchQueryRecoveryWorkspace = lazy(() => import('./pages/SearchQueryRecoveryWorkspace'));
 const ExplainableServiceRankerWorkspace = lazy(() => import('./pages/ExplainableServiceRankerWorkspace'));
 const AbuseDashboardPage = lazy(() => import('./components/abuse-control-plane/AbuseDashboard'));
@@ -292,6 +293,7 @@ function AppRoot() {
                             <Route path="/admin/digital-twin" element={<CivicWorkflowDigitalTwinWorkspace />} />
                             <Route path="/services/:id" element={<ServiceDetails />} />
                             <Route path="/acronyms" element={<Acronyms />} />
+                            <Route path="/application-status-guide" element={<ApplicationStatusGuidePage />} />
                             <Route path="/eligibility" element={<Eligibility />} />
                             <Route path="/temporal-policy" element={<TemporalPolicyWorkspace />} />
                             <Route path="/policy-timeline" element={<TemporalPolicyWorkspace />} />
