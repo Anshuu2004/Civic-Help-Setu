@@ -67,6 +67,8 @@ import seniorProxyAssistance from "./_lib/handlers/senior-proxy-assistance.js";
 import mgnregaEvidenceBuilder from "./_lib/handlers/mgnrega-evidence-builder.js";
 import pmKisanExceptionGuide from "./_lib/handlers/pm-kisan-exception-guide.js";
 import schemeRenewalCalendar from "./_lib/handlers/scheme-renewal-calendar.js";
+import catalogCompletenessScore from "./_lib/handlers/catalog-completeness-score.js";
+import officialUrlValidator from "./_lib/handlers/official-url-validator.js";
 
 
 
@@ -141,6 +143,11 @@ import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
 import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
+import catalogDuplicateReview from "./_lib/handlers/catalog-duplicate-review.js";
+import serviceArchiveRestore from "./_lib/handlers/service-archive-restore.js";
+import catalogChangeReason from "./_lib/handlers/catalog-change-reason.js";
+import roleScopedCatalogPermissions from "./_lib/handlers/role-scoped-catalog-permissions.js";
+import staleServiceReviewQueue from "./_lib/handlers/stale-service-review-queue.js";
 import syntheticDatasets from "./_lib/syntheticDatasets.js";
 import cacheManagement from "./_lib/handlers/cache-management.js";
 import { withRequestSecurity } from "./_lib/requestSecurity.js";
@@ -222,6 +229,8 @@ const baseHandlers = {
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
   "scheme-renewal-calendar": schemeRenewalCalendar,
+  "catalog-completeness-score": catalogCompletenessScore,
+  "official-url-validator": officialUrlValidator,
   "public-toilets": publicToilets,
   "rental-checklist-corrections": rentalChecklist,
   "send-email": sendEmail,
@@ -270,6 +279,11 @@ const baseHandlers = {
   "multi-region-metrics": multiRegionStatus,
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
+  "catalog-duplicate-review": catalogDuplicateReview,
+  "service-archive-restore": serviceArchiveRestore,
+  "catalog-change-reason": catalogChangeReason,
+  "role-scoped-catalog-permissions": roleScopedCatalogPermissions,
+  "stale-service-review-queue": staleServiceReviewQueue,
   "redacted-sharing-room": redactedSharingRoom,
   "synthetic-datasets": syntheticDatasets,
   "cache": cacheManagement,

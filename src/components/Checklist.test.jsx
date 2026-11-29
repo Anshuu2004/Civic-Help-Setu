@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Checklist from './Checklist';
+import { CHECKLIST_STORAGE_KEY } from '../services/checklistStorage';
 
 describe('Checklist markup', () => {
   const html = renderToStaticMarkup(
@@ -29,6 +30,26 @@ describe('Checklist markup', () => {
 
   it('renders just the summary for an empty list', () => {
     expect(renderToStaticMarkup(<Checklist />)).toContain('0 of 0 completed');
+  });
+});
+
+describe('Checklist reset', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const render = () =>
+    renderToStaticMarkup(<Checklist items={['Affidavit']} checklistId="SRV-RESET" />);
+
+  it('is not offered when nothing is ticked', () => {
+    expect(render()).not.toContain('Reset progress');
+  });
+
+  it('is offered when saved progress exists', () => {
+    const saved = JSON.stringify({ 'SRV-RESET': { checked: ['Affidavit'], rev: 1 } });
+    vi.stubGlobal('localStorage', {
+      getItem: (key) => (key === CHECKLIST_STORAGE_KEY ? saved : null),
+      setItem: () => {},
+    });
+    expect(render()).toContain('Reset progress');
   });
 });
 
