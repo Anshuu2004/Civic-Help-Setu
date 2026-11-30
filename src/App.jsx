@@ -90,6 +90,7 @@ const MultilingualGlossaryPage = lazy(() => import('./pages/MultilingualGlossary
 const TransitConcessionsDirectory = lazy(() => import('./pages/TransitConcessionsDirectory'));
 const WaterTankerTracker = lazy(() => import('./pages/WaterTankerTracker'));
 const AddressChangePlanner = lazy(() => import('./pages/AddressChangePlanner'));
+const FloodPreparednessChecklistPage = lazy(() => import('./pages/FloodPreparednessChecklistPage'));
 const FormFieldExplainerAssistant = lazy(() => import('./pages/FormFieldExplainerAssistant'));
 const FormFieldTranslationMemoryWorkspace = lazy(() => import('./pages/FormFieldTranslationMemoryWorkspace'));
 const NoticeOrderExplainerWorkspace = lazy(() => import('./pages/NoticeOrderExplainerWorkspace'));
@@ -329,6 +330,7 @@ function AppRoot() {
                             <Route path="/water-tankers" element={<WaterTankerTracker />} />
 
                             <Route path="/flood-planner" element={<UpFloodRoutePlanner />} />
+                            <Route path="/flood-checklist" element={<FloodPreparednessChecklistPage />} />
                             <Route path="/flood-directory" element={<TextRouteDirectory />} />
                             <Route path="/flood-board" element={<UpFloodResponseBoard />} />
                             <Route path="/up-floods" element={<UpFloodResponseBoard />} />
