@@ -99,6 +99,7 @@ const MgnregaEvidenceWorkspace = lazy(() => import('./pages/MgnregaEvidenceWorks
 const GuidedChecklistBuilderPage = lazy(() => import('./pages/GuidedChecklistBuilderPage'));
 const PmKisanExceptionGuideWorkspace = lazy(() => import('./pages/PmKisanExceptionGuideWorkspace'));
 const SchemeRenewalCalendarWorkspace = lazy(() => import('./pages/SchemeRenewalCalendarWorkspace'));
+const LanguageCoveragePage = lazy(() => import('./pages/LanguageCoveragePage'));
 const ServiceAvailabilityStatusPage = lazy(() => import('./pages/ServiceAvailabilityStatusPage'));
 const DraftRetentionCleanupWorkspace = lazy(() => import('./pages/DraftRetentionCleanupWorkspace'));
 const ServiceCatalogExportWorkspace = lazy(() => import('./pages/ServiceCatalogExportWorkspace'));
@@ -417,6 +418,7 @@ function AppRoot() {
                             <Route path="/pm-kisan-exceptions" element={<PmKisanExceptionGuideWorkspace />} />
                             <Route path="/scheme-renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
+                            <Route path="/language-coverage" element={<LanguageCoveragePage />} />
                             <Route path="/citizen-drafts" element={<CitizenDraftSyncWorkspace />} />
                             <Route path="/draft-sync" element={<CitizenDraftSyncWorkspace />} />
 
