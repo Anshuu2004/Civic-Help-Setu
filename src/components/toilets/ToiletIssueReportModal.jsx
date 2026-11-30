@@ -1,7 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, CheckCircle2 } from 'lucide-react';
-import { TICKET_CATEGORIES, TICKET_SEVERITY, containsPII } from '../../data/publicToiletContract';
-import { reportMaintenanceIssue, submitFeedback } from '../../services/publicToiletService';
+import {
+  TICKET_CATEGORIES,
+  TICKET_SEVERITY,
+  CORRECTION_FIELDS,
+  CORRECTION_FIELD_LABELS,
+  containsPII,
+} from '../../data/publicToiletContract';
+import {
+  reportMaintenanceIssue,
+  submitFeedback,
+  submitCorrectionReport,
+  reportFacilityClosure,
+} from '../../services/publicToiletService';
 import { useToast } from '../../context/ToastContext';
 
 const CATEGORY_DISPLAY_NAMES = {
@@ -18,11 +29,19 @@ const CATEGORY_DISPLAY_NAMES = {
 
 export default function ToiletIssueReportModal({ facility, onClose, onSuccess }) {
   const { toast } = useToast();
-  const [reportMode, setReportMode] = useState('ticket'); // 'ticket' or 'feedback'
+  const [reportMode, setReportMode] = useState('ticket'); // ticket | feedback | correction | closure
   const [category, setCategory] = useState(TICKET_CATEGORIES.HYGIENE_CLEANLINESS);
   const [severity, setSeverity] = useState(TICKET_SEVERITY.MEDIUM);
   const [rating, setRating] = useState(3);
   const [cleanlinessLevel, setCleanlinessLevel] = useState('clean');
+  const [observedWater, setObservedWater] = useState(true);
+  const [observedHandwashing, setObservedHandwashing] = useState(true);
+  const [observedLighting, setObservedLighting] = useState(true);
+  const [observedAccessibleStall, setObservedAccessibleStall] = useState(true);
+  const [observedMaintenanceOk, setObservedMaintenanceOk] = useState(true);
+  const [correctionField, setCorrectionField] = useState(CORRECTION_FIELDS.FACILITIES);
+  const [proposedValue, setProposedValue] = useState('');
+  const [observedClosedAt, setObservedClosedAt] = useState(() => new Date().toISOString().slice(0, 16));
   const [description, setDescription] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -54,18 +73,41 @@ export default function ToiletIssueReportModal({ facility, onClose, onSuccess })
       return;
     }
 
-    if (containsPII(description)) {
+    if (reportMode === 'correction' && proposedValue.trim().length < 2) {
+      setErrorMessage('Please describe the corrected information.');
+      return;
+    }
+
+    if (containsPII(description) || (reportMode === 'correction' && containsPII(proposedValue))) {
       setErrorMessage('Please remove personal information (phone numbers, Aadhaar, PAN, email) from your report.');
       return;
     }
 
     setSubmitting(true);
     try {
+      const reportType = reportMode === 'ticket'
+        ? 'maintenance_issue'
+        : reportMode === 'feedback'
+          ? 'citizen_feedback'
+          : reportMode === 'correction'
+            ? 'correction'
+            : 'closure_report';
       const payload = {
         facilityId: facility.id,
-        reportType: reportMode === 'ticket' ? 'maintenance_issue' : 'citizen_feedback',
+        reportType,
         category, description,
-        ...(reportMode === 'feedback' ? { rating, cleanlinessLevel } : { severity }),
+        ...(reportMode === 'feedback' ? {
+          rating,
+          cleanlinessLevel,
+          observedWater,
+          observedHandwashing,
+          observedLighting,
+          observedAccessibleStall,
+          observedMaintenanceOk,
+        } : {}),
+        ...(reportMode === 'ticket' ? { severity } : {}),
+        ...(reportMode === 'correction' ? { field: correctionField, proposedValue } : {}),
+        ...(reportMode === 'closure' ? { field: CORRECTION_FIELDS.CLOSURE, proposedValue: 'Facility observed closed', observedClosedAt } : {}),
       };
       const fingerprint = JSON.stringify(payload);
       if (submission.current?.fingerprint !== fingerprint) {
@@ -93,12 +135,32 @@ export default function ToiletIssueReportModal({ facility, onClose, onSuccess })
           },
           { role: 'citizen' }
         );
-      } else {
+      } else if (reportMode === 'feedback') {
         submitFeedback({
           facilityId: facility.id,
           rating,
           cleanlinessLevel,
+          observedWater,
+          observedHandwashing,
+          observedLighting,
+          observedAccessibleStall,
+          observedMaintenanceOk,
           comment: description,
+          idempotencyKey: submission.current.key,
+        });
+      } else if (reportMode === 'correction') {
+        submitCorrectionReport({
+          facilityId: facility.id,
+          field: correctionField,
+          proposedValue,
+          reason: description,
+          idempotencyKey: submission.current.key,
+        });
+      } else {
+        reportFacilityClosure({
+          facilityId: facility.id,
+          reason: description,
+          observedClosedAt: observedClosedAt ? new Date(observedClosedAt).toISOString() : new Date().toISOString(),
           idempotencyKey: submission.current.key,
         });
       }
@@ -212,12 +274,12 @@ export default function ToiletIssueReportModal({ facility, onClose, onSuccess })
         ) : (
           <form onSubmit={handleSubmit}>
             {/* Mode Toggle */}
-            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.5rem', marginBottom: '1.25rem' }}>
               <button
                 type="button"
                 onClick={() => setReportMode('ticket')}
                 className={`btn ${reportMode === 'ticket' ? 'btn-primary' : 'btn-outline'}`}
-                style={{ flex: 1, fontSize: '0.85rem' }}
+                style={{ fontSize: '0.85rem' }}
               >
                 Maintenance Issue
               </button>
@@ -225,9 +287,25 @@ export default function ToiletIssueReportModal({ facility, onClose, onSuccess })
                 type="button"
                 onClick={() => setReportMode('feedback')}
                 className={`btn ${reportMode === 'feedback' ? 'btn-primary' : 'btn-outline'}`}
-                style={{ flex: 1, fontSize: '0.85rem' }}
+                style={{ fontSize: '0.85rem' }}
               >
-                Citizen Rating & Review
+                Citizen Rating
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportMode('correction')}
+                className={`btn ${reportMode === 'correction' ? 'btn-primary' : 'btn-outline'}`}
+                style={{ fontSize: '0.85rem' }}
+              >
+                Report Correction
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportMode('closure')}
+                className={`btn ${reportMode === 'closure' ? 'btn-primary' : 'btn-outline'}`}
+                style={{ fontSize: '0.85rem' }}
+              >
+                Report Closure
               </button>
             </div>
 
@@ -311,7 +389,7 @@ export default function ToiletIssueReportModal({ facility, onClose, onSuccess })
                   </select>
                 </div>
               </>
-            ) : (
+            ) : reportMode === 'feedback' ? (
               <>
                 <div style={{ marginBottom: '1rem' }}>
                   <label htmlFor="feedback-rating-select" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
@@ -364,20 +442,128 @@ export default function ToiletIssueReportModal({ facility, onClose, onSuccess })
                     <option value="unusable">Unusable</option>
                   </select>
                 </div>
+
+                <fieldset style={{ border: '1px solid var(--border-main)', borderRadius: '0.6rem', padding: '0.75rem', marginBottom: '1rem' }}>
+                  <legend style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', padding: '0 0.35rem' }}>
+                    What did you observe? (optional facility checks)
+                  </legend>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={observedWater} onChange={(e) => setObservedWater(e.target.checked)} />
+                      <span>Running water available</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={observedHandwashing} onChange={(e) => setObservedHandwashing(e.target.checked)} />
+                      <span>Handwashing station and soap available</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={observedLighting} onChange={(e) => setObservedLighting(e.target.checked)} />
+                      <span>Lighting working</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={observedAccessibleStall} onChange={(e) => setObservedAccessibleStall(e.target.checked)} />
+                      <span>Accessible stall usable</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={observedMaintenanceOk} onChange={(e) => setObservedMaintenanceOk(e.target.checked)} />
+                      <span>No maintenance defects noticed</span>
+                    </label>
+                  </div>
+                </fieldset>
               </>
+            ) : reportMode === 'correction' ? (
+              <>
+                <div style={{ marginBottom: '1rem' }}>
+                  <label htmlFor="correction-field-select" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                    Which information needs correction?
+                  </label>
+                  <select
+                    id="correction-field-select"
+                    value={correctionField}
+                    onChange={(e) => setCorrectionField(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.55rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid var(--border-main)',
+                      backgroundColor: 'var(--bg-main)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.9rem',
+                    }}
+                  >
+                    {Object.entries(CORRECTION_FIELD_LABELS)
+                      .filter(([value]) => value !== CORRECTION_FIELDS.CLOSURE)
+                      .map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                  </select>
+                </div>
+
+                <div style={{ marginBottom: '1rem' }}>
+                  <label htmlFor="correction-value-input" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                    Corrected information
+                  </label>
+                  <input
+                    id="correction-value-input"
+                    type="text"
+                    value={proposedValue}
+                    onChange={(e) => setProposedValue(e.target.value)}
+                    placeholder="e.g. Handwashing station is not working"
+                    required
+                    style={{
+                      width: '100%',
+                      padding: '0.55rem',
+                      borderRadius: '0.5rem',
+                      border: '1px solid var(--border-main)',
+                      backgroundColor: 'var(--bg-main)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.9rem',
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div style={{ marginBottom: '1rem' }}>
+                <label htmlFor="closure-observed-at" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                  When did you observe the closure?
+                </label>
+                <input
+                  id="closure-observed-at"
+                  type="datetime-local"
+                  value={observedClosedAt}
+                  onChange={(e) => setObservedClosedAt(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem',
+                    borderRadius: '0.5rem',
+                    border: '1px solid var(--border-main)',
+                    backgroundColor: 'var(--bg-main)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.9rem',
+                  }}
+                />
+              </div>
             )}
 
             {/* Description / Comment */}
             <div style={{ marginBottom: '1.25rem' }}>
               <label htmlFor="issue-description-input" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
-                Description & Location within Complex
+                {reportMode === 'correction'
+                  ? 'Reason & supporting detail'
+                  : reportMode === 'closure'
+                    ? 'What did you observe? (no personal details)'
+                    : 'Description & Location within Complex'}
               </label>
               <textarea
                 id="issue-description-input"
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe the issue (e.g. Flush button stuck in second stall from left)..."
+                placeholder={reportMode === 'closure'
+                  ? 'e.g. Gate locked and notice says closed for repairs...'
+                  : reportMode === 'correction'
+                    ? 'e.g. I visited today and the handwashing tap was dry...'
+                    : 'Describe the issue (e.g. Flush button stuck in second stall from left)...'}
                 required
                 style={{
                   width: '100%',

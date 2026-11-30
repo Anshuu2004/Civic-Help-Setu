@@ -457,6 +457,8 @@ function AppRoot() {
                             <Route path="/public-toilets" element={<PublicToiletDirectory />} />
                             <Route path="/toilet-directory" element={<PublicToiletDirectory />} />
                             <Route path="/toilets" element={<PublicToiletDirectory />} />
+                            <Route path="/toilet-status-board" element={<PublicToiletDirectory />} />
+                            <Route path="/public-toilet-status-board" element={<PublicToiletDirectory />} />
                             <Route path="/pedestrian-barrier-map" element={<AccessibleRouteBarrierWorkspace />} />
                             <Route path="/accessible-routes" element={<AccessibleRouteBarrierWorkspace />} />
                             <Route path="/pedestrian-routes" element={<AccessibleRouteBarrierWorkspace />} />

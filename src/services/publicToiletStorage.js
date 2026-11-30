@@ -25,6 +25,7 @@ export const STORAGE_KEYS = Object.freeze({
   CLEANING: 'civic_toilet_cleaning_v1',
   TICKETS: 'civic_toilet_tickets_v1',
   FEEDBACK: 'civic_toilet_feedback_v1',
+  CORRECTIONS: 'civic_toilet_corrections_v1',
   AUDIT: 'civic_toilet_audits_v1',
   IDEMPOTENCY: 'civic_toilet_idempotency_v1',
 });
@@ -150,10 +151,24 @@ export const saveCleaningEvent = (event) => {
   events.unshift(event);
   saveAllCleaningEvents(events);
 
-  // Update facility lastCleanedAt
+  // Update facility lastCleanedAt and the essential-facility snapshot observed
+  // by the supervisor. This keeps the public board's water / handwashing /
+  // lighting / accessible-stall / maintenance fields timestamped and current.
   const facility = getFacilityById(event.facilityId);
   if (facility) {
     facility.lastCleanedAt = event.cleanedAt || new Date().toISOString();
+    const checklist = event.checklist || {};
+    const features = { ...(facility.features || {}) };
+
+    if (typeof checklist.waterSupplyVerified === 'boolean') features.runningWater = checklist.waterSupplyVerified;
+    if (typeof checklist.handwashingVerified === 'boolean') features.handwashingStation = checklist.handwashingVerified;
+    if (typeof checklist.lightingVerified === 'boolean') features.lighting = checklist.lightingVerified;
+    if (typeof checklist.accessibleStallVerified === 'boolean') features.accessibleStall = checklist.accessibleStallVerified;
+    if (typeof checklist.maintenanceOk === 'boolean') {
+      features.maintenanceCondition = checklist.maintenanceOk ? 'good' : 'major_issues';
+    }
+
+    facility.features = features;
     saveFacility(facility);
   }
 
@@ -271,6 +286,53 @@ export const saveFeedbackReport = (report) => {
   return toSave;
 };
 
+/**
+ * Loads anonymous, moderated correction / closure reports.
+ * These records deliberately contain no reporter identity or user location.
+ */
+export const loadCorrectionReports = (facilityId = null) => {
+  const raw = safeGetItem(STORAGE_KEYS.CORRECTIONS);
+  let list;
+  try {
+    list = raw ? JSON.parse(raw) : [];
+  } catch {
+    list = [];
+  }
+  if (!Array.isArray(list)) list = [];
+  return facilityId ? list.filter((r) => r.facilityId === facilityId) : list;
+};
+
+export const saveAllCorrectionReports = (reports) => {
+  safeSetItem(STORAGE_KEYS.CORRECTIONS, JSON.stringify(reports || []));
+};
+
+export const saveCorrectionReport = (report) => {
+  if (!report || !report.id || !report.facilityId) {
+    throw new Error('Correction report requires id and facilityId');
+  }
+
+  if (report.idempotencyKey) {
+    const processedKeys = loadIdempotencyKeys();
+    if (processedKeys.includes(report.idempotencyKey)) {
+      const existing = loadCorrectionReports().find((r) => r.idempotencyKey === report.idempotencyKey);
+      if (existing) return existing;
+    }
+    processedKeys.push(report.idempotencyKey);
+    saveIdempotencyKeys(processedKeys);
+  }
+
+  const list = loadCorrectionReports();
+  const toSave = {
+    ...report,
+    moderationStatus: report.moderationStatus || 'pending',
+    createdAt: report.createdAt || new Date().toISOString(),
+  };
+
+  list.unshift(toSave);
+  saveAllCorrectionReports(list);
+  return toSave;
+};
+
 export const loadIdempotencyKeys = () => {
   const raw = safeGetItem(STORAGE_KEYS.IDEMPOTENCY);
   try {
@@ -349,9 +411,19 @@ export const pruneStaleRecords = ({ cleaningDays = 90, ticketDays = 365 } = {}) 
   });
   saveAllMaintenanceTickets(activeOrRecentTickets);
 
+  // Prune reviewed correction reports older than one year.
+  const corrections = loadCorrectionReports();
+  const activeOrRecentCorrections = corrections.filter((r) => {
+    if (r.moderationStatus === 'pending') return true;
+    const reviewedAt = new Date(r.moderatedAt || r.createdAt).getTime();
+    return isNaN(reviewedAt) || reviewedAt >= ticketCutoff;
+  });
+  saveAllCorrectionReports(activeOrRecentCorrections);
+
   return {
     prunedCleaningCount: cleaning.length - freshCleaning.length,
     prunedTicketCount: tickets.length - activeOrRecentTickets.length,
+    prunedCorrectionCount: corrections.length - activeOrRecentCorrections.length,
   };
 };
 

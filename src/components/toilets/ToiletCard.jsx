@@ -9,8 +9,18 @@ import {
   Droplets,
   Sparkles,
   Info,
+  Hand,
+  Lightbulb,
+  DoorOpen,
+  ShieldCheck,
+  Route,
 } from 'lucide-react';
-import { calculateOperatingStatus, CATEGORY_LABELS } from '../../data/publicToiletContract';
+import {
+  calculateOperatingStatus,
+  CATEGORY_LABELS,
+  getVerificationStatus,
+  describeAccessibleRoute,
+} from '../../data/publicToiletContract';
 
 const formatTimeAgo = (isoDate) => {
   if (!isoDate) return 'No audited cleaning recorded';
@@ -38,6 +48,13 @@ export default function ToiletCard({
   const feeLabel = facility.feeStructure?.feeType === 'free'
     ? 'Free Public Facility'
     : `Pay & Use (${facility.feeStructure?.amountInr ? `₹${facility.feeStructure.amountInr}` : 'Nominal'})`;
+  const verification = getVerificationStatus(facility);
+  const route = describeAccessibleRoute(facility);
+  const verificationColor = verification.status === 'authority_confirmed'
+    ? 'var(--success-main, #15803d)'
+    : verification.status === 'community_reported'
+      ? 'var(--warning-main, #b45309)'
+      : 'var(--danger-main, #b91c1c)';
 
   // Status badge logic (accessible: color + distinct icon + text)
   let statusBadge = {
@@ -131,6 +148,25 @@ export default function ToiletCard({
             }}
           >
             {feeLabel}
+          </span>
+
+          <span
+            title={`Verification source: ${verification.label}${verification.lastVerifiedAt ? `; last verified ${verification.lastVerifiedAt}` : ''}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.25rem 0.6rem',
+              borderRadius: '999px',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              backgroundColor: 'var(--bg-muted, #f1f5f9)',
+              color: verificationColor,
+              border: '1px solid var(--border-subtle, #e2e8f0)',
+            }}
+          >
+            <ShieldCheck size={11} /> {verification.label}
+            {verification.lastVerifiedAt ? ` • ${verification.lastVerifiedAt}` : ''}
           </span>
         </div>
 
@@ -229,6 +265,63 @@ export default function ToiletCard({
               <Droplets size={12} /> Running Water
             </span>
           )}
+
+          <span
+            title={facility.features?.handwashingStation ? 'Handwashing station with water available' : 'No confirmed handwashing station'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              fontSize: '0.75rem',
+              padding: '0.2rem 0.5rem',
+              borderRadius: '0.35rem',
+              backgroundColor: facility.features?.handwashingStation ? 'rgba(16, 185, 129, 0.08)' : 'rgba(107, 114, 128, 0.08)',
+              color: facility.features?.handwashingStation ? 'var(--success-main, #15803d)' : 'var(--text-muted)',
+              border: '1px solid var(--border-subtle, #e2e8f0)',
+            }}
+          >
+            <Hand size={12} /> {facility.features?.handwashingStation ? 'Handwashing' : 'No Handwashing'}
+          </span>
+
+          <span
+            title={facility.features?.lighting ? 'Working lighting reported' : 'Lighting not confirmed'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              fontSize: '0.75rem',
+              padding: '0.2rem 0.5rem',
+              borderRadius: '0.35rem',
+              backgroundColor: facility.features?.lighting ? 'rgba(234, 179, 8, 0.1)' : 'rgba(107, 114, 128, 0.08)',
+              color: facility.features?.lighting ? 'var(--warning-main, #b45309)' : 'var(--text-muted)',
+              border: '1px solid var(--border-subtle, #e2e8f0)',
+            }}
+          >
+            <Lightbulb size={12} /> {facility.features?.lighting ? 'Lighting' : 'No Lighting'}
+          </span>
+
+          <span
+            title={facility.features?.accessibleStall ? 'Accessible stall available' : 'No accessible stall confirmed'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              fontSize: '0.75rem',
+              padding: '0.2rem 0.5rem',
+              borderRadius: '0.35rem',
+              backgroundColor: facility.features?.accessibleStall ? 'rgba(37, 99, 235, 0.08)' : 'rgba(107, 114, 128, 0.08)',
+              color: facility.features?.accessibleStall ? 'var(--primary-main, #1d4ed8)' : 'var(--text-muted)',
+              border: '1px solid var(--border-subtle, #e2e8f0)',
+            }}
+          >
+            <DoorOpen size={12} /> {facility.features?.accessibleStall ? 'Accessible Stall' : 'No Accessible Stall'}
+          </span>
+        </div>
+
+        {/* Accessible Route Summary */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+          <Route size={13} style={{ flexShrink: 0, marginTop: '2px', color: 'var(--text-muted)' }} />
+          <span>{route.summary}</span>
         </div>
 
         {/* Factual Cleaning Timestamp */}

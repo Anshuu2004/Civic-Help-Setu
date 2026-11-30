@@ -8,9 +8,21 @@ import {
   AlertTriangle,
   Sparkles,
   CheckCircle2,
+  Hand,
+  Lightbulb,
+  DoorOpen,
+  Wrench,
+  Route,
+  MessageSquare,
+  Droplets,
 } from 'lucide-react';
-import { CATEGORY_LABELS } from '../../data/publicToiletContract';
-import { loadCleaningEvents } from '../../services/publicToiletStorage';
+import {
+  CATEGORY_LABELS,
+  MAINTENANCE_CONDITION_LABELS,
+  getVerificationStatus,
+  describeAccessibleRoute,
+} from '../../data/publicToiletContract';
+import { loadCleaningEvents, loadFeedbackReports } from '../../services/publicToiletStorage';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -27,6 +39,11 @@ export default function ToiletDetailModal({ facility, onClose, onReportIssue }) 
 
   const categoryLabel = CATEGORY_LABELS[facility.category] || 'Public Toilet';
   const cleaningLogs = loadCleaningEvents(facility.id).slice(0, 3);
+  const verification = getVerificationStatus(facility);
+  const route = describeAccessibleRoute(facility);
+  const communityReports = loadFeedbackReports(facility.id)
+    .filter((report) => report.moderationStatus === 'approved')
+    .slice(0, 3);
 
   return (
     <div
@@ -159,6 +176,45 @@ export default function ToiletDetailModal({ facility, onClose, onReportIssue }) 
           )}
         </section>
 
+        {/* Essential Facility Status */}
+        <section style={{ marginBottom: '1.5rem' }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+            Essential Facility Status
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.5rem', fontSize: '0.85rem' }}>
+            <div style={{ padding: '0.5rem', backgroundColor: 'var(--bg-main)', borderRadius: '0.5rem' }}>
+              <Droplets size={14} /> Water: <strong>{facility.features?.runningWater ? 'Available' : 'Not confirmed'}</strong>
+            </div>
+            <div style={{ padding: '0.5rem', backgroundColor: 'var(--bg-main)', borderRadius: '0.5rem' }}>
+              <Hand size={14} /> Handwashing: <strong>{facility.features?.handwashingStation ? 'Available' : 'Not confirmed'}</strong>
+            </div>
+            <div style={{ padding: '0.5rem', backgroundColor: 'var(--bg-main)', borderRadius: '0.5rem' }}>
+              <Lightbulb size={14} /> Lighting: <strong>{facility.features?.lighting ? 'Working' : 'Not confirmed'}</strong>
+            </div>
+            <div style={{ padding: '0.5rem', backgroundColor: 'var(--bg-main)', borderRadius: '0.5rem' }}>
+              <DoorOpen size={14} /> Accessible stall: <strong>{facility.features?.accessibleStall ? 'Available' : 'Not confirmed'}</strong>
+            </div>
+            <div style={{ padding: '0.5rem', backgroundColor: 'var(--bg-main)', borderRadius: '0.5rem' }}>
+              <Wrench size={14} /> Maintenance: <strong>{MAINTENANCE_CONDITION_LABELS[facility.features?.maintenanceCondition] || 'Not recorded'}</strong>
+            </div>
+          </div>
+        </section>
+
+        {/* Accessible Route */}
+        <section style={{ marginBottom: '1.5rem' }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Route size={16} /> Accessible Route &amp; Approach
+          </h3>
+          <div style={{ backgroundColor: 'var(--bg-main)', padding: '0.75rem', borderRadius: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{route.summary}</div>
+            {route.entrance && <div>Entrance: {route.entrance}</div>}
+            {route.path && <div>Path: {route.path}</div>}
+            <div style={{ marginTop: '0.35rem', color: 'var(--text-muted)' }}>
+              Facility-level route information only. The directory does not request, store, or expose visitor location history.
+            </div>
+          </div>
+        </section>
+
         {/* Accessibility & Physical Features */}
         <section style={{ marginBottom: '1.5rem' }}>
           <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -192,10 +248,47 @@ export default function ToiletDetailModal({ facility, onClose, onReportIssue }) 
             <ShieldCheck size={16} style={{ color: 'var(--accent-main)' }} /> Factual Verification & Quality Audit
           </h3>
           <div style={{ backgroundColor: 'var(--bg-main)', padding: '0.75rem', borderRadius: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <div>Source status: <strong>{verification.label}</strong></div>
+            <div>Confidence: <strong>{verification.confidence}</strong></div>
             <div>Auditing Authority: <strong>{facility.verificationSource?.auditingBody || 'Municipal Local Body'}</strong></div>
-            <div>Last Field Audit Date: <strong>{facility.verificationSource?.lastAuditDate || 'Audited within current fiscal'}</strong></div>
+            <div>Last Field Audit Date: <strong>{verification.lastVerifiedAt || 'Audited within current fiscal'}</strong></div>
             <div>Audit Quality Score: <strong>{facility.verificationSource?.auditScore ? `${facility.verificationSource.auditScore} / 100` : 'Verified Active'}</strong></div>
           </div>
+        </section>
+
+        {/* Community observations are deliberately separate from authority data. */}
+        <section style={{ marginBottom: '1.5rem' }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <MessageSquare size={16} /> Community Observations (Unverified)
+          </h3>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 0 }}>
+            These are moderated community reports, not authority-confirmed facility records. Reporter identity is never published.
+          </p>
+          {communityReports.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              {communityReports.map((report) => (
+                <div key={report.id} style={{ padding: '0.6rem 0.75rem', backgroundColor: 'var(--bg-main)', borderRadius: '0.5rem', border: '1px solid var(--border-subtle)', fontSize: '0.8rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.2rem' }}>
+                    <strong>{report.cleanlinessLevel || 'Community observation'}</strong>
+                    <span style={{ color: 'var(--text-muted)' }}>{new Date(report.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  <div style={{ color: 'var(--text-secondary)' }}>
+                    {[
+                      report.observedWater ? 'water available' : null,
+                      report.observedHandwashing ? 'handwashing available' : null,
+                      report.observedLighting ? 'lighting working' : null,
+                      report.observedAccessibleStall ? 'accessible stall usable' : null,
+                      report.observedMaintenanceOk === true ? 'maintenance OK' : null,
+                      report.observedMaintenanceOk === false ? 'maintenance defect reported' : null,
+                    ].filter(Boolean).join(' • ') || 'No essential-facility observations recorded.'}
+                  </div>
+                  {report.comment && <div style={{ marginTop: '0.25rem' }}>{report.comment}</div>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>No moderated community observations yet.</p>
+          )}
         </section>
 
         {/* Recent Audited Cleaning Ledger */}

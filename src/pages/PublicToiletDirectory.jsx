@@ -4,6 +4,8 @@ import {
   Table as TableIcon,
   LayoutGrid,
   Building2,
+  MapPinned,
+  ShieldCheck,
 } from 'lucide-react';
 import StandardPageHeader from '../components/common/StandardPageHeader';
 import ToiletCard from '../components/toilets/ToiletCard';
@@ -13,6 +15,8 @@ import ToiletIssueReportModal from '../components/toilets/ToiletIssueReportModal
 import ToiletCleaningLogModal from '../components/toilets/ToiletCleaningLogModal';
 import ToiletMaintenanceModal from '../components/toilets/ToiletMaintenanceModal';
 import ToiletRecommendationsCard from '../components/toilets/ToiletRecommendationsCard';
+import ToiletMapView from '../components/toilets/ToiletMapView';
+import ToiletGovernancePanel from '../components/toilets/ToiletGovernancePanel';
 import {
   ToiletSkeleton,
   ToiletEmptyState,
@@ -22,7 +26,7 @@ import {
 } from '../components/toilets/ToiletStates';
 import { listToilets } from '../services/publicToiletService';
 import { generateToiletRecommendations } from '../services/toiletDiagnosticsService';
-import { calculateOperatingStatus, CATEGORY_LABELS } from '../data/publicToiletContract';
+import { calculateOperatingStatus, CATEGORY_LABELS, getVerificationStatus } from '../data/publicToiletContract';
 import { useNetwork } from '../context/NetworkContext';
 
 const INITIAL_FILTERS = {
@@ -37,6 +41,12 @@ const INITIAL_FILTERS = {
   babyCareOnly: false,
   sanitaryNapkinOnly: false,
   runningWaterOnly: false,
+  handwashingOnly: false,
+  lightingOnly: false,
+  accessibleStallOnly: false,
+  maintenanceOkOnly: false,
+  stepFreeOnly: false,
+  sourceStatus: 'all',
   openNowOnly: false,
   searchQuery: '',
 };
@@ -44,7 +54,7 @@ const INITIAL_FILTERS = {
 export default function PublicToiletDirectory() {
   const { isOnline } = useNetwork?.() || { isOnline: true };
   const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'table'
+  const [viewMode, setViewMode] = useState('grid'); // 'grid', 'table' or 'map'
   const [operatorMode, setOperatorMode] = useState(false);
   const [selectedFacilityForDetails, setSelectedFacilityForDetails] = useState(null);
   const [selectedFacilityForReport, setSelectedFacilityForReport] = useState(null);
@@ -107,11 +117,32 @@ export default function PublicToiletDirectory() {
         <StandardPageHeader
           eyebrow="Municipal Public Sanitation Service"
           eyebrowIcon={<Building2 size={16} style={{ color: 'var(--accent-main)' }} />}
-          title="Public Toilet Availability & Maintenance Directory"
-          subtitle="Real-time verified public sanitation directory: operating hours, accessibility features, sanitary amenities, cleaning logs, and audited maintenance status."
+          title="Public Toilet Cleanliness & Essential Facility Status Board"
+          subtitle="Public Toilet Availability & Maintenance Directory — search authority-confirmed and moderated community observations for opening hours, accessible routes, water, handwashing, lighting, accessible stalls, maintenance, and last verification status."
           badgeText="Verified Municipal Service"
           badgeType="accent"
         />
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '0.6rem',
+            padding: '0.75rem 1rem',
+            marginBottom: '1rem',
+            borderRadius: '0.75rem',
+            border: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-surface)',
+            fontSize: '0.82rem',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <ShieldCheck size={16} style={{ flexShrink: 0, color: 'var(--accent-main)', marginTop: '1px' }} />
+          <span>
+            Authority-confirmed details and community reports are shown separately. This board does not request,
+            store, or publish your location history; map positions are facility-level illustrations only.
+          </span>
+        </div>
 
         {/* Mode & View Controls */}
         <div
@@ -190,6 +221,24 @@ export default function PublicToiletDirectory() {
               >
                 <TableIcon size={14} /> Table (Accessible)
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('map')}
+                aria-label="Schematic map view"
+                style={{
+                  padding: '0.4rem 0.65rem',
+                  backgroundColor: viewMode === 'map' ? 'var(--primary-main)' : 'var(--bg-surface)',
+                  color: viewMode === 'map' ? '#fff' : 'var(--text-secondary)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  fontSize: '0.8rem',
+                }}
+              >
+                <MapPinned size={14} /> Map
+              </button>
             </div>
 
             <button
@@ -212,6 +261,13 @@ export default function PublicToiletDirectory() {
           <ToiletRecommendationsCard
             recommendations={recommendations}
             onDecisionRecorded={() => setRefreshTrigger((prev) => prev + 1)}
+          />
+        )}
+
+        {operatorMode && (
+          <ToiletGovernancePanel
+            facilities={facilities}
+            onRefresh={() => setRefreshTrigger((prev) => prev + 1)}
           />
         )}
 
@@ -250,6 +306,12 @@ export default function PublicToiletDirectory() {
               />
             ))}
           </div>
+        ) : viewMode === 'map' ? (
+          <ToiletMapView
+            facilities={facilities}
+            onOpenDetails={setSelectedFacilityForDetails}
+            onReportIssue={setSelectedFacilityForReport}
+          />
         ) : (
           /* Accessible Table Alternative */
           <div
@@ -271,7 +333,8 @@ export default function PublicToiletDirectory() {
                   <th style={{ padding: '0.75rem 1rem' }}>Category</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Ward & Location</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Accessibility</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Essential Facilities</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Verification</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Fee</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Actions</th>
                 </tr>
@@ -296,8 +359,13 @@ export default function PublicToiletDirectory() {
                         </span>
                       </td>
                       <td style={{ padding: '0.75rem 1rem' }}>
-                        {facility.features?.wheelchairAccessible ? 'Wheelchair Ramp' : 'Standard'}
-                        {facility.features?.genderNeutral && ', Gender-Neutral'}
+                        Water: {facility.features?.runningWater ? 'Yes' : 'No'} • Handwashing: {facility.features?.handwashingStation ? 'Yes' : 'No'} • Lighting: {facility.features?.lighting ? 'Yes' : 'No'} • Accessible stall: {facility.features?.accessibleStall ? 'Yes' : 'No'}
+                      </td>
+                      <td style={{ padding: '0.75rem 1rem' }}>
+                        <strong>{getVerificationStatus(facility).label}</strong>
+                        <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '0.75rem' }}>
+                          {getVerificationStatus(facility).lastVerifiedAt || 'No verification date'}
+                        </span>
                       </td>
                       <td style={{ padding: '0.75rem 1rem' }}>
                         {facility.feeStructure?.feeType === 'free' ? 'Free' : `₹${facility.feeStructure?.amountInr}`}
