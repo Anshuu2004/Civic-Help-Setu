@@ -91,6 +91,7 @@ const LibraryDirectory = lazy(() => import('./pages/LibraryDirectory'));
 const MultilingualGlossaryPage = lazy(() => import('./pages/MultilingualGlossaryPage'));
 const TransitConcessionsDirectory = lazy(() => import('./pages/TransitConcessionsDirectory'));
 const WaterTankerTracker = lazy(() => import('./pages/WaterTankerTracker'));
+const SeniorCitizenPathwayPage = lazy(() => import('./pages/SeniorCitizenPathwayPage'));
 const AddressChangePlanner = lazy(() => import('./pages/AddressChangePlanner'));
 const FloodPreparednessChecklistPage = lazy(() => import('./pages/FloodPreparednessChecklistPage'));
 const FormFieldExplainerAssistant = lazy(() => import('./pages/FormFieldExplainerAssistant'));
@@ -328,6 +329,7 @@ function AppRoot() {
                             <Route path="/procurement-analytics" element={<OpenContractingWorkspace />} />
                             <Route path="/open-contracting/:id" element={<OpenContractingWorkspace />} />
                             <Route path="/community-facilities" element={<CommunityFacilityDirectory />} />
+                            <Route path="/senior-pathway" element={<SeniorCitizenPathwayPage />} />
                             <Route path="/glossary" element={<MultilingualGlossaryPage />} />
                             <Route path="/facility-directory" element={<CommunityFacilityDirectory />} />
                             <Route path="/neighbourhood-resource-exchange" element={<ResourceExchangePage />} />
