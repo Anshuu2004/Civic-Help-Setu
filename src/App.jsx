@@ -179,6 +179,7 @@ const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGov
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
+const RetentionVerificationPage = lazy(() => import('./pages/RetentionVerificationPage'));
 const PolicyEngineWorkspacePage = lazy(() => import('./pages/PolicyEngineWorkspace'));
 const ContractTestMarketplaceWorkspacePage = lazy(() => import('./pages/ContractTestMarketplaceWorkspace'));
 const FreshnessPredictionWorkspacePage = lazy(() => import('./pages/FreshnessPredictionWorkspace'));
@@ -502,6 +503,7 @@ function AppRoot() {
                             <Route path="/encrypted-locker" element={<DigitalEvidenceLockerWorkspace />} />
                             <Route path="/track" element={<Track />} />
                             <Route path="/office-closure-calendar" element={<OfficeClosureCalendarPage />} />
+                            <Route path="/retention-verification" element={<RetentionVerificationPage />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/catalog-duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
