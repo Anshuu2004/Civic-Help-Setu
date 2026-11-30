@@ -145,6 +145,33 @@ export default function ToiletFilters({
             <option value="pay_and_use">Pay & Use Complexes</option>
           </select>
         </div>
+
+        {/* Verification / Source Status Filter */}
+        <div>
+          <label htmlFor="toilet-source-select" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+            Verification Source
+          </label>
+          <select
+            id="toilet-source-select"
+            value={filters.sourceStatus || 'all'}
+            onChange={(e) => handleInputChange('sourceStatus', e.target.value)}
+            style={{
+              width: '100%',
+              padding: '0.55rem 0.75rem',
+              borderRadius: '0.5rem',
+              border: '1px solid var(--border-main)',
+              backgroundColor: 'var(--bg-main)',
+              color: 'var(--text-primary)',
+              fontSize: '0.875rem',
+            }}
+          >
+            <option value="all">All Sources</option>
+            <option value="authority_confirmed">Authority confirmed</option>
+            <option value="community_reported">Community reported</option>
+            <option value="needs_reverification">Needs re-verification</option>
+            <option value="unverified">Unverified</option>
+          </select>
+        </div>
       </div>
 
       {/* Feature Toggles */}
@@ -205,6 +232,51 @@ export default function ToiletFilters({
               onChange={() => handleCheckboxToggle('runningWaterOnly')}
             />
             Running Water Confirmed
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(filters.handwashingOnly)}
+              onChange={() => handleCheckboxToggle('handwashingOnly')}
+            />
+            Handwashing Station
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(filters.lightingOnly)}
+              onChange={() => handleCheckboxToggle('lightingOnly')}
+            />
+            Working Lighting
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(filters.accessibleStallOnly)}
+              onChange={() => handleCheckboxToggle('accessibleStallOnly')}
+            />
+            Accessible Stall
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(filters.maintenanceOkOnly)}
+              onChange={() => handleCheckboxToggle('maintenanceOkOnly')}
+            />
+            Maintenance OK
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(filters.stepFreeOnly)}
+              onChange={() => handleCheckboxToggle('stepFreeOnly')}
+            />
+            Step-Free Accessible Route
           </label>
         </div>
       </fieldset>

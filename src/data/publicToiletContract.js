@@ -70,6 +70,183 @@ export const FEEDBACK_MODERATION_STATUS = Object.freeze({
   REJECTED: 'rejected',
 });
 
+/**
+ * Verification / source status (#1107).
+ * Authority-confirmed records must never be presented as equivalent to
+ * community observations. Confidence is derived deterministically from the
+ * last verification date and the declared source method.
+ */
+export const SOURCE_STATUS = Object.freeze({
+  AUTHORITY_CONFIRMED: 'authority_confirmed',
+  COMMUNITY_REPORTED: 'community_reported',
+  NEEDS_REVERIFICATION: 'needs_reverification',
+  UNVERIFIED: 'unverified',
+});
+
+export const SOURCE_STATUS_LABELS = Object.freeze({
+  [SOURCE_STATUS.AUTHORITY_CONFIRMED]: 'Authority confirmed',
+  [SOURCE_STATUS.COMMUNITY_REPORTED]: 'Community reported',
+  [SOURCE_STATUS.NEEDS_REVERIFICATION]: 'Needs re-verification',
+  [SOURCE_STATUS.UNVERIFIED]: 'Unverified',
+});
+
+export const CONFIDENCE_LEVELS = Object.freeze({
+  HIGH: 'high',
+  MEDIUM: 'medium',
+  LOW: 'low',
+});
+
+export const CORRECTION_FIELDS = Object.freeze({
+  NAME: 'name',
+  ADDRESS: 'address',
+  OPERATING_HOURS: 'operating_hours',
+  ACCESSIBILITY: 'accessibility',
+  FACILITIES: 'facilities',
+  STATUS: 'status',
+  DUPLICATE: 'duplicate',
+  CLOSURE: 'closure',
+});
+
+export const CORRECTION_FIELD_LABELS = Object.freeze({
+  [CORRECTION_FIELDS.NAME]: 'Facility name',
+  [CORRECTION_FIELDS.ADDRESS]: 'Address / landmark',
+  [CORRECTION_FIELDS.OPERATING_HOURS]: 'Opening hours',
+  [CORRECTION_FIELDS.ACCESSIBILITY]: 'Accessibility features',
+  [CORRECTION_FIELDS.FACILITIES]: 'Water / handwashing / lighting / stalls',
+  [CORRECTION_FIELDS.STATUS]: 'Open / closed status',
+  [CORRECTION_FIELDS.DUPLICATE]: 'Duplicate facility',
+  [CORRECTION_FIELDS.CLOSURE]: 'Facility closure',
+});
+
+export const MAINTENANCE_CONDITIONS = Object.freeze({
+  GOOD: 'good',
+  MINOR_ISSUES: 'minor_issues',
+  MAJOR_ISSUES: 'major_issues',
+});
+
+export const MAINTENANCE_CONDITION_LABELS = Object.freeze({
+  [MAINTENANCE_CONDITIONS.GOOD]: 'Maintained / good condition',
+  [MAINTENANCE_CONDITIONS.MINOR_ISSUES]: 'Minor maintenance issues',
+  [MAINTENANCE_CONDITIONS.MAJOR_ISSUES]: 'Major maintenance issues',
+});
+
+/**
+ * Derives a public verification/source status without exposing staff data.
+ * Records without a usable audit date are unverified. Authority observations
+ * older than 365 days are flagged for re-verification rather than silently
+ * presented as current.
+ */
+export const getVerificationStatus = (facility, referenceDate = new Date()) => {
+  const now = referenceDate instanceof Date && !isNaN(referenceDate.getTime())
+    ? referenceDate
+    : new Date();
+  const source = facility?.verificationSource;
+
+  if (!source || typeof source !== 'object') {
+    return {
+      status: SOURCE_STATUS.UNVERIFIED,
+      label: SOURCE_STATUS_LABELS[SOURCE_STATUS.UNVERIFIED],
+      confidence: CONFIDENCE_LEVELS.LOW,
+      lastVerifiedAt: null,
+      daysSinceVerification: null,
+      auditingBody: null,
+      verificationMethod: null,
+    };
+  }
+
+  const isCommunity = source.sourceType === SOURCE_STATUS.COMMUNITY_REPORTED
+    || source.verificationMethod === 'community_report';
+
+  if (isCommunity) {
+    return {
+      status: SOURCE_STATUS.COMMUNITY_REPORTED,
+      label: SOURCE_STATUS_LABELS[SOURCE_STATUS.COMMUNITY_REPORTED],
+      confidence: CONFIDENCE_LEVELS.LOW,
+      lastVerifiedAt: source.lastAuditDate || source.lastVerifiedAt || null,
+      daysSinceVerification: null,
+      auditingBody: source.auditingBody || 'Community contributor',
+      verificationMethod: source.verificationMethod || 'community_report',
+    };
+  }
+
+  const lastVerifiedAt = source.lastVerifiedAt || source.lastAuditDate || null;
+  const parsed = lastVerifiedAt ? new Date(lastVerifiedAt) : null;
+  if (!parsed || isNaN(parsed.getTime())) {
+    return {
+      status: SOURCE_STATUS.NEEDS_REVERIFICATION,
+      label: SOURCE_STATUS_LABELS[SOURCE_STATUS.NEEDS_REVERIFICATION],
+      confidence: CONFIDENCE_LEVELS.LOW,
+      lastVerifiedAt,
+      daysSinceVerification: null,
+      auditingBody: source.auditingBody || 'Municipal local body',
+      verificationMethod: source.verificationMethod || null,
+    };
+  }
+
+  const daysSinceVerification = Math.max(0, Math.floor((now.getTime() - parsed.getTime()) / (24 * 3600 * 1000)));
+
+  if (daysSinceVerification > 365) {
+    return {
+      status: SOURCE_STATUS.NEEDS_REVERIFICATION,
+      label: SOURCE_STATUS_LABELS[SOURCE_STATUS.NEEDS_REVERIFICATION],
+      confidence: CONFIDENCE_LEVELS.LOW,
+      lastVerifiedAt,
+      daysSinceVerification,
+      auditingBody: source.auditingBody || 'Municipal local body',
+      verificationMethod: source.verificationMethod || null,
+    };
+  }
+
+  const verifiedByFieldAudit = ['field_audit', 'sensor_and_audit'].includes(source.verificationMethod);
+  const confidence = daysSinceVerification <= 180 && verifiedByFieldAudit
+    ? CONFIDENCE_LEVELS.HIGH
+    : CONFIDENCE_LEVELS.MEDIUM;
+
+  return {
+    status: SOURCE_STATUS.AUTHORITY_CONFIRMED,
+    label: SOURCE_STATUS_LABELS[SOURCE_STATUS.AUTHORITY_CONFIRMED],
+    confidence,
+    lastVerifiedAt,
+    daysSinceVerification,
+    auditingBody: source.auditingBody || 'Municipal local body',
+    verificationMethod: source.verificationMethod || null,
+  };
+};
+
+/**
+ * Human-readable accessible route summary. Only facility-level route data is
+ * used; the service never collects or returns a visitor's location history.
+ */
+export const describeAccessibleRoute = (facility) => {
+  const route = facility?.accessibilityRoute;
+  if (!route || typeof route !== 'object') {
+    return {
+      available: false,
+      stepFree: Boolean(facility?.features?.wheelchairAccessible),
+      summary: facility?.features?.wheelchairAccessible
+        ? 'Step-free access is reported; detailed approach notes are not available.'
+        : 'No accessible route details have been verified for this facility.',
+      entrance: null,
+      path: null,
+      distanceM: null,
+    };
+  }
+
+  const parts = [];
+  if (route.stepFree) parts.push('Step-free route');
+  if (typeof route.distanceM === 'number') parts.push(`${route.distanceM} m from the nearest public entrance`);
+  if (route.entrance) parts.push(route.entrance);
+
+  return {
+    available: true,
+    stepFree: Boolean(route.stepFree),
+    summary: parts.length > 0 ? parts.join(' • ') : 'Accessible route details have been recorded.',
+    entrance: route.entrance || null,
+    path: route.path || null,
+    distanceM: typeof route.distanceM === 'number' ? route.distanceM : null,
+  };
+};
+
 export const ROLES = Object.freeze({
   CITIZEN: 'citizen',
   OPERATOR: 'operator',
@@ -410,6 +587,13 @@ export const validateFeedbackReport = (report) => {
     errors.push('Invalid cleanlinessLevel.');
   }
 
+  const observedFields = ['observedWater', 'observedHandwashing', 'observedLighting', 'observedAccessibleStall', 'observedMaintenanceOk'];
+  observedFields.forEach((field) => {
+    if (report[field] !== undefined && typeof report[field] !== 'boolean') {
+      errors.push(`${field} must be a boolean when provided.`);
+    }
+  });
+
   if (report.comment && containsPII(report.comment)) {
     errors.push('Feedback comment contains prohibited personal identifiers (phone, Aadhaar, PAN, email).');
   }
@@ -418,7 +602,51 @@ export const validateFeedbackReport = (report) => {
 };
 
 /**
- * Strips internal operator metadata and staff details before serving public endpoints.
+ * Validates a moderated correction report. Correction reports are intentionally
+ * anonymous: any reporter identity, contact detail, or location-history field is
+ * rejected rather than stored.
+ */
+export const validateCorrectionReport = (report) => {
+  const errors = [];
+  if (!report || typeof report !== 'object') {
+    return { valid: false, errors: ['Correction report payload must be an object.'] };
+  }
+
+  if (!report.id || typeof report.id !== 'string') errors.push('id is required.');
+  if (!report.facilityId || typeof report.facilityId !== 'string') errors.push('facilityId is required.');
+
+  if (!Object.values(CORRECTION_FIELDS).includes(report.field)) {
+    errors.push(`Invalid correction field: ${report.field}`);
+  }
+
+  const proposedValue = typeof report.proposedValue === 'string' ? report.proposedValue.trim() : '';
+  if (proposedValue.length < 2) {
+    errors.push('proposedValue must describe the corrected information (at least 2 characters).');
+  }
+
+  const reason = typeof report.reason === 'string' ? report.reason.trim() : '';
+  if (reason.length < 5) {
+    errors.push('reason must explain the correction (at least 5 characters).');
+  }
+
+  if (containsPII(proposedValue) || containsPII(reason)) {
+    errors.push('Correction report contains prohibited personal identifiers (phone, Aadhaar, PAN, email).');
+  }
+
+  const forbiddenIdentityFields = [
+    'reporterName', 'reporterEmail', 'reporterPhone', 'reporterId', 'reporterUserId',
+    'reporterIp', 'reporterIdentity', 'userLocationHistory', 'reporterLocationHistory',
+  ];
+  if (forbiddenIdentityFields.some((field) => report[field] !== undefined)) {
+    errors.push('Correction reports must not include reporter identity or user location history.');
+  }
+
+  return { valid: errors.length === 0, errors };
+};
+
+/**
+ * Strips internal operator metadata, staff details, and any reporter location
+ * history before serving public endpoints.
  */
 export const maskPublicFacility = (facility) => {
   if (!facility || typeof facility !== 'object') return null;
@@ -429,6 +657,17 @@ export const maskPublicFacility = (facility) => {
   delete clone.privateStaffContacts;
   delete clone.contractorContractId;
   delete clone.auditAccessToken;
+
+  // Never expose reporter identity or per-user location history.
+  delete clone.reporterIdentity;
+  delete clone.reporterUserId;
+  delete clone.reporterIp;
+  delete clone.reporterLocationHistory;
+  delete clone.userLocationHistory;
+  if (clone.location && typeof clone.location === 'object') {
+    delete clone.location.userLocationHistory;
+    delete clone.location.visitHistory;
+  }
 
   return clone;
 };
