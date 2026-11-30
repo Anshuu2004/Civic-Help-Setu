@@ -88,6 +88,7 @@ const CommunityFacilityDirectory = lazy(() => import('./pages/CommunityFacilityD
 const RoadSafetyDashboard = lazy(() => import('./pages/RoadSafetyDashboard'));
 const UpSchoolZoneSafetyAudit = lazy(() => import('./pages/UpSchoolZoneSafetyAudit'));
 const LibraryDirectory = lazy(() => import('./pages/LibraryDirectory'));
+const PlainLanguageReviewPage = lazy(() => import('./pages/PlainLanguageReviewPage'));
 const MultilingualGlossaryPage = lazy(() => import('./pages/MultilingualGlossaryPage'));
 const TransitConcessionsDirectory = lazy(() => import('./pages/TransitConcessionsDirectory'));
 const WaterTankerTracker = lazy(() => import('./pages/WaterTankerTracker'));
@@ -315,6 +316,7 @@ function AppRoot() {
                             <Route path="/policy-timeline" element={<TemporalPolicyWorkspace />} />
                             <Route path="/nearby" element={<NearbyOffices />} />
                             <Route path="/nearby-offices" element={<NearbyOffices />} />
+                            <Route path="/plain-language-review" element={<PlainLanguageReviewPage />} />
                             <Route path="/comparison" element={<ComparisonWorkspace />} />
                             <Route path="/office/:officeId" element={<OfficeComparisonDetail />} />
                             <Route path="/office-verification-campaigns" element={<OfficeVerificationCampaignWorkspace />} />
