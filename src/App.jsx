@@ -75,6 +75,7 @@ const AadhaarGuidePage = lazy(() => import('./pages/AadhaarGuidePage'));
 const PropertyTaxNoDuesGuidePage = lazy(() => import('./pages/PropertyTaxNoDuesGuidePage'));
 const SmallBusinessLicencePage = lazy(() => import('./pages/SmallBusinessLicencePage'));
 const FireSafetyGuidePage = lazy(() => import('./pages/FireSafetyGuidePage'));
+const ReliefDocumentReadinessPage = lazy(() => import('./pages/ReliefDocumentReadinessPage'));
 const TreePermissionGuidePage = lazy(() => import('./pages/TreePermissionGuidePage'));
 const TransgenderCertificateWelfarePage = lazy(() => import('./pages/TransgenderCertificateWelfarePage'));
 const CivicWorksBoard = lazy(() => import('./pages/CivicWorksBoard'));
@@ -309,6 +310,7 @@ function AppRoot() {
                             <Route path="/services/:id" element={<ServiceDetails />} />
                             <Route path="/acronyms" element={<Acronyms />} />
                             <Route path="/application-status-guide" element={<ApplicationStatusGuidePage />} />
+                            <Route path="/relief-readiness" element={<ReliefDocumentReadinessPage />} />
                             <Route path="/eligibility" element={<Eligibility />} />
                             <Route path="/temporal-policy" element={<TemporalPolicyWorkspace />} />
                             <Route path="/policy-timeline" element={<TemporalPolicyWorkspace />} />
