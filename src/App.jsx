@@ -62,6 +62,7 @@ const Profile = lazy(() => import('./pages/Profile'));
 const OpenSource = lazy(() => import('./pages/OpenSource'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const Admin = lazy(() => import('./pages/Admin'));
+const CatalogBulkEditPage = lazy(() => import('./pages/CatalogBulkEditPage'));
 const TenantAdministrationWorkspace = lazy(() => import('./pages/TenantAdministrationWorkspace'));
 const SharedChecklistView = lazy(() => import('./pages/SharedChecklistView'));
 const SharedDirectoryView = lazy(() => import('./pages/SharedDirectoryView'));
@@ -646,6 +647,11 @@ function AppRoot() {
                             <Route path="/admin/import" element={
                               <ProtectedRoute requiredRole="admin">
                                 <Admin />
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/admin/bulk-edit" element={
+                              <ProtectedRoute requiredRole="admin">
+                                <CatalogBulkEditPage />
                               </ProtectedRoute>
                             } />
                             <Route path="/abuse-control-plane" element={

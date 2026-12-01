@@ -74,6 +74,7 @@ import ServiceDraftsPanel from '../components/admin/ServiceDraftsPanel';
 import CivicWorkflowDigitalTwinWorkspace from './CivicWorkflowDigitalTwinWorkspace';
 import { getDraftForService, listDrafts, saveDraft } from '../services/serviceDrafts';
 import CatalogueMigrationPanel from '../components/admin/CatalogueMigrationPanel';
+import CatalogBulkEditPanel from '../components/admin/CatalogBulkEditPanel';
 import ImportConsole from '../pages/ImportConsole';
 import CatalogueCoveragePanel from '../components/admin/CatalogueCoveragePanel';
 import CatalogueCompletenessPanel from '../components/admin/CatalogueCompletenessPanel';
@@ -751,6 +752,7 @@ const Admin = () => {
                 label: 'Data Migrations',
                 badge: null,
               },
+              { id: 'bulk-edit', label: 'Bulk Edit', badge: null },
               {
                 id: 'bottlenecks',
                 label: 'Process Bottleneck Loop',
@@ -1817,6 +1819,16 @@ const Admin = () => {
             {/* Catalogue data migrations: dry run, backup, apply, rollback */}
             {activeTab === 'migrations' && (
               <CatalogueMigrationPanel
+                onChanged={() => {
+                  setServices(getAdminServices());
+                  setAuditLogs(getAuditLogs());
+                }}
+              />
+            )}
+
+            {/* Bulk edits: preview, approval, apply and rollback */}
+            {activeTab === 'bulk-edit' && (
+              <CatalogBulkEditPanel
                 onChanged={() => {
                   setServices(getAdminServices());
                   setAuditLogs(getAuditLogs());
