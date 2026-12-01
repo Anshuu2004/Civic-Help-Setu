@@ -36,6 +36,8 @@ export const DEFAULT_SELF_PROFILE = {
 };
 
 const ASSESSMENTS_STORAGE_KEY = 'civicbridge_eligibility_assessments';
+// Same key as TRAIL_STORAGE_KEY in eligibilityExplanationTrailService.js (#1912).
+const EXPLANATION_TRAIL_STORAGE_KEY = 'civicbridge_eligibility_explanation_trail_v1';
 
 const safeStorage = () => {
   try {
@@ -254,15 +256,17 @@ export function deleteApplicantProfile(profileId, storage = safeStorage()) {
     try {
       storage.setItem(APPLICANT_PROFILES_STORAGE_KEY, JSON.stringify(filtered));
 
-      // Cascade remove assessments linked to this profile
-      const rawAssessments = storage.getItem(ASSESSMENTS_STORAGE_KEY);
-      if (rawAssessments) {
-        const assessments = JSON.parse(rawAssessments);
-        if (Array.isArray(assessments)) {
-          const cleanedAssessments = assessments.filter((a) => a.applicantId !== profileId);
-          storage.setItem(ASSESSMENTS_STORAGE_KEY, JSON.stringify(cleanedAssessments));
+      // Cascade remove assessments and explanation records linked to this profile
+      [ASSESSMENTS_STORAGE_KEY, EXPLANATION_TRAIL_STORAGE_KEY].forEach((key) => {
+        try {
+          const entries = JSON.parse(storage.getItem(key) || 'null');
+          if (Array.isArray(entries)) {
+            storage.setItem(key, JSON.stringify(entries.filter((a) => a.applicantId !== profileId)));
+          }
+        } catch {
+          // an unreadable list is left as it is; its reader treats it as empty
         }
-      }
+      });
 
       // If active profile was deleted, revert active to primary self
       const activeId = storage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
