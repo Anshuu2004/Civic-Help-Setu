@@ -86,6 +86,7 @@ Retention for all of these: until deleted by the person (no automatic expiry).
 | `civic_grievance_tickets` | `grievanceService.js` | Grievance tickets raised from the app | Tracking records |
 | `civicbridge_reminders` | `reminderNotificationService.js` | Renewal, submission and document expiry reminders | Tracking records |
 | `civicbridge_notification_settings` | `reminderNotificationService.js` | Reminder lead time settings | Tracking records |
+| `civic_records_requests_v1` | `recordsRequestService.js` | Records (RTI) requests: authority, reference number, optional short label, filing, reply and appeal dates, and the reminder lead time if one is on. Not the text of the request (#1907) | Tracking records |
 | `civicbridge_email_verification_pending` | `emailVerificationService.js` | Pending email verification tokens (single-use, 24h expiry) | Account security |
 | `civicbridge_verified_emails` | `emailVerificationService.js` | List of verified email addresses | Account security |
 | `civicbridge_email_resend_attempts` | `emailVerificationService.js` | Rate limiting state for resend attempts | Account security |
