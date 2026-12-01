@@ -67,6 +67,7 @@ import seniorProxyAssistance from "./_lib/handlers/senior-proxy-assistance.js";
 import mgnregaEvidenceBuilder from "./_lib/handlers/mgnrega-evidence-builder.js";
 import pmKisanExceptionGuide from "./_lib/handlers/pm-kisan-exception-guide.js";
 import schemeRenewalCalendar from "./_lib/handlers/scheme-renewal-calendar.js";
+import scholarshipDelayTracker from "./_lib/handlers/scholarship-delay-tracker.js";
 import serviceAvailabilityStatus from "./_lib/handlers/service-availability-status.js";
 import draftRetentionCleanup from "./_lib/handlers/draft-retention-cleanup.js";
 import serviceCatalogExport from "./_lib/handlers/service-catalog-export.js";
@@ -239,6 +240,7 @@ const baseHandlers = {
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
   "scheme-renewal-calendar": schemeRenewalCalendar,
+  "scholarship-delay-tracker": scholarshipDelayTracker,
   "service-availability-status": serviceAvailabilityStatus,
   "draft-retention-cleanup": draftRetentionCleanup,
   "service-catalog-export": serviceCatalogExport,
@@ -552,6 +554,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "scholarship-delay-tracker",
       "civic-agent-policy",
       "civic-contract-test-marketplace",
       "civic-recommendation-experimentation",
