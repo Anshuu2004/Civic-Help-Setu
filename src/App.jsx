@@ -51,6 +51,7 @@ const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
 const AppointmentPrepChecklistPage = lazy(() => import('./pages/AppointmentPrepChecklistPage'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
+const ScheduledPublicationWorkspace = lazy(() => import('./pages/ScheduledPublicationWorkspace'));
 const CatalogDuplicateReviewWorkspace = lazy(() => import('./pages/CatalogDuplicateReviewWorkspace'));
 const ServiceArchiveRestoreWorkspace = lazy(() => import('./pages/ServiceArchiveRestoreWorkspace'));
 const CatalogChangeReasonWorkspace = lazy(() => import('./pages/CatalogChangeReasonWorkspace'));
@@ -194,6 +195,7 @@ const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspa
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
 const UdidJourneyNavigatorWorkspace = lazy(() => import('./pages/UdidJourneyNavigatorWorkspace'));
+const ScholarshipDelayTrackerWorkspace = lazy(() => import('./pages/ScholarshipDelayTrackerWorkspace'));
 const RetentionVerificationPage = lazy(() => import('./pages/RetentionVerificationPage'));
 const PolicyEngineWorkspacePage = lazy(() => import('./pages/PolicyEngineWorkspace'));
 const ContractTestMarketplaceWorkspacePage = lazy(() => import('./pages/ContractTestMarketplaceWorkspace'));
@@ -460,6 +462,8 @@ function AppRoot() {
                             <Route path="/queue-staffing" element={<CounterDemandForecastingWorkspace />} />
                             <Route path="/udid-journey-navigator" element={<UdidJourneyNavigatorWorkspace />} />
                             <Route path="/disability-certificate" element={<UdidJourneyNavigatorWorkspace />} />
+                            <Route path="/scholarship-delay-tracker" element={<ScholarshipDelayTrackerWorkspace />} />
+                            <Route path="/scholarship-appeal" element={<ScholarshipDelayTrackerWorkspace />} />
                             <Route path="/grievance-sla" element={<GrievanceSlaForecastingWorkspace />} />
                             <Route path="/grievance-sla-forecasting" element={<GrievanceSlaForecastingWorkspace />} />
                             <Route path="/bottleneck-analytics" element={<GrievanceSlaForecastingWorkspace />} />
@@ -539,6 +543,8 @@ function AppRoot() {
                             <Route path="/retention-verification" element={<RetentionVerificationPage />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
+                            <Route path="/scheduled-publication" element={<ScheduledPublicationWorkspace />} />
+                            <Route path="/scheduled-updates" element={<ScheduledPublicationWorkspace />} />
                             <Route path="/catalog-duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
                             <Route path="/duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
                             <Route path="/service-archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
