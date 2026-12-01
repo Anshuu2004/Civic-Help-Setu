@@ -13,11 +13,12 @@ import ComparisonFloatingTray from '../components/services/ComparisonFloatingTra
 import { comparisonService, MAX_COMPARE_LIMIT } from '../services/comparisonService';
 import { getSearchSuggestions, rankAndFilterServices } from '../services/searchRankingEngine';
 import StandardPageHeader from '../components/common/StandardPageHeader';
-import { Layers, Scale, Building2, HelpCircle } from 'lucide-react';
+import { Layers, Scale, Building2 } from 'lucide-react';
 import { parseServiceFilters, normalizeSearchQuery } from '../utils/searchParams';
 import { parseJurisdictionFilters } from '../services/jurisdictionService';
 import RtiBuilderModal from '../components/services/RtiBuilderModal';
 import GrievanceClassificationRouterModal from '../components/grievance/GrievanceClassificationRouterModal';
+import DirectoryKeyboardHelp from '../components/services/DirectoryKeyboardHelp';
 
 const Services = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -292,6 +293,7 @@ const Services = () => {
             >
               Public transport concessions
             </Link>
+            <DirectoryKeyboardHelp />
           </div>
         </StandardPageHeader>
 
