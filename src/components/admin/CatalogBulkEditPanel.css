@@ -1,0 +1,25 @@
+/* Bulk edit of service guides (admin). Shares the .cmp-* and .sdp-* styles in index.css. */
+.cbe-form { display: flex; flex-direction: column; gap: 1rem; }
+.cbe-fieldset { margin: 0; min-width: 0; border: 1px solid var(--border-main); border-radius: 0.6rem; padding: 0.75rem 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.cbe-fieldset legend { padding: 0 0.3rem; font-weight: 700; color: var(--text-primary); }
+.cbe-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.6rem; }
+.cbe-control { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.cbe-label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+.cbe-choices { list-style: none; margin: 0; padding: 0; max-height: 16rem; overflow-y: auto; border: 1px solid var(--border-light); border-radius: 0.5rem; }
+.cbe-choices li + li { border-top: 1px solid var(--border-light); }
+.cbe-choice { display: flex; gap: 0.6rem; align-items: flex-start; min-height: 2.5rem; padding: 0.5rem 0.7rem; font-size: 0.88rem; color: var(--text-primary); cursor: pointer; overflow-wrap: anywhere; }
+.cbe-choice input { flex-shrink: 0; width: 1.1rem; height: 1.1rem; margin-top: 0.1rem; }
+.cbe-choice:focus-within { outline: 3px solid var(--accent-main); outline-offset: -3px; }
+.cbe-choice__meta { color: var(--text-secondary); font-size: 0.8rem; }
+.cbe-preview { display: flex; flex-direction: column; gap: 0.75rem; }
+.cbe td > div > .sdp-lines { margin-top: 0; }
+.cbe-flush, .cbe-batch .cmp-snapshot__meta { margin: 0; }
+.cbe-batch { align-items: flex-start; }
+.cbe-batch__title { margin: 0 0 0.2rem; font-size: 1rem; }
+.cbe-facts { margin: 0.5rem 0; font-size: 0.85rem; color: var(--text-primary); }
+.cbe-details { margin-top: 0.4rem; }
+.cbe-details summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); padding: 0.25rem 0; }
+.cbe-details summary:focus-visible { outline: 3px solid var(--accent-main); outline-offset: 2px; }
+.cbe-details .cmp-table-wrap { margin-top: 0.4rem; }
+.cbe-batch__actions { display: flex; flex-direction: column; gap: 0.5rem; flex: 1 1 220px; max-width: 100%; }
+@media (min-width: 900px) { .cbe-batch__actions { flex: 0 1 280px; } }

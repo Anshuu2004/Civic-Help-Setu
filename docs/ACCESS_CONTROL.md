@@ -19,6 +19,7 @@ The rules live in one file: [`src/services/accessControl.js`](../src/services/ac
 | `services.write` | admin | add or edit a service guide (`civicbridge_custom_services`) | `saveAdminService` |
 | `services.import` | admin | bulk import of guides | `importAdminServices` |
 | `services.delete` | admin | remove a guide | `deleteAdminService` |
+| `services.bulkEdit` | admin | preview, propose, apply, roll back or discard a bulk edit of guides ([CATALOG_BULK_EDIT.md](CATALOG_BULK_EDIT.md)) | `previewBulkEdit`, `proposeBulkEdit`, `applyBulkEdit`, `rollbackBulkEdit`, `discardBulkEdit` |
 | `reports.read` | admin | error report queue (holds reporter emails) | `getReports` |
 | `reports.resolve`, `reports.dismiss` | admin | resolve or dismiss a report | `resolveReport`, `dismissReport` |
 | `audit.read`, `audit.write` | admin | the admin audit trail | `getAuditLogs`, `addAuditLog` |
