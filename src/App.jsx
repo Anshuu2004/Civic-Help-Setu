@@ -199,6 +199,7 @@ const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGov
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
+const WaterMeterDisputeWorkspace = lazy(() => import('./pages/WaterMeterDisputeWorkspace'));
 const PropertyTaxObjectionWorkspace = lazy(() => import('./pages/PropertyTaxObjectionWorkspace'));
 const VoterRollAssistantWorkspace = lazy(() => import('./pages/VoterRollAssistantWorkspace'));
 const BirthDeathCorrectionWorkspace = lazy(() => import('./pages/BirthDeathCorrectionWorkspace'));
@@ -470,6 +471,8 @@ function AppRoot() {
                             <Route path="/counter-demand" element={<CounterDemandForecastingWorkspace />} />
                             <Route path="/counter-demand-forecasting" element={<CounterDemandForecastingWorkspace />} />
                             <Route path="/queue-staffing" element={<CounterDemandForecastingWorkspace />} />
+                            <Route path="/water-meter-dispute" element={<WaterMeterDisputeWorkspace />} />
+                            <Route path="/water-bill-dispute" element={<WaterMeterDisputeWorkspace />} />
                             <Route path="/property-tax-objection" element={<PropertyTaxObjectionWorkspace />} />
                             <Route path="/property-tax-calculator" element={<PropertyTaxObjectionWorkspace />} />
                             <Route path="/voter-roll-assistant" element={<VoterRollAssistantWorkspace />} />

@@ -63,6 +63,7 @@ import openContractingAnalytics from "./_lib/handlers/open-contracting-analytics
 import wardBudgetProposals from "./_lib/handlers/ward-budget-proposals.js";
 import wardAnalytics from "./_lib/handlers/ward-analytics.js";
 import waterTankerReports from "./_lib/handlers/water-tanker-reports.js";
+import waterMeterDispute from "./_lib/handlers/water-meter-dispute.js";
 import civicSurveys from "./_lib/handlers/civic-surveys.js";
 import firewallScan from "./_lib/handlers/firewall-scan.js";
 import noticeOrderExplainer from "./_lib/handlers/notice-order-explainer.js";
@@ -290,6 +291,7 @@ const baseHandlers = {
   "waterbody-restoration": waterbodyRestoration,
   "ward-issue-heatmap": wardIssueHeatmap,
   "water-tanker-reports": waterTankerReports,
+  "water-meter-dispute": waterMeterDispute,
 
   "zk-attribute-proof-verify": zkAttributeProofVerify,
 
@@ -578,6 +580,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "water-meter-dispute",
       "property-tax-objection",
       "voter-roll-assistant",
       "birth-death-correction",
