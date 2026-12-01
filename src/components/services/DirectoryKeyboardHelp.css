@@ -1,0 +1,30 @@
+.kbd-help-trigger { display: inline-flex; align-items: center; gap: 6px; padding: 0.55rem 1.25rem; border-radius: 99px; border: 1px solid var(--border-main); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.kbd-help-trigger kbd,
+.kbd-help-dialog kbd { display: inline-block; padding: 0.05rem 0.4rem; border: 1px solid var(--border-main); border-bottom-width: 2px; border-radius: 4px; background: var(--glass-bg); color: var(--text-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; line-height: 1.4; white-space: nowrap; }
+
+/* Above the floating accessibility button (z-index 9999), which would otherwise cover the Close
+   button on small screens while focus is held inside this dialog. */
+.kbd-help-backdrop { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, 0.7); }
+.kbd-help-dialog { width: 100%; max-width: 600px; max-height: calc(100vh - 2rem); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-md); background: var(--bg-secondary); border: 1px solid var(--border-main); color: var(--text-primary); outline: none; }
+.kbd-help-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-light); }
+.kbd-help-header h2 { margin: 0; font-size: 1.15rem; }
+.kbd-help-body { flex: 1; overflow-y: auto; padding: 1rem 1.25rem; overflow-wrap: anywhere; }
+.kbd-help-body h3 { margin: 1.1rem 0 0.35rem; font-size: 0.95rem; }
+.kbd-help-intro,
+.kbd-help-note { margin: 0 0 0.5rem; color: var(--text-secondary); font-size: 0.85rem; }
+.kbd-help-list { margin: 0; }
+.kbd-help-row { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr); gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border-light); }
+.kbd-help-row dt { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.kbd-help-row dd { margin: 0; color: var(--text-secondary); font-size: 0.875rem; }
+.kbd-help-or,
+.kbd-help-plus { color: var(--text-tertiary); font-size: 0.75rem; }
+.kbd-help-setting { margin-top: 1.25rem; padding: 0.85rem; border: 1px solid var(--border-light); border-radius: 0.75rem; }
+.kbd-help-setting label { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; }
+.kbd-help-setting .kbd-help-note { margin: 0.4rem 0 0; }
+.kbd-help-footer { display: flex; justify-content: flex-end; padding: 0.75rem 1.25rem; border-top: 1px solid var(--border-light); }
+
+@media (max-width: 480px) {
+  .kbd-help-backdrop { padding: 0.5rem; }
+  .kbd-help-dialog { max-height: calc(100vh - 1rem); }
+  .kbd-help-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+}
