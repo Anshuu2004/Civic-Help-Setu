@@ -51,6 +51,7 @@ const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
 const AppointmentPrepChecklistPage = lazy(() => import('./pages/AppointmentPrepChecklistPage'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
+const BulkEditPreviewWorkspace = lazy(() => import('./pages/BulkEditPreviewWorkspace'));
 const ScheduledPublicationWorkspace = lazy(() => import('./pages/ScheduledPublicationWorkspace'));
 const CatalogDuplicateReviewWorkspace = lazy(() => import('./pages/CatalogDuplicateReviewWorkspace'));
 const ServiceArchiveRestoreWorkspace = lazy(() => import('./pages/ServiceArchiveRestoreWorkspace'));
@@ -543,6 +544,8 @@ function AppRoot() {
                             <Route path="/retention-verification" element={<RetentionVerificationPage />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
+                            <Route path="/bulk-edit-preview" element={<BulkEditPreviewWorkspace />} />
+                            <Route path="/admin/bulk-edit-preview" element={<BulkEditPreviewWorkspace />} />
                             <Route path="/scheduled-publication" element={<ScheduledPublicationWorkspace />} />
                             <Route path="/scheduled-updates" element={<ScheduledPublicationWorkspace />} />
                             <Route path="/catalog-duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
