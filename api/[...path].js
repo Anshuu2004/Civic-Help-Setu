@@ -59,6 +59,7 @@ import sendEmail from "./_lib/handlers/send-email.js";
 import shareByEmail from "./_lib/handlers/share-by-email.js";
 import tenderCorrections from "./_lib/handlers/tender-corrections.js";
 import transitConcessions from "./_lib/handlers/transit-concessions.js";
+import transportLostAndFound from "./_lib/handlers/transport-lost-and-found.js";
 import busStopAccessibilityAudit from "./_lib/handlers/bus-stop-accessibility-audit.js";
 import openContractingAnalytics from "./_lib/handlers/open-contracting-analytics.js";
 import wardBudgetProposals from "./_lib/handlers/ward-budget-proposals.js";
@@ -289,6 +290,7 @@ const baseHandlers = {
   "verifiable-evidence-bundles": verifiableEvidenceBundles,
   "ward-analytics": wardAnalytics,
   "transit-concessions": transitConcessions,
+  "transport-lost-and-found": transportLostAndFound,
   "bus-stop-accessibility-audit": busStopAccessibilityAudit,
   "ward-budget-proposals": wardBudgetProposals,
   "water-quality-register": waterQualityRegister,
@@ -586,6 +588,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "transport-lost-and-found",
       "bus-stop-accessibility-audit",
       "waste-collection-reliability",
       "water-meter-dispute",
