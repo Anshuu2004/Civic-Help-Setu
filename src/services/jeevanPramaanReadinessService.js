@@ -19,6 +19,8 @@
  * 5. Accessible family-helper checklist operating without soliciting credentials, passwords, or biometric scans.
  */
 
+import { safeHttpUrl } from '../utils/safeContent.js';
+
 export const PENSION_PATHWAY = {
   CENTRAL_CIVIL: 'CENTRAL_CIVIL',
   DEFENCE_SPARSH: 'DEFENCE_SPARSH',
@@ -269,3 +271,205 @@ ${steps.join('\n\n')}
 > ${readinessContext.disclaimer || PENSION_DISCLAIMER}
 `;
 }
+
+export const NEVER_CLAIM_SUBMITTED_NOTICE =
+  'Guidance & Preparation Only: Civic Help Setu never submits your Life Certificate and never claims verification was submitted. Complete official verification via Jeevan Pramaan FaceRD, IPPB doorstep service, CSC, or your Pension Disbursing Bank.';
+
+export const PENSION_CHANNEL_GUIDES = [
+  {
+    mode: SUBMISSION_MODE.DIGITAL_FACE_AUTHENTICATION,
+    title: 'Digital Face Authentication (Jeevan Pramaan + Aadhaar FaceRD)',
+    feeNote: 'Free (official mobile apps)',
+    officialUrl: 'https://jeevanpramaan.gov.in',
+    summary: 'Uses smartphone front camera in even lighting; no external fingerprint scanner needed.'
+  },
+  {
+    mode: SUBMISSION_MODE.POSTMAN_DOORSTEP_DLC,
+    title: 'Doorstep Postman DLC (India Post Payments Bank - IPPB)',
+    feeNote: 'Nominal doorstep service fee (approx. Rs 70 per IPPB schedule)',
+    officialUrl: 'https://www.ippbonline.com',
+    summary: 'Book a Gramin Dak Sevak / Postman visit for homebound or senior pensioners.'
+  },
+  {
+    mode: SUBMISSION_MODE.BANK_BRANCH_PHYSICAL,
+    title: 'Physical Life Certificate at Pension Disbursing Bank Branch',
+    feeNote: 'Free at home branch',
+    officialUrl: 'https://jeevanpramaan.gov.in',
+    summary: 'Submit signed physical Life Certificate form in person or via bank-verified magistrate/gazetted attestation.'
+  },
+  {
+    mode: SUBMISSION_MODE.CITIZEN_SERVICE_CENTRE,
+    title: 'Assisted Counter (CSC / Grama One / MeeSeva)',
+    feeNote: 'Prescribed CSC operator fee',
+    officialUrl: 'https://jeevanpramaan.gov.in',
+    summary: 'Assisted biometric/iris verification at nearest Common Service Centre.'
+  }
+];
+
+export const PROXY_HELPER_GUIDANCE = [
+  'A family member or caregiver can help book an IPPB doorstep visit, check lighting for FaceRD, and print the acknowledgment.',
+  'Never share Aadhaar OTPs, bank net-banking passwords, or pension portal PINs with anyone — including helpers.',
+  'If the pensioner is bedridden and unable to visit a bank or complete biometrics, ask the Pension Disbursing Bank about medical-officer / gazetted-officer physical life-certificate attestation.'
+];
+
+export const PENSION_PROVENANCE_RULES = {
+  CENTRAL_CIVIL: {
+    pathway: 'CENTRAL_CIVIL',
+    jurisdiction: 'All India (Central Civil - CPAO)',
+    sourceUrl: 'https://cpao.nic.in',
+    effectiveDate: '2021-10-01',
+    lastVerifiedAt: '2026-11-20T09:00:00Z',
+    isVerifiedRule: true
+  },
+  DEFENCE_SPARSH: {
+    pathway: 'DEFENCE_SPARSH',
+    jurisdiction: 'All India (Defence - SPARSH / PCDA)',
+    sourceUrl: 'https://sparsh.defencepension.gov.in',
+    effectiveDate: '2022-04-01',
+    lastVerifiedAt: '2026-11-20T09:00:00Z',
+    isVerifiedRule: true
+  },
+  STATE_GOVERNMENT: {
+    pathway: 'STATE_GOVERNMENT',
+    jurisdiction: 'State Treasuries (Varies by State)',
+    sourceUrl: 'https://jeevanpramaan.gov.in',
+    effectiveDate: '2021-10-01',
+    lastVerifiedAt: '2026-11-18T10:00:00Z',
+    isVerifiedRule: true
+  },
+  EMPLOYEES_PENSION_SCHEME: {
+    pathway: 'EMPLOYEES_PENSION_SCHEME',
+    jurisdiction: 'All India (EPFO EPS-95)',
+    sourceUrl: 'https://unifiedportal-mem.epfindia.gov.in',
+    effectiveDate: '2020-01-01',
+    lastVerifiedAt: '2026-11-18T10:00:00Z',
+    isVerifiedRule: true
+  },
+  UNVERIFIED: {
+    pathway: 'UNVERIFIED',
+    jurisdiction: 'Other / Unverified Pension Authority',
+    sourceUrl: null,
+    effectiveDate: null,
+    lastVerifiedAt: null,
+    isVerifiedRule: false
+  }
+};
+
+export const ALLOWED_PENSION_ADMINS = ['pension_officer', 'treasury_admin', 'operator', 'admin', 'reviewer'];
+
+const PENSION_AADHAAR_RE = /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/;
+const PENSION_PAN_RE = /\b[A-Z]{5}[0-9]{4}[A-Z]\b/i;
+const PENSION_PHONE_RE = /(?:\+91[\s-]?)?[6-9]\d{9}\b/;
+const PENSION_EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
+const PENSION_SENSITIVE_RE = /\b(?:otp|password|biometric|fingerprint|iris|pin\s*code)\b/i;
+
+export function hasForbiddenPensionPII(payload) {
+  const str = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
+  return (
+    PENSION_AADHAAR_RE.test(str) ||
+    PENSION_PAN_RE.test(str) ||
+    PENSION_PHONE_RE.test(str) ||
+    PENSION_EMAIL_RE.test(str) ||
+    PENSION_SENSITIVE_RE.test(str)
+  );
+}
+
+export function authorizePensionAdmin(actor, targetJurisdiction) {
+  if (!actor || !actor.userId) {
+    return { allowed: false, reason: 'authentication_required' };
+  }
+  const role = String(actor.role || '').toLowerCase();
+  if (!ALLOWED_PENSION_ADMINS.includes(role)) {
+    return { allowed: false, reason: 'insufficient_role' };
+  }
+  const actorJurisdiction = String(actor.jurisdiction || '').trim();
+  if (
+    actorJurisdiction &&
+    actorJurisdiction !== '*' &&
+    targetJurisdiction &&
+    !String(targetJurisdiction).toLowerCase().includes(actorJurisdiction.toLowerCase())
+  ) {
+    return { allowed: false, reason: 'jurisdiction_mismatch' };
+  }
+  return { allowed: true };
+}
+
+export class PensionLifeCertificateNavigatorStore {
+  constructor() {
+    this.provenanceRules = { ...PENSION_PROVENANCE_RULES };
+    this.reminders = [];
+    this.auditLog = [];
+  }
+
+  getNavigatorBundle(pathway = PENSION_PATHWAY.CENTRAL_CIVIL) {
+    const spec = PENSION_PATHWAY_SPECS[pathway] || null;
+    const provenance = this.provenanceRules[pathway] || this.provenanceRules.UNVERIFIED;
+    return {
+      pathway,
+      spec,
+      provenance,
+      channels: PENSION_CHANNEL_GUIDES,
+      proxyHelperGuidance: PROXY_HELPER_GUIDANCE,
+      neverClaimSubmittedNotice: NEVER_CLAIM_SUBMITTED_NOTICE,
+      disclaimer: PENSION_DISCLAIMER,
+      reminders: [...this.reminders]
+    };
+  }
+
+  addReminder({ pathway = PENSION_PATHWAY.CENTRAL_CIVIL, reminderDate, preferredMode = SUBMISSION_MODE.DIGITAL_FACE_AUTHENTICATION, notes = '' }) {
+    if (!reminderDate) {
+      throw new Error('reminderDate is required.');
+    }
+    if (hasForbiddenPensionPII({ pathway, notes })) {
+      throw new Error('Rejected: reminders must not contain Aadhaar, PAN, phone, email, OTP, passwords, or biometrics.');
+    }
+    const reminder = {
+      reminderId: `prem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      pathway,
+      reminderDate: String(reminderDate).slice(0, 10),
+      preferredMode,
+      notes: String(notes || '').slice(0, 200),
+      verificationSubmittedClaimed: false,
+      recordCategory: 'citizen_preparation_reminder',
+      createdAt: new Date().toISOString()
+    };
+    this.reminders.unshift(reminder);
+    return reminder;
+  }
+
+  updateProvenanceRule({ pathway, jurisdiction, sourceUrl, effectiveDate, actor }) {
+    const existing = this.provenanceRules[pathway];
+    const auth = authorizePensionAdmin(actor, jurisdiction || existing?.jurisdiction);
+    if (!auth.allowed) {
+      throw new Error(`Unauthorized pension rule update: ${auth.reason}`);
+    }
+    const safeUrl = safeHttpUrl(sourceUrl);
+    if (!safeUrl) {
+      throw new Error('Invalid sourceUrl: only http/https official URLs are permitted.');
+    }
+    const nowIso = new Date().toISOString();
+    this.provenanceRules[pathway] = {
+      ...(existing || this.provenanceRules.UNVERIFIED),
+      pathway,
+      jurisdiction: jurisdiction || existing?.jurisdiction || 'Unverified',
+      sourceUrl: safeUrl,
+      effectiveDate: effectiveDate || nowIso.slice(0, 10),
+      lastVerifiedAt: nowIso,
+      isVerifiedRule: true
+    };
+    this.auditLog.unshift({
+      auditId: `pena_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      action: 'pension_rule_updated',
+      pathway,
+      actorRole: actor.role,
+      timestamp: nowIso
+    });
+    return { ...this.provenanceRules[pathway] };
+  }
+
+  getAuditLog() {
+    return [...this.auditLog];
+  }
+}
+
+export const pensionNavigatorStore = new PensionLifeCertificateNavigatorStore();

@@ -8,6 +8,10 @@ import {
   PENSION_PATHWAY,
   SUBMISSION_MODE,
   PENSION_DISCLAIMER,
+  NEVER_CLAIM_SUBMITTED_NOTICE,
+  PensionLifeCertificateNavigatorStore,
+  authorizePensionAdmin,
+  hasForbiddenPensionPII,
 } from './jeevanPramaanReadinessService.js';
 
 describe('Jeevan Pramaan and Pension Life-Certificate Readiness Centre', () => {
@@ -84,5 +88,37 @@ describe('Jeevan Pramaan and Pension Life-Certificate Readiness Centre', () => {
     expect(guide).toContain('Defence Pension (Armed Forces & Veterans)');
     expect(guide).toContain('SPARSH (PCDA Defence)');
     expect(guide).toContain(PENSION_DISCLAIMER);
+  });
+
+  it('provides provenance rules, never claims submission, rejects PII, and audits admin updates', () => {
+    const store = new PensionLifeCertificateNavigatorStore();
+    const bundle = store.getNavigatorBundle(PENSION_PATHWAY.CENTRAL_CIVIL);
+    expect(bundle.provenance.isVerifiedRule).toBe(true);
+    expect(bundle.neverClaimSubmittedNotice).toBe(NEVER_CLAIM_SUBMITTED_NOTICE);
+
+    expect(hasForbiddenPensionPII('Aadhaar 1234 5678 9012')).toBe(true);
+    expect(() =>
+      store.addReminder({ reminderDate: '2026-11-05', notes: 'OTP 445566' })
+    ).toThrow(/Rejected/);
+
+    const rem = store.addReminder({
+      pathway: PENSION_PATHWAY.CENTRAL_CIVIL,
+      reminderDate: '2026-11-05',
+      notes: 'Book IPPB postman visit'
+    });
+    expect(rem.verificationSubmittedClaimed).toBe(false);
+
+    expect(authorizePensionAdmin(null, 'CPAO').allowed).toBe(false);
+    expect(authorizePensionAdmin({ userId: 'u1', role: 'citizen', jurisdiction: 'CPAO' }, 'CPAO').allowed).toBe(false);
+    expect(authorizePensionAdmin({ userId: 'p1', role: 'pension_officer', jurisdiction: 'EPFO' }, 'All India (Central Civil - CPAO)').allowed).toBe(false);
+
+    const updated = store.updateProvenanceRule({
+      pathway: PENSION_PATHWAY.CENTRAL_CIVIL,
+      jurisdiction: 'All India (Central Civil - CPAO)',
+      sourceUrl: 'https://cpao.nic.in',
+      actor: { userId: 'p2', role: 'pension_officer', jurisdiction: 'CPAO' }
+    });
+    expect(updated.isVerifiedRule).toBe(true);
+    expect(store.getAuditLog()).toHaveLength(1);
   });
 });
