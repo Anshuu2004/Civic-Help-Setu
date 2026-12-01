@@ -153,6 +153,7 @@ import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
 import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
+import grievanceSlaPlanner from "./_lib/handlers/grievance-sla-planner.js";
 import catalogDuplicateReview from "./_lib/handlers/catalog-duplicate-review.js";
 import serviceArchiveRestore from "./_lib/handlers/service-archive-restore.js";
 import catalogChangeReason from "./_lib/handlers/catalog-change-reason.js";
@@ -299,6 +300,7 @@ const baseHandlers = {
   "multi-region-metrics": multiRegionStatus,
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
+  "grievance-sla-planner": grievanceSlaPlanner,
   "catalog-duplicate-review": catalogDuplicateReview,
   "service-archive-restore": serviceArchiveRestore,
   "catalog-change-reason": catalogChangeReason,
