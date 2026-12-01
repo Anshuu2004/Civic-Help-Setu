@@ -51,6 +51,7 @@ const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
 const AppointmentPrepChecklistPage = lazy(() => import('./pages/AppointmentPrepChecklistPage'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
+const OfflineDirectoryCacheWorkspace = lazy(() => import('./pages/OfflineDirectoryCacheWorkspace'));
 const CatalogDuplicateReviewWorkspace = lazy(() => import('./pages/CatalogDuplicateReviewWorkspace'));
 const ServiceArchiveRestoreWorkspace = lazy(() => import('./pages/ServiceArchiveRestoreWorkspace'));
 const CatalogChangeReasonWorkspace = lazy(() => import('./pages/CatalogChangeReasonWorkspace'));
@@ -536,6 +537,8 @@ function AppRoot() {
                             <Route path="/retention-verification" element={<RetentionVerificationPage />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
+                            <Route path="/offline-directory" element={<OfflineDirectoryCacheWorkspace />} />
+                            <Route path="/offline-service-directory" element={<OfflineDirectoryCacheWorkspace />} />
                             <Route path="/catalog-duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
                             <Route path="/duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
                             <Route path="/service-archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
