@@ -18,6 +18,7 @@ import {
 import {
   toEligibilityAnswers,
   saveEligibilityAnswers,
+  getActiveApplicantProfile,
 } from '../../services/applicantProfileService';
 
 import {
@@ -27,6 +28,7 @@ import {
 
 import EligibilityBadge from './EligibilityBadge';
 import CriteriaList from './CriteriaList';
+import EligibilityExplanationRecordPanel from './EligibilityExplanationRecordPanel';
 import { useToast } from '../../context/ToastContext';
 import useUnsavedChangesGuard from '../../hooks/useUnsavedChangesGuard';
 import { isFormDirty } from '../../utils/formDraft';
@@ -1375,6 +1377,12 @@ const UniversalEligibilityWizard = ({
               </div>
             )}
           </div>
+
+          <EligibilityExplanationRecordPanel
+            evaluations={evaluations}
+            profile={profile}
+            applicantId={(applicant ?? getActiveApplicantProfile()).id}
+          />
         </div>
       )}
 
