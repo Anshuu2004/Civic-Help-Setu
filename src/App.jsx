@@ -52,6 +52,7 @@ const NearbyOffices = lazy(() => import('./pages/NearbyOffices'));
 const AppointmentPrepChecklistPage = lazy(() => import('./pages/AppointmentPrepChecklistPage'));
 const Track = lazy(() => import('./pages/Track'));
 const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseDetectorWorkspace'));
+const RtiCaseManagerWorkspace = lazy(() => import('./pages/RtiCaseManagerWorkspace'));
 const TenderWatchlistWorkspace = lazy(() => import('./pages/TenderWatchlistWorkspace'));
 const WardWorksExplorerWorkspace = lazy(() => import('./pages/WardWorksExplorerWorkspace'));
 const StructuredFeedbackWorkspace = lazy(() => import('./pages/StructuredFeedbackWorkspace'));
@@ -585,6 +586,8 @@ function AppRoot() {
                             <Route path="/retention-verification" element={<RetentionVerificationPage />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
+                            <Route path="/rti-case-manager" element={<RtiCaseManagerWorkspace />} />
+                            <Route path="/rti-deadlines" element={<RtiCaseManagerWorkspace />} />
                             <Route path="/tender-watchlist" element={<TenderWatchlistWorkspace />} />
                             <Route path="/procurement-watchlist" element={<TenderWatchlistWorkspace />} />
                             <Route path="/ward-works-explorer" element={<WardWorksExplorerWorkspace />} />
