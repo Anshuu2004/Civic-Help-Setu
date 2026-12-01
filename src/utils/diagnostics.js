@@ -168,6 +168,7 @@ export const ROUTE_PATTERNS = [
   '/open-source',
   '/privacy',
   '/admin',
+  '/admin/bulk-edit',
   '/tenants',
   '/tenants/:tenantId',
   '/tenant-workspace',
