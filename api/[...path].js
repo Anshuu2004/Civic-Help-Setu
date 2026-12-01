@@ -87,6 +87,7 @@ import officialUrlValidator from "./_lib/handlers/official-url-validator.js";
 
 
 import verifiablePresentations from "./_lib/handlers/verifiable-presentations.js";
+import voterRollAssistant from "./_lib/handlers/voter-roll-assistant.js";
 
 
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
@@ -278,6 +279,7 @@ const baseHandlers = {
   "notice-order-explainer": noticeOrderExplainer,
   "tender-corrections": tenderCorrections,
   "verifiable-presentations": verifiablePresentations,
+  "voter-roll-assistant": voterRollAssistant,
   "verifiable-evidence-bundles": verifiableEvidenceBundles,
   "ward-analytics": wardAnalytics,
   "transit-concessions": transitConcessions,
@@ -574,6 +576,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "voter-roll-assistant",
       "birth-death-correction",
       "pension-life-certificate",
       "certificate-readiness",

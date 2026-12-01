@@ -199,6 +199,7 @@ const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGov
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
+const VoterRollAssistantWorkspace = lazy(() => import('./pages/VoterRollAssistantWorkspace'));
 const BirthDeathCorrectionWorkspace = lazy(() => import('./pages/BirthDeathCorrectionWorkspace'));
 const PensionLifeCertificateWorkspace = lazy(() => import('./pages/PensionLifeCertificateWorkspace'));
 const CertificateReadinessWorkspace = lazy(() => import('./pages/CertificateReadinessWorkspace'));
@@ -468,6 +469,8 @@ function AppRoot() {
                             <Route path="/counter-demand" element={<CounterDemandForecastingWorkspace />} />
                             <Route path="/counter-demand-forecasting" element={<CounterDemandForecastingWorkspace />} />
                             <Route path="/queue-staffing" element={<CounterDemandForecastingWorkspace />} />
+                            <Route path="/voter-roll-assistant" element={<VoterRollAssistantWorkspace />} />
+                            <Route path="/electoral-assistant" element={<VoterRollAssistantWorkspace />} />
                             <Route path="/birth-death-correction" element={<BirthDeathCorrectionWorkspace />} />
                             <Route path="/civil-record-correction" element={<BirthDeathCorrectionWorkspace />} />
                             <Route path="/pension-life-certificate" element={<PensionLifeCertificateWorkspace />} />
