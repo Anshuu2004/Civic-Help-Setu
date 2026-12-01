@@ -53,6 +53,7 @@ import parkMaintenanceSchedule from "./_lib/handlers/park-maintenance-schedule.j
 import officeComparison from "./_lib/handlers/office-comparison.js";
 import officeVerificationCampaigns from "./_lib/handlers/office-verification-campaigns.js";
 import privacyExports from "./_lib/handlers/privacy-exports.js";
+import propertyTaxObjection from "./_lib/handlers/property-tax-objection.js";
 import rentalChecklist from "./_lib/handlers/rental-checklist-corrections.js";
 import sendEmail from "./_lib/handlers/send-email.js";
 import shareByEmail from "./_lib/handlers/share-by-email.js";
@@ -264,6 +265,7 @@ const baseHandlers = {
   "performance-budget-checks": performanceBudgetChecks,
   "pension-life-certificate": pensionLifeCertificate,
   "privacy-safe-analytics": privacySafeAnalytics,
+  "property-tax-objection": propertyTaxObjection,
   "catalog-completeness-score": catalogCompletenessScore,
   "certificate-readiness": certificateReadiness,
   "official-url-validator": officialUrlValidator,
@@ -576,6 +578,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "property-tax-objection",
       "voter-roll-assistant",
       "birth-death-correction",
       "pension-life-certificate",
