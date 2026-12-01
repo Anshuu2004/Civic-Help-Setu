@@ -237,6 +237,7 @@ export const RETAINED_STORAGE_KEYS = [
   'civicbridge_a11y_prefs',
   'civicbridge_focus_mode',
   'civicbridge_reader_preferences',
+  'civicbridge_directory_keyboard_help_v1',
   'civicbridge_active_applicant_profile_id_v1',
   'civicbridge_comparison_stale_dismissed',
   // Demo sign-in session, signing out is its own action
