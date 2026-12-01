@@ -49,6 +49,7 @@ import pdsObservations from "./_lib/handlers/pds-observations.js";
 import parkMaintenanceSchedule from "./_lib/handlers/park-maintenance-schedule.js";
 import officeComparison from "./_lib/handlers/office-comparison.js";
 import officeVerificationCampaigns from "./_lib/handlers/office-verification-campaigns.js";
+import officeQueueObservatory from "./_lib/handlers/office-queue-observatory.js";
 import privacyExports from "./_lib/handlers/privacy-exports.js";
 import rentalChecklist from "./_lib/handlers/rental-checklist-corrections.js";
 import sendEmail from "./_lib/handlers/send-email.js";
@@ -240,6 +241,7 @@ const baseHandlers = {
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
   "scheme-renewal-calendar": schemeRenewalCalendar,
   "service-availability-status": serviceAvailabilityStatus,
+  "office-queue-observatory": officeQueueObservatory,
   "draft-retention-cleanup": draftRetentionCleanup,
   "service-catalog-export": serviceCatalogExport,
   "stale-data-alerts": staleDataAlerts,
@@ -552,6 +554,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "office-queue-observatory",
       "civic-agent-policy",
       "civic-contract-test-marketplace",
       "civic-recommendation-experimentation",
