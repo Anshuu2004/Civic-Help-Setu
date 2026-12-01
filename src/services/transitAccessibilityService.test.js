@@ -7,7 +7,12 @@ import {
   exportTransitStopDossier,
   ACCESSIBILITY_FEATURES,
   AMENITY_FEATURES,
-  VERIFICATION_STATUSES
+  VERIFICATION_STATUSES,
+  BUS_STOP_AUDIT_DIRECTORY,
+  searchAndFilterBusStops,
+  validatePhotoPrivacyMetadata,
+  hasForbiddenStopAuditPII,
+  authorizeBusStopModerator
 } from './transitAccessibilityService';
 
 describe('transitAccessibilityService', () => {
@@ -115,5 +120,23 @@ describe('transitAccessibilityService', () => {
     expect(text).toContain('BEST Undertaking Mumbai');
     expect(text).toContain('Wheelchair Accessible Ramp');
     expect(text).toContain('Weather-Proof Covered Shelter');
+  });
+
+  it('searches stops, enforces photo privacy controls, rejects PII, and checks moderator jurisdiction', () => {
+    const wheelchairStops = searchAndFilterBusStops(BUS_STOP_AUDIT_DIRECTORY, {
+      query: 'Koramangala',
+      wheelchairAccessibleOnly: true
+    });
+    expect(wheelchairStops).toHaveLength(1);
+    expect(wheelchairStops[0].wheelchairCaveat).toBeTruthy();
+
+    expect(hasForbiddenStopAuditPII('Call 9876543210')).toBe(true);
+    expect(validatePhotoPrivacyMetadata({ exifStripped: false, facesAndPlatesRedacted: true }).valid).toBe(false);
+    expect(validatePhotoPrivacyMetadata({ exifStripped: true, facesAndPlatesRedacted: true }).valid).toBe(true);
+
+    expect(authorizeBusStopModerator(null, 'Bengaluru, Karnataka').allowed).toBe(false);
+    expect(authorizeBusStopModerator({ userId: 'u1', role: 'citizen', jurisdiction: 'Bengaluru' }, 'Bengaluru').allowed).toBe(false);
+    expect(authorizeBusStopModerator({ userId: 'm1', role: 'transit_auditor', jurisdiction: 'Delhi' }, 'Bengaluru, Karnataka').allowed).toBe(false);
+    expect(authorizeBusStopModerator({ userId: 'm1', role: 'transit_auditor', jurisdiction: 'Bengaluru' }, 'Bengaluru, Karnataka').allowed).toBe(true);
   });
 });
