@@ -54,4 +54,27 @@ describe('NearbyOffices page integration (#581)', () => {
     expect(html).toContain('Reset all filters');
     expect(html).toContain('Active filters narrowing these results');
   });
+
+  it('renders the accessible view switcher with aria-pressed and role semantics (#579)', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/nearby']}>
+        <ToastProvider>
+          <NearbyOffices />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Office display view switcher"');
+    expect(html).toContain('id="view-mode-split"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('id="view-mode-map"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('id="view-mode-list"');
+    expect(html).toContain('aria-label="Split view showing both map and directory list"');
+    expect(html).toContain('aria-label="Map only view"');
+    expect(html).toContain('aria-label="Directory list only view"');
+    expect(html).toContain('nearby-offices-view-switcher');
+    expect(html).toContain('nearby-offices-split-view');
+  });
 });
