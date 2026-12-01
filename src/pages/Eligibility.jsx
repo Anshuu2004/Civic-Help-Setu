@@ -227,6 +227,10 @@ const Eligibility = () => {
           <ShieldCheck size={18} color="var(--accent-main)" style={{ flexShrink: 0 }} />
           <span>
             <strong>Auditable & Private:</strong> Eligibility criteria are evaluated locally in your browser using verified government scheme guidelines. Your financial and demographic answers are not uploaded to any remote server.
+            {' '}
+            <Link to="/eligibility/explanation-trail" style={{ color: 'var(--accent-main)', fontWeight: 600 }}>
+              See which rules and answers informed your kept results
+            </Link>
           </span>
         </div>
 
