@@ -207,6 +207,7 @@ After clearing, the sample reviews, sample audit reports and the sample vault do
 | `civicbridge_eligibility_test_cases_v1` | Fictional test cases a maintainer saved in the admin eligibility test bench. Holds made-up answers only, never a citizen's | Admin portal data |
 | `civicbridge_service_drafts_v1` | Unpublished drafts of service guide edits, private to the admin's browser. Hold guide content only, never a citizen's data | Admin portal data |
 | `civicbridge_catalogue_snapshots_v1` | The last 5 backups of the saved service catalogue, taken before a data migration or rollback. Guide content only, never a citizen's data | Admin portal data |
+| `civicbridge_catalog_bulk_edits_v1` | The newest 20 bulk edits of service guides: the edit, before and after per guide, saved copies for rollback, reasons and admin display names. Guide content only, never a citizen's data | Admin portal data |
 | `civicbridge_reader_preferences` | User reading mode preferences (font size, contrast, spacing) | Display preference |
 | `civicbridge_catalogue_enrichment_queue_v1` | Proposed AI service enrichments pending admin review | Admin review queue |
 | `civicbridge_dismissed_recommendations`, `civicbridge_catalogue_completeness_dismissals` | Dismissed recommendation IDs and admin catalogue completeness quality check dismissals | UI dismissals and admin review state |
