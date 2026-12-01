@@ -199,6 +199,7 @@ const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGov
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
+const CertificateReadinessWorkspace = lazy(() => import('./pages/CertificateReadinessWorkspace'));
 const UdidJourneyNavigatorWorkspace = lazy(() => import('./pages/UdidJourneyNavigatorWorkspace'));
 const ScholarshipDelayTrackerWorkspace = lazy(() => import('./pages/ScholarshipDelayTrackerWorkspace'));
 const RetentionVerificationPage = lazy(() => import('./pages/RetentionVerificationPage'));
@@ -465,6 +466,8 @@ function AppRoot() {
                             <Route path="/counter-demand" element={<CounterDemandForecastingWorkspace />} />
                             <Route path="/counter-demand-forecasting" element={<CounterDemandForecastingWorkspace />} />
                             <Route path="/queue-staffing" element={<CounterDemandForecastingWorkspace />} />
+                            <Route path="/certificate-readiness" element={<CertificateReadinessWorkspace />} />
+                            <Route path="/readiness-checker" element={<CertificateReadinessWorkspace />} />
                             <Route path="/udid-journey-navigator" element={<UdidJourneyNavigatorWorkspace />} />
                             <Route path="/disability-certificate" element={<UdidJourneyNavigatorWorkspace />} />
                             <Route path="/scholarship-delay-tracker" element={<ScholarshipDelayTrackerWorkspace />} />

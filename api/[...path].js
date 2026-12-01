@@ -34,6 +34,7 @@ import agentWorkflows from "./_lib/handlers/agent-workflows.js";
 import anganwadiCalendar from "./_lib/handlers/anganwadi-calendar.js";
 import businessLicence from "./_lib/handlers/business-licence-feedback.js";
 import catalogueVisualQa from "./_lib/handlers/catalogue-visual-qa.js";
+import certificateReadiness from "./_lib/handlers/certificate-readiness.js";
 import communityFacility from "./_lib/handlers/community-facility-corrections.js";
 import civicContributionPipeline from "./_lib/handlers/civic-contribution-pipeline.js";
 import counterDemandReports from "./_lib/handlers/counter-demand-reports.js";
@@ -259,6 +260,7 @@ const baseHandlers = {
   "performance-budget-checks": performanceBudgetChecks,
   "privacy-safe-analytics": privacySafeAnalytics,
   "catalog-completeness-score": catalogCompletenessScore,
+  "certificate-readiness": certificateReadiness,
   "official-url-validator": officialUrlValidator,
   "public-toilets": publicToilets,
   "rental-checklist-corrections": rentalChecklist,
@@ -568,6 +570,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "certificate-readiness",
       "udid-journey-navigator",
       "scholarship-delay-tracker",
       "civic-agent-policy",
