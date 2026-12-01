@@ -27,7 +27,7 @@
     "contracts:validate": "node scripts/contracts/validate.mjs"
   },
   "dependencies": {
-    "@clerk/backend": "^3.31.4",
+    "@clerk/backend": "^3.33.1",
     "@clerk/clerk-react": "^5.61.10",
     "@clerk/react": "^6.19.4",
     "@clerk/themes": "^2.4.57",
