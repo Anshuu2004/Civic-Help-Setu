@@ -47,6 +47,7 @@ import libraryCorrections from "./_lib/handlers/library-corrections.js";
 import formFieldTranslationMemory from "./_lib/handlers/form-field-translation-memory.js";
 import libraryResourceDirectory from "./_lib/handlers/library-resource-directory.js";
 import pdsObservations from "./_lib/handlers/pds-observations.js";
+import pensionLifeCertificate from "./_lib/handlers/pension-life-certificate.js";
 import parkMaintenanceSchedule from "./_lib/handlers/park-maintenance-schedule.js";
 import officeComparison from "./_lib/handlers/office-comparison.js";
 import officeVerificationCampaigns from "./_lib/handlers/office-verification-campaigns.js";
@@ -258,6 +259,7 @@ const baseHandlers = {
   "recommendation-feedback-loop": recommendationFeedbackLoop,
   "search-result-explanations": searchResultExplanations,
   "performance-budget-checks": performanceBudgetChecks,
+  "pension-life-certificate": pensionLifeCertificate,
   "privacy-safe-analytics": privacySafeAnalytics,
   "catalog-completeness-score": catalogCompletenessScore,
   "certificate-readiness": certificateReadiness,
@@ -570,6 +572,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "pension-life-certificate",
       "certificate-readiness",
       "udid-journey-navigator",
       "scholarship-delay-tracker",
