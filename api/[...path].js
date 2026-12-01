@@ -165,6 +165,7 @@ import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
 import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
+import preparationPacket from "./_lib/handlers/preparation-packet.js";
 import feeReceiptDirectory from "./_lib/handlers/fee-receipt-directory.js";
 import grievanceSlaPlanner from "./_lib/handlers/grievance-sla-planner.js";
 import rtiCaseManager from "./_lib/handlers/rti-case-manager.js";
@@ -334,6 +335,7 @@ const baseHandlers = {
   "multi-region-metrics": multiRegionStatus,
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
+  "preparation-packet": preparationPacket,
   "fee-receipt-directory": feeReceiptDirectory,
   "grievance-sla-planner": grievanceSlaPlanner,
   "rti-case-manager": rtiCaseManager,
