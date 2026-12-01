@@ -165,6 +165,7 @@ import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
 import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
+import tenderWatchlist from "./_lib/handlers/tender-watchlist.js";
 import wardWorksExplorer from "./_lib/handlers/ward-works-explorer.js";
 import structuredFeedback from "./_lib/handlers/structured-feedback.js";
 import offlineDirectoryCache from "./_lib/handlers/offline-directory-cache.js";
@@ -330,6 +331,7 @@ const baseHandlers = {
   "multi-region-metrics": multiRegionStatus,
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
+  "tender-watchlist": tenderWatchlist,
   "ward-works-explorer": wardWorksExplorer,
   "structured-feedback": structuredFeedback,
   "offline-directory-cache": offlineDirectoryCache,
