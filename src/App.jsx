@@ -98,6 +98,7 @@ const TransitConcessionsDirectory = lazy(() => import('./pages/TransitConcession
 const WaterTankerTracker = lazy(() => import('./pages/WaterTankerTracker'));
 const SeniorCitizenPathwayPage = lazy(() => import('./pages/SeniorCitizenPathwayPage'));
 const WaterNoticesPage = lazy(() => import('./pages/WaterNoticesPage'));
+const AlgorithmRegistryPage = lazy(() => import('./pages/AlgorithmRegistryPage'));
 const AddressChangePlanner = lazy(() => import('./pages/AddressChangePlanner'));
 const FloodPreparednessChecklistPage = lazy(() => import('./pages/FloodPreparednessChecklistPage'));
 const FormFieldExplainerAssistant = lazy(() => import('./pages/FormFieldExplainerAssistant'));
@@ -341,6 +342,7 @@ function AppRoot() {
                             <Route path="/community-facilities" element={<CommunityFacilityDirectory />} />
                             <Route path="/senior-pathway" element={<SeniorCitizenPathwayPage />} />
                             <Route path="/water-notices" element={<WaterNoticesPage />} />
+                            <Route path="/algorithm-registry" element={<AlgorithmRegistryPage />} />
                             <Route path="/glossary" element={<MultilingualGlossaryPage />} />
                             <Route path="/data-portability" element={<DataPortabilityPage />} />
                             <Route path="/facility-directory" element={<CommunityFacilityDirectory />} />
