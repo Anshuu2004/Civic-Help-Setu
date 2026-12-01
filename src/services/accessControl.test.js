@@ -30,6 +30,7 @@ import {
 } from './adminService';
 import { decideReview } from './serviceReview';
 import { planMigration } from './catalogueMigration';
+import { previewBulkEdit } from './catalogBulkEditService';
 import { deleteAvailabilityNotice } from './serviceAvailabilityNoticeService';
 import { getOwnershipMap, assignServiceOwnership } from './serviceOwnershipService';
 import { resolveAuditReport, getAuditReports } from './communityAuditService';
@@ -117,6 +118,7 @@ const CALLS = {
   'links.check': () => saveLinkCheck('svc:0', { url: 'https://a.gov.in/', status: 'reachable' }, moduleStorage),
   'services.review': () => decideReview('draft-that-does-not-exist', 'approved', { reason: 'Checked against the notice' }),
   'catalogue.migrate': () => planMigration({ storage: moduleStorage }),
+  'services.bulkEdit': () => previewBulkEdit({ serviceIds: ['passport'], field: 'difficulty', operation: 'set', value: 'Easy' }),
   'ownership.read': () => getOwnershipMap(moduleStorage),
   'ownership.manage': () => assignServiceOwnership('svc', { team: 'Docs' }, { storage: moduleStorage }),
   'civicWorks.moderate': () => moderateCivicWorkReport({ reportId: 'cw-1', decision: 'approved' }, moduleStorage),
