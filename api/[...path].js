@@ -67,6 +67,7 @@ import seniorProxyAssistance from "./_lib/handlers/senior-proxy-assistance.js";
 import mgnregaEvidenceBuilder from "./_lib/handlers/mgnrega-evidence-builder.js";
 import pmKisanExceptionGuide from "./_lib/handlers/pm-kisan-exception-guide.js";
 import schemeRenewalCalendar from "./_lib/handlers/scheme-renewal-calendar.js";
+import scholarshipDelayTracker from "./_lib/handlers/scholarship-delay-tracker.js";
 import serviceAvailabilityStatus from "./_lib/handlers/service-availability-status.js";
 import draftRetentionCleanup from "./_lib/handlers/draft-retention-cleanup.js";
 import serviceCatalogExport from "./_lib/handlers/service-catalog-export.js";
@@ -90,6 +91,7 @@ import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import digitalTwinSimulations from "./_lib/handlers/digital-twin-simulations.js";
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import treePlantationSurvival from "./_lib/handlers/tree-plantation-survival.js";
+import udidJourneyNavigator from "./_lib/handlers/udid-journey-navigator.js";
 import portalChangeMonitor from "./_lib/handlers/portal-change-monitor.js";
 import agentReviewStudio from "./_lib/handlers/agent-review-studio.js";
 import agentToolRegistry from "./_lib/handlers/agent-tool-registry.js";
@@ -154,6 +156,11 @@ import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
 import structuredFeedback from "./_lib/handlers/structured-feedback.js";
+import offlineDirectoryCache from "./_lib/handlers/offline-directory-cache.js";
+import submissionReceipts from "./_lib/handlers/submission-receipts.js";
+import applicationStatusAudit from "./_lib/handlers/application-status-audit.js";
+import bulkEditPreview from "./_lib/handlers/bulk-edit-preview.js";
+import scheduledPublication from "./_lib/handlers/scheduled-publication.js";
 import catalogDuplicateReview from "./_lib/handlers/catalog-duplicate-review.js";
 import serviceArchiveRestore from "./_lib/handlers/service-archive-restore.js";
 import catalogChangeReason from "./_lib/handlers/catalog-change-reason.js";
@@ -240,6 +247,7 @@ const baseHandlers = {
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
   "scheme-renewal-calendar": schemeRenewalCalendar,
+  "scholarship-delay-tracker": scholarshipDelayTracker,
   "service-availability-status": serviceAvailabilityStatus,
   "draft-retention-cleanup": draftRetentionCleanup,
   "service-catalog-export": serviceCatalogExport,
@@ -259,6 +267,7 @@ const baseHandlers = {
   "share-by-email": shareByEmail,
   "temporal-policy": temporalPolicy,
   "tree-plantation-survival": treePlantationSurvival,
+  "udid-journey-navigator": udidJourneyNavigator,
   "portal-change-monitor": portalChangeMonitor,
   "notice-order-explainer": noticeOrderExplainer,
   "tender-corrections": tenderCorrections,
@@ -301,6 +310,11 @@ const baseHandlers = {
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
   "structured-feedback": structuredFeedback,
+  "offline-directory-cache": offlineDirectoryCache,
+  "submission-receipts": submissionReceipts,
+  "application-status-audit": applicationStatusAudit,
+  "bulk-edit-preview": bulkEditPreview,
+  "scheduled-publication": scheduledPublication,
   "catalog-duplicate-review": catalogDuplicateReview,
   "service-archive-restore": serviceArchiveRestore,
   "catalog-change-reason": catalogChangeReason,
@@ -554,6 +568,8 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "udid-journey-navigator",
+      "scholarship-delay-tracker",
       "civic-agent-policy",
       "civic-contract-test-marketplace",
       "civic-recommendation-experimentation",
