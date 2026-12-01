@@ -28,6 +28,7 @@ import roadHazards from "./_lib/road-hazards.js";
  *   CSRF_COOKIE_NAME, CSRF_HEADER_NAME, APP_REQUIRE_ORIGIN, APP_ALLOW_MISSING_ORIGIN
  */
 import bottleneckFeedback from "./_lib/handlers/bottleneck-feedback.js";
+import birthDeathCorrection from "./_lib/handlers/birth-death-correction.js";
 import grievanceDepartmentRouting from "./_lib/handlers/grievance-department-routing.js";
 import addressChange from "./_lib/handlers/address-change-corrections.js";
 import agentWorkflows from "./_lib/handlers/agent-workflows.js";
@@ -251,6 +252,7 @@ const baseHandlers = {
   "scheme-renewal-calendar": schemeRenewalCalendar,
   "scholarship-delay-tracker": scholarshipDelayTracker,
   "service-availability-status": serviceAvailabilityStatus,
+  "birth-death-correction": birthDeathCorrection,
   "draft-retention-cleanup": draftRetentionCleanup,
   "service-catalog-export": serviceCatalogExport,
   "stale-data-alerts": staleDataAlerts,
@@ -572,6 +574,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "birth-death-correction",
       "pension-life-certificate",
       "certificate-readiness",
       "udid-journey-navigator",
