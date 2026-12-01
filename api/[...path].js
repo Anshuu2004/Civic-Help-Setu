@@ -28,12 +28,14 @@ import roadHazards from "./_lib/road-hazards.js";
  *   CSRF_COOKIE_NAME, CSRF_HEADER_NAME, APP_REQUIRE_ORIGIN, APP_ALLOW_MISSING_ORIGIN
  */
 import bottleneckFeedback from "./_lib/handlers/bottleneck-feedback.js";
+import birthDeathCorrection from "./_lib/handlers/birth-death-correction.js";
 import grievanceDepartmentRouting from "./_lib/handlers/grievance-department-routing.js";
 import addressChange from "./_lib/handlers/address-change-corrections.js";
 import agentWorkflows from "./_lib/handlers/agent-workflows.js";
 import anganwadiCalendar from "./_lib/handlers/anganwadi-calendar.js";
 import businessLicence from "./_lib/handlers/business-licence-feedback.js";
 import catalogueVisualQa from "./_lib/handlers/catalogue-visual-qa.js";
+import certificateReadiness from "./_lib/handlers/certificate-readiness.js";
 import communityFacility from "./_lib/handlers/community-facility-corrections.js";
 import civicContributionPipeline from "./_lib/handlers/civic-contribution-pipeline.js";
 import counterDemandReports from "./_lib/handlers/counter-demand-reports.js";
@@ -46,10 +48,12 @@ import libraryCorrections from "./_lib/handlers/library-corrections.js";
 import formFieldTranslationMemory from "./_lib/handlers/form-field-translation-memory.js";
 import libraryResourceDirectory from "./_lib/handlers/library-resource-directory.js";
 import pdsObservations from "./_lib/handlers/pds-observations.js";
+import pensionLifeCertificate from "./_lib/handlers/pension-life-certificate.js";
 import parkMaintenanceSchedule from "./_lib/handlers/park-maintenance-schedule.js";
 import officeComparison from "./_lib/handlers/office-comparison.js";
 import officeVerificationCampaigns from "./_lib/handlers/office-verification-campaigns.js";
 import privacyExports from "./_lib/handlers/privacy-exports.js";
+import propertyTaxObjection from "./_lib/handlers/property-tax-objection.js";
 import rentalChecklist from "./_lib/handlers/rental-checklist-corrections.js";
 import sendEmail from "./_lib/handlers/send-email.js";
 import shareByEmail from "./_lib/handlers/share-by-email.js";
@@ -68,6 +72,7 @@ import seniorProxyAssistance from "./_lib/handlers/senior-proxy-assistance.js";
 import mgnregaEvidenceBuilder from "./_lib/handlers/mgnrega-evidence-builder.js";
 import pmKisanExceptionGuide from "./_lib/handlers/pm-kisan-exception-guide.js";
 import schemeRenewalCalendar from "./_lib/handlers/scheme-renewal-calendar.js";
+import scholarshipDelayTracker from "./_lib/handlers/scholarship-delay-tracker.js";
 import serviceAvailabilityStatus from "./_lib/handlers/service-availability-status.js";
 import draftRetentionCleanup from "./_lib/handlers/draft-retention-cleanup.js";
 import serviceCatalogExport from "./_lib/handlers/service-catalog-export.js";
@@ -84,6 +89,7 @@ import officialUrlValidator from "./_lib/handlers/official-url-validator.js";
 
 
 import verifiablePresentations from "./_lib/handlers/verifiable-presentations.js";
+import voterRollAssistant from "./_lib/handlers/voter-roll-assistant.js";
 
 
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
@@ -91,6 +97,7 @@ import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import digitalTwinSimulations from "./_lib/handlers/digital-twin-simulations.js";
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import treePlantationSurvival from "./_lib/handlers/tree-plantation-survival.js";
+import udidJourneyNavigator from "./_lib/handlers/udid-journey-navigator.js";
 import portalChangeMonitor from "./_lib/handlers/portal-change-monitor.js";
 import agentReviewStudio from "./_lib/handlers/agent-review-studio.js";
 import agentToolRegistry from "./_lib/handlers/agent-tool-registry.js";
@@ -154,6 +161,12 @@ import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
 import multiRegionStatus from "./_lib/handlers/multi-region-status.js";
 import caseCollaboration from "./_lib/handlers/case-collaboration.js";
 import duplicateCaseDetector from "./_lib/handlers/duplicate-case-detector.js";
+import structuredFeedback from "./_lib/handlers/structured-feedback.js";
+import offlineDirectoryCache from "./_lib/handlers/offline-directory-cache.js";
+import submissionReceipts from "./_lib/handlers/submission-receipts.js";
+import applicationStatusAudit from "./_lib/handlers/application-status-audit.js";
+import bulkEditPreview from "./_lib/handlers/bulk-edit-preview.js";
+import scheduledPublication from "./_lib/handlers/scheduled-publication.js";
 import catalogDuplicateReview from "./_lib/handlers/catalog-duplicate-review.js";
 import serviceArchiveRestore from "./_lib/handlers/service-archive-restore.js";
 import catalogChangeReason from "./_lib/handlers/catalog-change-reason.js";
@@ -240,7 +253,9 @@ const baseHandlers = {
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
   "scheme-renewal-calendar": schemeRenewalCalendar,
+  "scholarship-delay-tracker": scholarshipDelayTracker,
   "service-availability-status": serviceAvailabilityStatus,
+  "birth-death-correction": birthDeathCorrection,
   "draft-retention-cleanup": draftRetentionCleanup,
   "service-catalog-export": serviceCatalogExport,
   "stale-data-alerts": staleDataAlerts,
@@ -249,8 +264,11 @@ const baseHandlers = {
   "recommendation-feedback-loop": recommendationFeedbackLoop,
   "search-result-explanations": searchResultExplanations,
   "performance-budget-checks": performanceBudgetChecks,
+  "pension-life-certificate": pensionLifeCertificate,
   "privacy-safe-analytics": privacySafeAnalytics,
+  "property-tax-objection": propertyTaxObjection,
   "catalog-completeness-score": catalogCompletenessScore,
+  "certificate-readiness": certificateReadiness,
   "official-url-validator": officialUrlValidator,
   "public-toilets": publicToilets,
   "rental-checklist-corrections": rentalChecklist,
@@ -259,10 +277,12 @@ const baseHandlers = {
   "share-by-email": shareByEmail,
   "temporal-policy": temporalPolicy,
   "tree-plantation-survival": treePlantationSurvival,
+  "udid-journey-navigator": udidJourneyNavigator,
   "portal-change-monitor": portalChangeMonitor,
   "notice-order-explainer": noticeOrderExplainer,
   "tender-corrections": tenderCorrections,
   "verifiable-presentations": verifiablePresentations,
+  "voter-roll-assistant": voterRollAssistant,
   "verifiable-evidence-bundles": verifiableEvidenceBundles,
   "ward-analytics": wardAnalytics,
   "transit-concessions": transitConcessions,
@@ -301,6 +321,12 @@ const baseHandlers = {
   "multi-region-metrics": multiRegionStatus,
   "case-collaboration": caseCollaboration,
   "duplicate-case-detector": duplicateCaseDetector,
+  "structured-feedback": structuredFeedback,
+  "offline-directory-cache": offlineDirectoryCache,
+  "submission-receipts": submissionReceipts,
+  "application-status-audit": applicationStatusAudit,
+  "bulk-edit-preview": bulkEditPreview,
+  "scheduled-publication": scheduledPublication,
   "catalog-duplicate-review": catalogDuplicateReview,
   "service-archive-restore": serviceArchiveRestore,
   "catalog-change-reason": catalogChangeReason,
@@ -555,6 +581,13 @@ export function createApiDispatcher({
       "anganwadi-calendar",
       "school-defect-register",
       "water-meter-dispute",
+      "property-tax-objection",
+      "voter-roll-assistant",
+      "birth-death-correction",
+      "pension-life-certificate",
+      "certificate-readiness",
+      "udid-journey-navigator",
+      "scholarship-delay-tracker",
       "civic-agent-policy",
       "civic-contract-test-marketplace",
       "civic-recommendation-experimentation",
