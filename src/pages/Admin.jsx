@@ -71,6 +71,7 @@ import {
 } from '../services/serviceOwnershipService';
 import StaleRecordsReviewQueue from '../components/admin/StaleRecordsReviewQueue';
 import LinkHealthPanel from '../components/admin/LinkHealthPanel';
+import { getLinkHealthRecords, getServiceLinkReviewSummary } from '../services/linkHealthService';
 import ServiceDraftsPanel from '../components/admin/ServiceDraftsPanel';
 import CivicWorkflowDigitalTwinWorkspace from './CivicWorkflowDigitalTwinWorkspace';
 import { getDraftForService, listDrafts, saveDraft } from '../services/serviceDrafts';
@@ -164,6 +165,7 @@ const Admin = () => {
 
   // Ownership & Filtering states
   const [ownership, setOwnership] = useState({});
+  const [linkHealthRecords, setLinkHealthRecords] = useState({});
   const [ownershipFilter, setOwnershipFilter] = useState('all');
   const [ownershipModal, setOwnershipModal] = useState({ isOpen: false, service: null });
 
@@ -189,6 +191,7 @@ const Admin = () => {
     setSubmissions(getServiceSubmissions());
     setCommunityAudits(getAuditReports());
     setOwnership(getOwnershipMap());
+    setLinkHealthRecords(getLinkHealthRecords());
   }, []);
 
   const handleAssignOwnership = (serviceId, input) => {
@@ -558,6 +561,11 @@ const Admin = () => {
   ).length;
 
   const pendingAuditsCount = countOpenAudits(communityAudits);
+
+  const linkAttentionCount = services.reduce(
+    (sum, svc) => sum + getServiceLinkReviewSummary(svc, linkHealthRecords).needsReviewCount,
+    0
+  );
   
   return (
     <div
@@ -737,7 +745,7 @@ const Admin = () => {
               {
                 id: 'link-health',
                 label: 'Official Link Health',
-                badge: null,
+                badge: linkAttentionCount || null,
               },
               {
                 id: 'eligibility-tests',
@@ -1039,6 +1047,7 @@ const Admin = () => {
                     services={shownServices}
                     ownership={ownership}
                     users={users}
+                    linkHealthRecords={linkHealthRecords}
                     onAssign={(service) => setOwnershipModal({ isOpen: true, service })}
                     onEdit={(service) =>
                       openServiceEditor(service)
@@ -1803,7 +1812,9 @@ const Admin = () => {
             )}
 
             {/* Official application-link health check */}
-            {activeTab === 'link-health' && <LinkHealthPanel />}
+            {activeTab === 'link-health' && (
+              <LinkHealthPanel services={services} onRecordsChange={setLinkHealthRecords} />
+            )}
             {activeTab === 'duplicates' && (
               <DuplicateServiceDetectorPanel services={services} onRefresh={() => setServices(getAdminServices())} />
             )}
