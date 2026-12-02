@@ -82,4 +82,31 @@ describe('contentChangeSummaryService (#1957)', () => {
     expect(listed.entries).toHaveLength(1);
     expect(listed.entries[0].summaryId).toBe(withActorRes.entry.summaryId);
   });
+
+  it('validates invalid inputs safely and recovers after failed recording (#1977)', () => {
+    expect(computePublicServiceDiff(null, undefined)).toEqual([]);
+
+    const badId = service.recordChangeSummary({ serviceId: '   ' });
+    expect(badId.ok).toBe(false);
+    expect(badId.errorStatus).toBe(400);
+
+    const badRecord = service.recordChangeSummary({
+      serviceId: 'svc-1',
+      previousRecord: 'not-an-object',
+      currentRecord: { fees: 'Free' }
+    });
+    expect(badRecord.ok).toBe(false);
+    expect(badRecord.errorStatus).toBe(400);
+
+    // Recovery: valid submission succeeds cleanly after rejected invalid input
+    const recovered = service.recordChangeSummary({
+      serviceId: 'svc-1',
+      previousRecord: { fees: 'Free' },
+      currentRecord: { fees: '₹25' },
+      actor: { id: 'maint-1', role: 'maintainer' }
+    });
+    expect(recovered.ok).toBe(true);
+    expect(recovered.entry.changes[0].field).toBe('fees');
+  });
 });
+

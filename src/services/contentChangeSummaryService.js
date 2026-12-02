@@ -98,8 +98,14 @@ export class ContentChangeSummaryService {
     useClientAccessControl = false,
     now = new Date()
   } = {}) {
-    if (!serviceId) {
+    if (!serviceId || typeof serviceId !== 'string' || !serviceId.trim()) {
       return { ok: false, errorStatus: 400, message: 'serviceId is required.' };
+    }
+    if (
+      (previousRecord !== null && previousRecord !== undefined && (typeof previousRecord !== 'object' || Array.isArray(previousRecord))) ||
+      (currentRecord !== null && currentRecord !== undefined && (typeof currentRecord !== 'object' || Array.isArray(currentRecord)))
+    ) {
+      return { ok: false, errorStatus: 400, message: 'previousRecord and currentRecord must be plain objects.' };
     }
 
     if (useClientAccessControl) {
@@ -176,3 +182,4 @@ export class ContentChangeSummaryService {
 }
 
 export const contentChangeSummaryService = new ContentChangeSummaryService();
+
