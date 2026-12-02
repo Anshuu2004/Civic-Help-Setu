@@ -1572,16 +1572,20 @@ const Navbar = ({ initialOpen = false, defaultOpen } = {}) => {
       )}
 
       {/* OFFLINE CACHE MODAL */}
-      <OfflineCacheStatusModal
-        isOpen={showOfflineModal}
-        onClose={() => setShowOfflineModal(false)}
-      />
+      {showOfflineModal && (
+        <OfflineCacheStatusModal
+          isOpen={showOfflineModal}
+          onClose={() => setShowOfflineModal(false)}
+        />
+      )}
 
       {/* MULTILINGUAL VOICE NAVIGATION MODAL */}
-      <MultilingualVoiceNavigationModal
-        isOpen={showVoiceNavModal}
-        onClose={() => setShowVoiceNavModal(false)}
-      />
+      {showVoiceNavModal && (
+        <MultilingualVoiceNavigationModal
+          isOpen={showVoiceNavModal}
+          onClose={() => setShowVoiceNavModal(false)}
+        />
+      )}
 
       {/* EMERGENCY HELPLINE MODAL */}
       <EmergencyHelplineModal
