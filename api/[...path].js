@@ -7,6 +7,7 @@ import applicationEvents from "./_lib/application-events.js";
 import civicAgentCostCarbon from "./_lib/civic-agent-cost-carbon.js";
 import civicAgentPolicy from "./_lib/civic-agent-policy.js";
 import civicContractTestMarketplace from "./_lib/civic-contract-test-marketplace.js";
+import civicTechIntegrationSandbox from "./_lib/handlers/civic-tech-integration-sandbox.js";
 import civicRecommendationExperimentation from "./_lib/civic-recommendation-experimentation.js";
 import recommendationFairnessAudit from "./_lib/handlers/recommendation-fairness-audit.js";
 import explainableServiceRanker from "./_lib/handlers/explainable-service-ranker.js";
@@ -212,6 +213,7 @@ const baseHandlers = {
   "civic-agent-cost-carbon": civicAgentCostCarbon,
   "civic-agent-policy": civicAgentPolicy,
   "civic-contract-test-marketplace": civicContractTestMarketplace,
+  "civic-tech-integration-sandbox": civicTechIntegrationSandbox,
   "civic-recommendation-experimentation": civicRecommendationExperimentation,
   "recommendation-fairness-audit": recommendationFairnessAudit,
   "explainable-service-ranker": explainableServiceRanker,
