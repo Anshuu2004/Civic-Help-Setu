@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getAllServices } from '../services/serviceCatalog';
-import { BookmarkMinus, Bookmark, Search, Layers, Sparkles, Folder, GitMerge, Mail } from 'lucide-react';
+import { BookmarkMinus, Bookmark, Search, Layers, Sparkles, Folder, GitMerge, Mail, CheckSquare, Trash2, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   getSavedItems,
@@ -9,6 +9,12 @@ import {
   clearAllSaved,
   toggleFavoriteItem,
 } from '../services/savedStorage';
+import {
+  CHECKLIST_STORAGE_KEY,
+  clearAllServiceChecklists,
+  deleteChecklist,
+  listSavedServiceChecklists,
+} from '../services/checklistStorage';
 import ShareByEmailModal from '../components/services/ShareByEmailModal';
 import {
   getAllReminders,
@@ -39,6 +45,7 @@ const Saved = () => {
   // Archived guides are kept so an existing saved reference still resolves (shown as retired).
   const [allServices] = useState(() => getAllServices({ includeArchived: true }));
   const [savedItems, setSavedItems] = useState([]);
+  const [savedChecklists, setSavedChecklists] = useState(() => listSavedServiceChecklists());
   const [reminders, setReminders] = useState([]);
   const [activeFolder, setActiveFolder] = useState(ALL_COLLECTION);
   // Collections created before any guide is assigned; session-only (not persisted).
@@ -57,6 +64,15 @@ const Saved = () => {
   useEffect(() => {
     setSavedItems(getSavedItems());
     setReminders(getAllReminders());
+
+    if (typeof window === 'undefined') return undefined;
+    const onStorage = (event) => {
+      if (event.key === null || event.key === CHECKLIST_STORAGE_KEY) {
+        setSavedChecklists(listSavedServiceChecklists());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   const collections = useMemo(
@@ -140,6 +156,43 @@ const Saved = () => {
     const reset = clearAllSaved();
     setSavedItems(reset);
     toast?.info?.('All saved service guides cleared.');
+  };
+
+  const handleDeleteSavedChecklist = async (checklistId, serviceName) => {
+    const shouldDelete = await confirm({
+      title: 'Delete Saved Checklist Progress?',
+      message: `Delete your saved checklist ticks for "${serviceName}" from this browser?`,
+      itemName: serviceName,
+      confirmLabel: 'Delete Checklist',
+      cancelLabel: 'Cancel',
+      variant: 'danger',
+    });
+    if (!shouldDelete) return;
+
+    if (deleteChecklist(checklistId)) {
+      setSavedChecklists(listSavedServiceChecklists());
+      toast?.info?.('Saved checklist progress deleted from this browser.');
+    } else {
+      toast?.error?.('Could not delete saved checklist progress from browser storage.');
+    }
+  };
+
+  const handleClearAllChecklists = async () => {
+    const shouldClear = await confirm({
+      title: 'Clear All Saved Checklists?',
+      message: 'Delete all locally saved service application checklist progress from this browser?',
+      confirmLabel: 'Clear All Checklists',
+      cancelLabel: 'Cancel',
+      variant: 'danger',
+    });
+    if (!shouldClear) return;
+
+    if (clearAllServiceChecklists()) {
+      setSavedChecklists([]);
+      toast?.info?.('All saved application checklists cleared from this browser.');
+    } else {
+      toast?.error?.('Could not clear saved checklists from browser storage.');
+    }
   };
 
   // Match saved items with mock services
@@ -390,6 +443,86 @@ const Saved = () => {
             savedServices={populatedItems.map((p) => p.service)}
             catalogueServices={allServices}
           />
+        )}
+
+        {savedChecklists.length > 0 && (
+          <section
+            className="card"
+            style={{ padding: '1.25rem', marginBottom: '1.75rem' }}
+            aria-labelledby="saved-checklists-heading"
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+                marginBottom: '0.75rem',
+              }}
+            >
+              <div>
+                <h2
+                  id="saved-checklists-heading"
+                  style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                >
+                  <CheckSquare size={18} color="var(--accent-main)" aria-hidden="true" />
+                  In-Progress Application Checklists
+                </h2>
+                <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  Saved locally in this browser (no account required). Separate from official application submission; identity documents and form values are not stored.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary cl-action-btn cl-action-btn--danger"
+                onClick={handleClearAllChecklists}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                Clear all checklists
+              </button>
+            </div>
+
+            <div className="saved-checklists-grid">
+              {savedChecklists.map((entry) => {
+                const service = allServices.find((s) => s.id === entry.serviceId);
+                const serviceName = service?.name || entry.serviceId;
+                const docCount = Array.isArray(service?.documents) ? service.documents.length : 0;
+                const completed = docCount > 0
+                  ? entry.checked.filter((label) => service.documents.includes(label)).length
+                  : entry.checkedCount;
+                const total = Math.max(docCount, completed);
+                const remaining = Math.max(0, total - completed);
+                return (
+                  <article key={entry.checklistId} className="saved-checklist-card">
+                    <div>
+                      <h3 style={{ margin: '0 0 0.3rem', fontSize: '1rem' }}>{serviceName}</h3>
+                      <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                        {completed} of {total} completed · <strong>{remaining} remaining</strong>
+                      </p>
+                    </div>
+                    <div className="saved-checklist-card-actions">
+                      <Link
+                        to={`/services/${encodeURIComponent(entry.serviceId)}#service-checklist`}
+                        className="btn btn-primary cl-action-btn"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Resume checklist <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-secondary cl-action-btn cl-action-btn--danger"
+                        onClick={() => handleDeleteSavedChecklist(entry.checklistId, serviceName)}
+                        aria-label={`Delete saved checklist for ${serviceName}`}
+                      >
+                        <Trash2 size={14} aria-hidden="true" /> Delete
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         {/* Main Content Area */}

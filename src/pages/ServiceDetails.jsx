@@ -15,6 +15,7 @@ import Checklist from '../components/Checklist';
 import MakeChecklistModal from '../components/services/MakeChecklistModal';
 import AppointmentPrepReminder from '../components/services/AppointmentPrepReminder';
 import { readServiceChecklist, clearServiceChecklist } from '../services/makeChecklistService';
+import { toRequirementMap } from '../services/requirementTypes';
 import DataFreshnessTrustBadge from '../components/services/DataFreshnessTrustBadge';
 import CategoryBreadcrumbs from '../components/services/CategoryBreadcrumbs';
 import ContentFreshnessBadge from '../components/services/ContentFreshnessBadge';
@@ -1506,83 +1507,102 @@ const ServiceDetails = ({ previewService = null }) => {
             </>
           )}
 
-          {/* Structured Application Checklist (#existing Checklist UI) */}
-          {customChecklist && (
-            <section
-              className="card"
-              style={{ padding: '1.25rem', marginTop: '1.5rem' }}
-              aria-labelledby="service-checklist-title"
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '0.75rem',
-                  marginBottom: '1rem',
-                }}
+          {/* Structured Application Checklist (save & resume locally without requiring an account) */}
+          {(() => {
+            const checklistItems = customChecklist
+              ? customChecklist.items
+              : Array.isArray(service.documents)
+              ? service.documents
+              : [];
+            const checklistRequirements = customChecklist
+              ? customChecklist.requirements
+              : toRequirementMap(service);
+
+            if (!customChecklist && checklistItems.length === 0) return null;
+
+            return (
+              <section
+                id="service-checklist"
+                className="card"
+                style={{ padding: '1.25rem', marginTop: '1.5rem' }}
+                aria-labelledby="service-checklist-title"
+                tabIndex="-1"
               >
-                <div>
-                  <h3 id="service-checklist-title" style={{ margin: 0, fontSize: '1.1rem' }}>
-                    Application Document Checklist
-                  </h3>
-                  <small style={{ color: 'var(--text-secondary)' }}>
-                    Structured from service catalogue requirements
-                  </small>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem',
+                    marginBottom: '1rem',
+                  }}
+                >
+                  <div>
+                    <h3 id="service-checklist-title" style={{ margin: 0, fontSize: '1.1rem' }}>
+                      Application Document Checklist
+                    </h3>
+                    <small style={{ color: 'var(--text-secondary)' }}>
+                      {customChecklist
+                        ? 'Customized from service catalogue requirements · Saved locally in this browser'
+                        : 'Personal checklist for your preparation · Separate from official application submission'}
+                    </small>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setShowMakeChecklistModal(true)}
+                      style={{
+                        fontSize: '0.82rem',
+                        padding: '0.35rem 0.75rem',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                      }}
+                    >
+                      <Edit2 size={14} aria-hidden="true" /> {customChecklist ? 'Edit checklist' : 'Customize checklist'}
+                    </button>
+                    {customChecklist && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => {
+                          clearServiceChecklist(service.id);
+                          setCustomChecklistState(false);
+                        }}
+                        style={{
+                          fontSize: '0.82rem',
+                          padding: '0.35rem 0.75rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                        }}
+                      >
+                        <RotateCcw size={14} aria-hidden="true" /> Reset custom items
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setShowMakeChecklistModal(true)}
-                    style={{
-                      fontSize: '0.82rem',
-                      padding: '0.35rem 0.75rem',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                    }}
-                  >
-                    <Edit2 size={14} /> Edit checklist
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      clearServiceChecklist(service.id);
-                      setCustomChecklistState(false);
-                    }}
-                    style={{
-                      fontSize: '0.82rem',
-                      padding: '0.35rem 0.75rem',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                    }}
-                  >
-                    <RotateCcw size={14} /> Reset
-                  </button>
-                </div>
-              </div>
-
-              <Checklist
-                key={service.id}
-                checklistId={`service_${service.id}`}
-                items={customChecklist.items}
-                requirements={customChecklist.requirements}
-                label={`Application checklist for ${service.name}`}
-              />
-              <AppointmentPrepReminder
-                key={`reminder_${service.id}`}
-                serviceId={service.id}
-                serviceName={service.name}
-                checklistItems={customChecklist.items}
-                disabled={isPreview}
-              />
-            </section>
-          )}
+<Checklist
+  key={service.id}
+  checklistId={isPreview ? undefined : `service_${service.id}`}
+  items={checklistItems}
+  requirements={checklistRequirements}
+  label={`Application checklist for ${service.name}`}
+/>
+<AppointmentPrepReminder
+  key={`reminder_${service.id}`}
+  serviceId={service.id}
+  serviceName={service.name}
+  checklistItems={checklistItems}
+  disabled={isPreview}
+/>
+</section>
+  );
+})()}
 
           <div style={{ margin: '1rem 0 0.5rem', display: 'flex', justifyContent: 'flex-end' }}>
             <button
