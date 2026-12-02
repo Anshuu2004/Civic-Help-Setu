@@ -208,6 +208,7 @@ const AbuseDashboardPage = lazy(() => import('./components/abuse-control-plane/A
 const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGovernorWorkspace'));
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
+const UtilityOutageAssistanceWorkspace = lazy(() => import('./pages/UtilityOutageAssistanceWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
 const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueObservatoryWorkspace'));
 const TransportLostAndFoundWorkspace = lazy(() => import('./pages/TransportLostAndFoundWorkspace'));
@@ -473,6 +474,8 @@ function AppRoot() {
                             <Route path="/scheme-renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/language-coverage" element={<LanguageCoveragePage />} />
+                            <Route path="/utility-outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
+                            <Route path="/outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
                             <Route path="/citizen-drafts" element={<CitizenDraftSyncWorkspace />} />
                             <Route path="/draft-sync" element={<CitizenDraftSyncWorkspace />} />
 
