@@ -6,7 +6,7 @@ import RegionalDirectoryStatus from '../components/services/RegionalDirectorySta
 import FilterToolbar from '../components/services/FilterToolbar';
 import QuickFilterPresets from '../components/services/QuickFilterPresets';
 import { QUICK_PRESETS } from '../components/services/quickPresets';
-import DirectoryEmptyState from '../components/services/DirectoryEmptyState';
+import DirectoryStatePanel from '../components/services/DirectoryStatePanel';
 import SearchAnalyticsBar from '../components/services/SearchAnalyticsBar';
 import ServiceComparisonModal from '../components/services/ServiceComparisonModal';
 import ComparisonFloatingTray from '../components/services/ComparisonFloatingTray';
@@ -56,8 +56,39 @@ const Services = () => {
     setCompareNotice('Comparison cleared.');
   };
 
-  // Built-in guides plus the ones the admin saved, read once when the page opens.
-  const [allServices] = useState(getAllServices);
+  // Built-in guides plus the ones the admin saved, read safely with retry support.
+  const [directoryState, setDirectoryState] = useState(() => {
+    try {
+      const items = getAllServices();
+      return { services: Array.isArray(items) ? items : [], status: 'ready', error: '' };
+    } catch (err) {
+      return {
+        services: [],
+        status: 'error',
+        error: err?.message || 'Unable to load civic service catalog.'
+      };
+    }
+  });
+  const [directoryAnnouncement, setDirectoryAnnouncement] = useState('');
+  const allServices = directoryState.services;
+
+  const handleRetryLoad = () => {
+    setDirectoryState((prev) => ({ ...prev, status: 'loading', error: '' }));
+    setDirectoryAnnouncement('Retrying civic service directory load.');
+    try {
+      const items = getAllServices();
+      const safeItems = Array.isArray(items) ? items : [];
+      setDirectoryState({ services: safeItems, status: 'ready', error: '' });
+      setDirectoryAnnouncement(`Loaded ${safeItems.length} civic services.`);
+    } catch (err) {
+      setDirectoryState({
+        services: [],
+        status: 'error',
+        error: err?.message || 'Unable to load civic service catalog.'
+      });
+      setDirectoryAnnouncement('Failed to reload civic service directory.');
+    }
+  };
 
   const categories = useMemo(() => {
     return ['All', ...new Set(allServices.map((s) => s.category))];
@@ -145,6 +176,7 @@ const Services = () => {
 
   const handleResetFilters = () => {
     setSearchParams({}, { replace: true });
+    setDirectoryAnnouncement('All directory filters reset.');
   };
 
   const handleSelectChip = (chip) => {
@@ -385,8 +417,16 @@ const Services = () => {
 
         <RegionalDirectoryStatus services={filteredServices} />
 
-        {/* Services Grid or Empty State */}
-        {filteredServices.length > 0 ? (
+        {/* Services Grid or Loading / Error / Empty State */}
+        {directoryState.status === 'loading' || directoryState.status === 'error' ? (
+          <DirectoryStatePanel
+            status={directoryState.status}
+            errorMessage={directoryState.error}
+            hasActiveFilters={hasFilterFacets}
+            onReset={handleResetFilters}
+            onRetry={handleRetryLoad}
+          />
+        ) : filteredServices.length > 0 ? (
           <div
             style={{
               display: 'grid',
@@ -406,7 +446,8 @@ const Services = () => {
             ))}
           </div>
         ) : (
-          <DirectoryEmptyState
+          <DirectoryStatePanel
+            status="empty"
             searchQuery={searchQuery}
             activeCategory={activeCategory}
             hasActiveFilters={hasFilterFacets}
@@ -415,6 +456,7 @@ const Services = () => {
             onClearSearch={() => handleSearchChange('')}
           />
         )}
+        <p className="sr-only" role="status" aria-live="polite">{directoryAnnouncement}</p>
 
         {/* Floating Comparison Tray */}
         <ComparisonFloatingTray

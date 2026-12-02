@@ -30,6 +30,7 @@ import {
 } from '../services/adminService';
 
 import importBatchService from '../services/importBatchService';
+import { can } from '../services/accessControl';
 import AdminStatsGrid from '../components/admin/AdminStatsGrid';
 import ServiceModal from '../components/admin/ServiceModal';
 import ReportResolutionModal from '../components/admin/ReportResolutionModal';
@@ -70,6 +71,7 @@ import {
 } from '../services/serviceOwnershipService';
 import StaleRecordsReviewQueue from '../components/admin/StaleRecordsReviewQueue';
 import LinkHealthPanel from '../components/admin/LinkHealthPanel';
+import { getLinkHealthRecords, getServiceLinkReviewSummary } from '../services/linkHealthService';
 import ServiceDraftsPanel from '../components/admin/ServiceDraftsPanel';
 import CivicWorkflowDigitalTwinWorkspace from './CivicWorkflowDigitalTwinWorkspace';
 import { getDraftForService, listDrafts, saveDraft } from '../services/serviceDrafts';
@@ -111,6 +113,7 @@ import WardIssueHeatmap from '../components/analytics/WardIssueHeatmap';
 
 import AccessibilityInspectorPanel from '../components/AccessibilityInspectorPanel';
 import MultiRegionHealthPanel from '../components/admin/MultiRegionHealthPanel';
+import GlossaryContentPanel from '../components/admin/GlossaryContentPanel';
 
 
 const Admin = () => {
@@ -163,6 +166,7 @@ const Admin = () => {
 
   // Ownership & Filtering states
   const [ownership, setOwnership] = useState({});
+  const [linkHealthRecords, setLinkHealthRecords] = useState({});
   const [ownershipFilter, setOwnershipFilter] = useState('all');
   const [ownershipModal, setOwnershipModal] = useState({ isOpen: false, service: null });
 
@@ -177,6 +181,7 @@ const Admin = () => {
   const { user, logout } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const canImportServices = can('services.import', user);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -187,6 +192,7 @@ const Admin = () => {
     setSubmissions(getServiceSubmissions());
     setCommunityAudits(getAuditReports());
     setOwnership(getOwnershipMap());
+    setLinkHealthRecords(getLinkHealthRecords());
   }, []);
 
   const handleAssignOwnership = (serviceId, input) => {
@@ -556,6 +562,11 @@ const Admin = () => {
   ).length;
 
   const pendingAuditsCount = countOpenAudits(communityAudits);
+
+  const linkAttentionCount = services.reduce(
+    (sum, svc) => sum + getServiceLinkReviewSummary(svc, linkHealthRecords).needsReviewCount,
+    0
+  );
   
   return (
     <div
@@ -735,7 +746,7 @@ const Admin = () => {
               {
                 id: 'link-health',
                 label: 'Official Link Health',
-                badge: null,
+                badge: linkAttentionCount || null,
               },
               {
                 id: 'eligibility-tests',
@@ -764,6 +775,11 @@ const Admin = () => {
                 badge: null,
               },
               {
+                id: 'glossary',
+                label: 'Glossary & Terms',
+                badge: null,
+              },
+              {
                 id: 'drafts',
                 label: `Drafts (${draftCount})`,
                 badge: null,
@@ -774,11 +790,15 @@ const Admin = () => {
                 badge: null,
               },
               { id: 'duplicates', label: 'Duplicate Detection', badge: null },
-  {
-    id: 'imports',
-    label: `Imports (${importBatchService.getStatistics().total})`,
-    badge: null,
-  },
+              ...(canImportServices
+                ? [
+                    {
+                      id: 'imports',
+                      label: `Imports (${importBatchService.getStatistics().total})`,
+                      badge: null,
+                    },
+                  ]
+                : []),
               { id: 'conflicts', label: 'Requirement Conflicts', badge: null },
               { id: 'civic-works', label: 'Ward Public Works', badge: null },
 
@@ -906,20 +926,22 @@ const Admin = () => {
                       gap: '0.75rem',
                     }}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setImportOpen((open) => !open)}
-                      className="btn btn-secondary"
-                      aria-expanded={importOpen}
-                      style={{
-                        fontSize: '0.85rem',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                      }}
-                    >
-                      <Upload size={16} /> Import CSV / JSON
-                    </button>
+                    {canImportServices && (
+                      <button
+                        type="button"
+                        onClick={() => setImportOpen((open) => !open)}
+                        className="btn btn-secondary"
+                        aria-expanded={importOpen}
+                        style={{
+                          fontSize: '0.85rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.4rem',
+                        }}
+                      >
+                        <Upload size={16} /> Import CSV / JSON
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -952,7 +974,7 @@ const Admin = () => {
                   </div>
                 </div>
 
-                {importOpen && (
+                {importOpen && canImportServices && (
                   <ServiceImportPanel
                     existingServices={services}
                     actorName={user?.username || 'SuperAdmin'}
@@ -1031,6 +1053,7 @@ const Admin = () => {
                     services={shownServices}
                     ownership={ownership}
                     users={users}
+                    linkHealthRecords={linkHealthRecords}
                     onAssign={(service) => setOwnershipModal({ isOpen: true, service })}
                     onEdit={(service) =>
                       openServiceEditor(service)
@@ -1795,7 +1818,9 @@ const Admin = () => {
             )}
 
             {/* Official application-link health check */}
-            {activeTab === 'link-health' && <LinkHealthPanel />}
+            {activeTab === 'link-health' && (
+              <LinkHealthPanel services={services} onRecordsChange={setLinkHealthRecords} />
+            )}
             {activeTab === 'duplicates' && (
               <DuplicateServiceDetectorPanel services={services} onRefresh={() => setServices(getAdminServices())} />
             )}
@@ -1853,6 +1878,14 @@ const Admin = () => {
                 <NoticeManagementPanel />
                 <AvailabilityNoticePanel />
               </div>
+            )}
+
+            {/* Glossary Content Workflow Tab */}
+            {activeTab === 'glossary' && (
+              <GlossaryContentPanel
+                actorName={user?.username || 'SuperAdmin'}
+                onChanged={() => setAuditLogs(getAuditLogs())}
+              />
             )}
 
             {/* Ward Public Works Moderation Tab */}
@@ -1998,7 +2031,7 @@ const Admin = () => {
             )}
 
             {/* Import Console Tab */}
-            {activeTab === 'imports' && <ImportConsole />}
+            {activeTab === 'imports' && canImportServices && <ImportConsole />}
           </div>
 
         {/* Modals */}

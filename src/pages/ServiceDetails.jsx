@@ -13,8 +13,10 @@ import { buildGuideSections } from '../components/services/ServiceGuide';
 import ServiceSectionNav from '../components/services/ServiceSectionNav';
 import Checklist from '../components/Checklist';
 import MakeChecklistModal from '../components/services/MakeChecklistModal';
+import AppointmentPrepReminder from '../components/services/AppointmentPrepReminder';
 import { readServiceChecklist, clearServiceChecklist } from '../services/makeChecklistService';
 import DataFreshnessTrustBadge from '../components/services/DataFreshnessTrustBadge';
+import ContentFreshnessBadge from '../components/services/ContentFreshnessBadge';
 import JourneyHandoffModal from '../components/journey/JourneyHandoffModal';
 import NoticeBadge from '../components/notices/NoticeBadge';
 import ServiceAvailabilityNotice from '../components/services/ServiceAvailabilityNotice';
@@ -344,6 +346,7 @@ const ServiceDetails = ({ previewService = null }) => {
               <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
                 <UntranslatedBadge />
                 <DataFreshnessTrustBadge service={service} />
+                <ContentFreshnessBadge service={service} />
                 <NoticeBadge serviceId={service.id} serviceName={service.name} />
               </div>
               <ServiceAvailabilityNotice serviceId={service.id} serviceName={service.name} />
@@ -585,6 +588,23 @@ const ServiceDetails = ({ previewService = null }) => {
                 }}
               >
                 <span>Report Directory Issue</span>
+              </Link>
+
+              <Link
+                to={`/services/${id}/checklist-print`}
+                className="btn btn-outline"
+                style={{
+                  padding: '0.6rem 1rem',
+                  fontSize: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                  textDecoration: 'none',
+                }}
+              >
+                <Printer size={16} />
+                <span>Print Document Checklist</span>
               </Link>
 
               <button
@@ -1547,6 +1567,13 @@ const ServiceDetails = ({ previewService = null }) => {
                 items={customChecklist.items}
                 requirements={customChecklist.requirements}
                 label={`Application checklist for ${service.name}`}
+              />
+              <AppointmentPrepReminder
+                key={`reminder_${service.id}`}
+                serviceId={service.id}
+                serviceName={service.name}
+                checklistItems={customChecklist.items}
+                disabled={isPreview}
               />
             </section>
           )}
