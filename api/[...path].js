@@ -28,6 +28,7 @@ import roadHazards from "./_lib/road-hazards.js";
  *   CSRF_COOKIE_NAME, CSRF_HEADER_NAME, APP_REQUIRE_ORIGIN, APP_ALLOW_MISSING_ORIGIN
  */
 import bottleneckFeedback from "./_lib/handlers/bottleneck-feedback.js";
+import accessibilityAccommodation from "./_lib/handlers/accessibility-accommodation.js";
 import birthDeathCorrection from "./_lib/handlers/birth-death-correction.js";
 import grievanceDepartmentRouting from "./_lib/handlers/grievance-department-routing.js";
 import addressChange from "./_lib/handlers/address-change-corrections.js";
@@ -102,6 +103,7 @@ import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import digitalTwinSimulations from "./_lib/handlers/digital-twin-simulations.js";
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import treePlantationSurvival from "./_lib/handlers/tree-plantation-survival.js";
+import utilityOutageAssistance from "./_lib/handlers/utility-outage-assistance.js";
 import udidJourneyNavigator from "./_lib/handlers/udid-journey-navigator.js";
 import portalChangeMonitor from "./_lib/handlers/portal-change-monitor.js";
 import agentReviewStudio from "./_lib/handlers/agent-review-studio.js";
@@ -261,6 +263,7 @@ const baseHandlers = {
   "park-maintenance-schedule": parkMaintenanceSchedule,
   "pedestrian-barriers": pedestrianBarriers,
   "accessibility-barrier-sla": accessibilityBarrierSla,
+  "accessibility-accommodation": accessibilityAccommodation,
   "privacy-exports": privacyExports,
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
@@ -291,6 +294,7 @@ const baseHandlers = {
   "share-by-email": shareByEmail,
   "temporal-policy": temporalPolicy,
   "tree-plantation-survival": treePlantationSurvival,
+  "utility-outage-assistance": utilityOutageAssistance,
   "udid-journey-navigator": udidJourneyNavigator,
   "portal-change-monitor": portalChangeMonitor,
   "notice-order-explainer": noticeOrderExplainer,
@@ -598,6 +602,7 @@ export function createApiDispatcher({
       "grievance-department-routing",
       "grievance-completeness-coach",
       "accessibility-barrier-sla",
+      "accessibility-accommodation",
       "waterbody-restoration",
       "tree-plantation-survival",
       "park-maintenance-schedule",
@@ -605,6 +610,7 @@ export function createApiDispatcher({
       "anganwadi-calendar",
       "school-defect-register",
       "public-notice-archive",
+      "utility-outage-assistance",
       "office-queue-observatory",
       "transport-lost-and-found",
       "bus-stop-accessibility-audit",

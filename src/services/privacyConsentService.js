@@ -57,6 +57,7 @@ export const USER_DATA_STORES = [
   { key: 'civicbridge_office_tokens', category: 'tracking', exportAs: 'officeAppointments', empty: [] }, // locationService.js
   { key: 'civic_service_reviews', category: 'activity', exportAs: 'serviceReviews', empty: [] }, // reviewStorage.js
   { key: 'civicbridge_reminders', category: 'tracking', exportAs: 'activeReminders', empty: [] }, // reminderNotificationService.js
+  { key: 'civic_appointment_prep_reminders_v1', category: 'tracking', exportAs: null, empty: [] }, // appointmentPrepReminderService.js (#1941)
   { key: 'civicbridge_notification_settings', category: 'tracking', exportAs: 'notificationSettings', empty: {} }, // reminderNotificationService.js
   { key: 'civic_records_requests_v1', category: 'tracking', exportAs: 'recordsRequests', empty: [] }, // recordsRequestService.js (#1907)
   { key: 'civicbridge_chat_history', category: 'assistant', exportAs: 'chatHistorySummary', empty: [], transform: (msgs) => ({ totalMessages: msgs.length }) }, // chatStorage.js
@@ -245,6 +246,7 @@ export const RETAINED_STORAGE_KEYS = [
   'civicbridge_demo_user',
   // Admin portal data and the shared review queue for outdated-info reports
   'civicbridge_custom_services',
+  'civicbridge_custom_glossary_v1',
   'civicbridge_error_reports',
   'civicbridge_audit_logs',
   'civicbridge_rbac_users',
