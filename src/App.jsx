@@ -211,6 +211,7 @@ const AbuseDashboardPage = lazy(() => import('./components/abuse-control-plane/A
 const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGovernorWorkspace'));
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
+const PublicNoticeArchiveWorkspace = lazy(() => import('./pages/PublicNoticeArchiveWorkspace'));
 const UtilityOutageAssistanceWorkspace = lazy(() => import('./pages/UtilityOutageAssistanceWorkspace'));
 const AccessibilityAccommodationDirectoryWorkspace = lazy(() => import('./pages/AccessibilityAccommodationDirectoryWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
@@ -481,6 +482,8 @@ function AppRoot() {
                             <Route path="/scheme-renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/language-coverage" element={<LanguageCoveragePage />} />
+                            <Route path="/public-notice-archive" element={<PublicNoticeArchiveWorkspace />} />
+                            <Route path="/notice-archive" element={<PublicNoticeArchiveWorkspace />} />
                             <Route path="/utility-outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
                             <Route path="/outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
                             <Route path="/accessibility-accommodation" element={<AccessibilityAccommodationDirectoryWorkspace />} />
