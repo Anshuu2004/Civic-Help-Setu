@@ -6,9 +6,6 @@ import {
   X,
   Copy,
   Check,
-  Clock,
-  Sparkles,
-  Phone
 } from 'lucide-react';
 import {
   searchEmergencyHelplines,
@@ -20,11 +17,15 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [copiedId, setCopiedId] = useState(null);
+  const [copyErrorId, setCopyErrorId] = useState(null);
   const searchInputRef = useRef(null);
+  const returnFocusRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
+      returnFocusRef.current = document.activeElement;
       searchInputRef.current?.focus();
+      return () => returnFocusRef.current?.focus?.();
     }
   }, [isOpen]);
 
@@ -38,10 +39,13 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(number);
         setCopiedId(id);
+        setCopyErrorId(null);
         setTimeout(() => setCopiedId(null), 2000);
+      } else {
+        setCopyErrorId(id);
       }
     } catch {
-      // Fallback
+      setCopyErrorId(id);
     }
   };
 
@@ -66,6 +70,9 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="emergency-modal-title"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose?.();
+        }}
         className="glass-panel animate-scale-up"
         style={{
           width: 'min(94vw, 680px)',
@@ -110,7 +117,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                 Civic Emergency &amp; SOS Helplines
               </h3>
               <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Official 24x7 Government Toll-Free Emergency Response Directory
+                    Contact details are awaiting official-source review. Confirm before relying on them.
               </p>
             </div>
           </div>
@@ -124,7 +131,12 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
               border: 'none',
               color: 'var(--text-secondary)',
               cursor: 'pointer',
-              padding: '0.35rem',
+              padding: '0.75rem',
+              minWidth: '44px',
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             <X size={20} />
@@ -151,6 +163,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search emergency helplines"
               placeholder="Search helpline name, service, or number (e.g. cyber, women, 112, ambulance)..."
               style={{
                 background: 'transparent',
@@ -165,6 +178,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => setQuery('')}
+                aria-label="Clear emergency helpline search"
                 style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
               >
                 <X size={14} />
@@ -189,6 +203,8 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                   key={cat}
                   type="button"
                   onClick={() => setActiveCategory(cat)}
+                  aria-pressed={active}
+                  aria-label={`Filter emergency helplines: ${cat}`}
                   style={{
                     padding: '0.25rem 0.75rem',
                     borderRadius: '9999px',
@@ -200,6 +216,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                     borderColor: active ? 'var(--accent-main, #38bdf8)' : 'var(--border-light, #334155)',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
+                    minHeight: '44px',
                   }}
                 >
                   {cat}
@@ -210,7 +227,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
         </div>
 
         {/* Helplines List */}
-        <div style={{ padding: '1rem 1.5rem', overflowY: 'auto', flex: 1, display: 'grid', gap: '0.75rem' }}>
+        <div aria-label="Emergency helplines" style={{ padding: '1rem 1.5rem', overflowY: 'auto', flex: 1, display: 'grid', gap: '0.75rem' }}>
           {helplines.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)' }}>
               No helplines found matching &quot;{query}&quot;. Try a different emergency keyword.
@@ -259,7 +276,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                       >
                         {item.category}
                       </span>
-                      {item.tollFree && (
+                      {item.tollFree && item.verificationStatus === 'verified' && (
                         <span
                           style={{
                             fontSize: '0.7rem',
@@ -280,6 +297,15 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                     <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
                       {item.description}
                     </p>
+                    <p style={{ margin: '0.5rem 0 0', fontSize: '0.78rem', color: '#b45309', fontWeight: '700' }}>
+                      Needs review — details are not verified.
+                    </p>
+                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                      Source: {item.sourceUrl
+                        ? <a href={item.sourceUrl} target="_blank" rel="noreferrer">{item.sourceLabel}</a>
+                        : item.sourceLabel}
+                      {' · '}Last verified: {item.lastVerifiedAt || 'Not verified'}
+                    </p>
                   </div>
 
                   {/* Actions */}
@@ -287,7 +313,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                     <button
                       type="button"
                       onClick={() => handleCopyNumber(item.id, item.number)}
-                      aria-label={`Copy ${item.name} phone number`}
+                      aria-label={isCopied ? `${item.name} phone number copied` : `Copy ${item.name} phone number`}
                       style={{
                         padding: '0.45rem 0.65rem',
                         borderRadius: '0.5rem',
@@ -299,10 +325,11 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                         alignItems: 'center',
                         gap: '0.3rem',
                         fontSize: '0.75rem',
+                        minHeight: '44px',
                       }}
                     >
                       {isCopied ? <Check size={14} /> : <Copy size={14} />}
-                      <span>{isCopied ? 'Copied' : 'Copy'}</span>
+                      <span role={isCopied ? 'status' : undefined}>{isCopied ? 'Copied' : 'Copy'}</span>
                     </button>
 
                     <a
@@ -316,6 +343,7 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                         textDecoration: 'none',
                         fontWeight: '700',
                         fontSize: '0.8rem',
+                        minHeight: '44px',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '0.35rem',
@@ -326,6 +354,11 @@ export default function EmergencyHelplineModal({ isOpen, onClose }) {
                       <span>Call Now</span>
                     </a>
                   </div>
+                  {copyErrorId === item.id && (
+                    <p role="alert" style={{ flexBasis: '100%', margin: 0, color: '#b91c1c', fontSize: '0.8rem' }}>
+                    Could not copy this number. Select and copy it manually.
+                    </p>
+                  )}
                 </div>
               );
             })

@@ -1,8 +1,16 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import Home from './Home';
+import { NetworkProvider } from '../context/NetworkContext';
+
+const renderHome = () => renderToStaticMarkup(
+  <NetworkProvider>
+    <MemoryRouter>
+      <Home />
+    </MemoryRouter>
+  </NetworkProvider>
+);
 
 describe('Home Page Hero Hierarchy & Accessibility (#564, #565)', () => {
   beforeEach(() => {
@@ -22,15 +30,11 @@ describe('Home Page Hero Hierarchy & Accessibility (#564, #565)', () => {
       removeEventListener: vi.fn()
     }));
 
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <Home />
-      </MemoryRouter>
-    );
+    const html = renderHome();
 
     expect(html).toContain('Simplify Complex');
     expect(html).toContain('The New Standard for Civic Assistance');
-    expect(html).toContain('Civic Help Setu translates bureaucratic processes');
+    expect(html).toContain('Civic Help Setu turns civic processes into clear, actionable steps');
     expect(html).toContain('How Civic Help Setu Works');
 
     // Confirm no legacy CivicBridge in visible markup
@@ -46,16 +50,20 @@ describe('Home Page Hero Hierarchy & Accessibility (#564, #565)', () => {
       removeEventListener: vi.fn()
     }));
 
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <Home />
-      </MemoryRouter>
-    );
+    const html = renderHome();
 
     expect(html).toContain('Explore All Guides');
     expect(html).toContain('Life-Event Navigator');
     expect(html).toContain('Try AI Assistant');
     expect(html).toContain('Offline Relief Camps &amp; SOS');
+    expect(html).toContain('Emergency help — view helplines');
+    expect(html).toContain('Choose what you need');
+    expect(html).toContain('Check eligibility');
+    expect(html).toContain('Nearby offices');
+    expect(html).toContain('Track an application');
+    expect(html).toContain('AI assistant');
+    expect(html).toContain('We link to official government portals; we do not submit applications for you.');
+    expect(html).toContain('Supported voice languages');
   });
 
   it('provides accessible pause/resume control for active animation', () => {
@@ -67,11 +75,7 @@ describe('Home Page Hero Hierarchy & Accessibility (#564, #565)', () => {
       removeEventListener: vi.fn()
     }));
 
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <Home />
-      </MemoryRouter>
-    );
+    const html = renderHome();
 
     expect(html).toContain('Pause Animation');
     expect(html).toContain('aria-label="Pause hero text animation"');
