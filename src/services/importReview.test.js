@@ -124,6 +124,15 @@ describe('suggestFix', () => {
   it('has advice for common validator messages and none for unknown ones', () => {
     expect(suggestFix('name is required', 'name')).toBe('Add a value for name.');
     expect(suggestFix('lastVerified must be a date in YYYY-MM-DD format', 'lastVerified')).toMatch(/YYYY-MM-DD/);
+    expect(suggestFix('sourceUrl must be a valid http(s) URL', 'sourceUrl')).toMatch(/https:\/\//);
+    expect(suggestFix('Row has more columns than the header; check for unescaped commas', null)).toMatch(/double quotes/);
     expect(suggestFix('something unexpected', null)).toBe('');
+  });
+
+  it('maps metadata fields and CSV extra-column errors cleanly in buildReviewRows', () => {
+    const rows = review([svc({ sourceUrl: 'javascript:alert(1)', retrievalTimestamp: 'bad-date', license: 'MIT' })]);
+    expect(rows.map((r) => r.field).sort()).toEqual(['license', 'retrievalTimestamp', 'sourceUrl']);
+    expect(rows.find((r) => r.field === 'sourceUrl').suggestion).toMatch(/https:\/\//);
+    expect(rows.find((r) => r.field === 'retrievalTimestamp').suggestion).toMatch(/YYYY-MM-DD/);
   });
 });

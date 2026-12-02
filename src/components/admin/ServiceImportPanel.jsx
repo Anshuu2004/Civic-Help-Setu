@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Upload, Download, X } from 'lucide-react';
+import { Upload, Download, X, ShieldAlert } from 'lucide-react';
 import {
   buildImportPreview,
   csvTemplate,
@@ -7,18 +7,48 @@ import {
   MAX_IMPORT_ROWS,
 } from '../../services/serviceImportService';
 import { importAdminServices } from '../../services/adminService';
+import { can } from '../../services/accessControl';
+import { useOptionalAuth } from '../../context/AuthContext';
 import ImportReviewTable from './ImportReviewTable';
 
-const ServiceImportPanel = ({ existingServices, actorName, onImported, onClose }) => {
+const ServiceImportPanel = ({
+  existingServices,
+  actorName,
+  onImported,
+  onClose,
+  initialReport = null,
+  initialConfirmOpen = false,
+}) => {
+  const auth = useOptionalAuth();
+  const canImport = can('services.import', auth ? auth.user : undefined);
+
   const [fileName, setFileName] = useState('');
-  const [report, setReport] = useState(null);
+  const [report, setReport] = useState(initialReport);
   const [readError, setReadError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen);
 
   const reset = () => {
     setFileName('');
     setReport(null);
     setReadError('');
+    setConfirmOpen(false);
   };
+
+  if (!canImport) {
+    return (
+      <div className="glass-panel animate-fade-in" style={{ padding: '1.25rem', borderRadius: '0.85rem', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#ef4444', fontSize: '0.9rem', fontWeight: '600' }}>
+            <ShieldAlert size={18} aria-hidden="true" />
+            <span>Access restricted: service directory imports are limited to authorized maintainers.</span>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close import panel" style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <X size={18} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -75,15 +105,23 @@ const ServiceImportPanel = ({ existingServices, actorName, onImported, onClose }
 
   const handleConfirm = () => {
     if (!report?.valid.length) return;
-    const result = importAdminServices(
-      report.valid.map((v) => v.service),
-      actorName,
-    );
-    onImported(result);
-    if (result.ok) reset();
+    try {
+      const result = importAdminServices(
+        report.valid.map((v) => v.service),
+        actorName,
+      );
+      onImported(result);
+      if (result.ok) reset();
+      else setConfirmOpen(false);
+    } catch (err) {
+      setConfirmOpen(false);
+      setReadError(err.message || 'Import is restricted to authorized maintainers.');
+    }
   };
 
   const validCount = report?.valid.length || 0;
+  const invalidCount = report?.invalid.length || 0;
+  const duplicateCount = report?.duplicates.length || 0;
 
   return (
     <div className="glass-panel animate-fade-in" style={{ padding: '1.25rem', borderRadius: '0.85rem', marginBottom: '1.25rem' }}>
@@ -141,13 +179,49 @@ const ServiceImportPanel = ({ existingServices, actorName, onImported, onClose }
       {report && report.fileErrors.length === 0 && <ImportReviewTable report={report} />}
 
       {report && report.fileErrors.length === 0 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
-          <button type="button" className="btn btn-secondary" onClick={reset} style={{ fontSize: '0.85rem' }}>
-            Clear
-          </button>
-          <button type="button" className="btn btn-primary" onClick={handleConfirm} disabled={!validCount} style={{ fontSize: '0.85rem' }}>
-            {validCount ? `Import ${validCount} service${validCount === 1 ? '' : 's'}` : 'Nothing to import'}
-          </button>
+        <div style={{ marginTop: '1.25rem' }}>
+          {confirmOpen ? (
+            <div
+              role="region"
+              aria-label="Confirm service import"
+              style={{
+                padding: '1rem',
+                borderRadius: '0.65rem',
+                border: '1px solid var(--border-color, #cbd5e1)',
+                background: 'rgba(15, 23, 42, 0.04)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem',
+              }}
+            >
+              <p style={{ margin: 0, fontSize: '0.85rem' }}>
+                <strong>Confirm import:</strong> Apply {validCount} valid service{validCount === 1 ? '' : 's'}
+                {fileName ? ` from "${fileName}"` : ''}?
+                {(invalidCount > 0 || duplicateCount > 0) && (
+                  <> {invalidCount} invalid and {duplicateCount} duplicate row{duplicateCount === 1 ? '' : 's'} will not be saved.</>
+                )}
+              </p>
+              <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setConfirmOpen(false)} style={{ fontSize: '0.85rem' }}>
+                  Back to review
+                </button>
+                <button type="button" className="btn btn-primary" onClick={handleConfirm} style={{ fontSize: '0.85rem' }}>
+                  Confirm and import {validCount} service{validCount === 1 ? '' : 's'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button type="button" className="btn btn-secondary" onClick={reset} style={{ fontSize: '0.85rem' }}>
+                Clear
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => setConfirmOpen(true)} disabled={!validCount} style={{ fontSize: '0.85rem' }}>
+                {validCount ? `Import ${validCount} service${validCount === 1 ? '' : 's'}` : 'Nothing to import'}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

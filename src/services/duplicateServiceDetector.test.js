@@ -6,6 +6,10 @@ import {
   compareUrls,
   computeServiceSimilarity,
   findDuplicateCandidates,
+  buildFieldComparison,
+  mergeSourceAttributions,
+  buildMergePreview,
+  detectMissingIdentifiers,
   getReviewStates,
   setPairReviewStatus,
   clearReviewStates,
@@ -13,7 +17,7 @@ import {
   REVIEW_STATUS,
 } from './duplicateServiceDetector';
 
-describe('duplicateServiceDetector service (#397)', () => {
+describe('duplicateServiceDetector service (#397, #1953)', () => {
   beforeEach(() => {
     clearReviewStates();
   });
@@ -124,9 +128,141 @@ describe('duplicateServiceDetector service (#397)', () => {
       expect(result.confidenceLevel).toBe('LOW');
       expect(result.matchedFields.length).toBe(0);
     });
+
+    it('flags candidates sharing stable identifiers even when wording varies', () => {
+      const a = {
+        id: 'birth-cert-tn',
+        serviceCode: 'REG-BIRTH-01',
+        name: 'Birth Certificate Registration',
+        department: 'Civil Registration',
+        jurisdiction: { level: 'state', states: ['Tamil Nadu'], districts: [], localBody: '' },
+        shortDescription: 'Register a newborn birth with the local Registrar.',
+        officialSources: [{ name: 'CRSTN', url: 'https://www.crstn.org/birth_death_tn/crs', verified: true }],
+      };
+      const b = {
+        id: 'tn-birth-extract',
+        serviceCode: 'REG-BIRTH-01',
+        name: 'Download Municipal Birth Extract',
+        department: 'Town Panchayats',
+        jurisdiction: { level: 'state', states: ['Tamil Nadu'], districts: [], localBody: '' },
+        shortDescription: 'Obtain certified digital copy from TN portal.',
+        officialSources: [{ name: 'CRSTN Portal', url: 'https://crstn.org/birth_death_tn/crs/', verified: false }],
+      };
+
+      const result = computeServiceSimilarity(a, b);
+      expect(result.score).toBeGreaterThanOrEqual(0.9);
+      expect(result.confidenceLevel).toBe('HIGH');
+      expect(result.matchedIdentifiers).toContain('serviceCode');
+      expect(result.matchedFields).toContain('stableIdentifier');
+      expect(result.matchedFields).toContain('officialUrl');
+    });
   });
 
-  describe('findDuplicateCandidates and review persistence', () => {
+  describe('false positives and missing identifiers (#1953)', () => {
+    it('prevents false positives for same-named services across distinct state jurisdictions and portals', () => {
+      const tnBirth = {
+        id: 'birth-tn',
+        name: 'Birth Certificate',
+        department: 'Chief Registrar of Births and Deaths',
+        jurisdiction: { level: 'state', states: ['Tamil Nadu'], districts: [], localBody: '' },
+        shortDescription: 'Register a birth in Tamil Nadu through CRSTN.',
+        officialSources: [{ name: 'CRSTN', url: 'https://www.crstn.org/birth_death_tn/crs', verified: true }],
+      };
+      const mhBirth = {
+        id: 'birth-mh',
+        name: 'Birth Certificate',
+        department: 'Chief Registrar of Births and Deaths',
+        jurisdiction: { level: 'state', states: ['Maharashtra'], districts: [], localBody: '' },
+        shortDescription: 'Apply for birth certificate in Maharashtra through Aaple Sarkar.',
+        officialSources: [{ name: 'Aaple Sarkar', url: 'https://aaplesarkar.mahaonline.gov.in/birth', verified: true }],
+      };
+
+      const similarity = computeServiceSimilarity(tnBirth, mhBirth);
+      expect(similarity.score).toBeLessThan(0.60);
+      expect(similarity.differingFields).toContain('jurisdiction');
+      expect(similarity.differingFields).toContain('officialUrl');
+      expect(findDuplicateCandidates([tnBirth, mhBirth])).toHaveLength(0);
+    });
+
+    it('prevents false positives for distinct services sharing generic words, department, and portal domain', () => {
+      const birth = {
+        id: 'birth-cert',
+        name: 'Birth Certificate',
+        department: 'Municipal Revenue & Civil Registry',
+        jurisdiction: { level: 'state', states: ['Delhi'], districts: [], localBody: '' },
+        shortDescription: 'Register a birth event and download certificate.',
+        officialUrl: 'https://edistrict.delhigovt.nic.in/birth',
+      };
+      const death = {
+        id: 'death-cert',
+        name: 'Death Certificate',
+        department: 'Municipal Revenue & Civil Registry',
+        jurisdiction: { level: 'state', states: ['Delhi'], districts: [], localBody: '' },
+        shortDescription: 'Report a death event and request certified extract.',
+        officialUrl: 'https://edistrict.delhigovt.nic.in/death',
+      };
+
+      const similarity = computeServiceSimilarity(birth, death);
+      expect(similarity.score).toBeLessThan(0.60);
+      expect(similarity.confidenceLevel).toBe('LOW');
+      expect(findDuplicateCandidates([birth, death])).toHaveLength(0);
+    });
+
+    it('does not skip or falsely merge records with missing identifiers', () => {
+      const missingA = {
+        name: 'Senior Citizen Identity Card',
+        department: 'Social Welfare',
+        jurisdiction: 'Delhi',
+        shortDescription: 'Concession and identity card for residents aged 60+.',
+        officialUrl: 'https://socialwelfare.delhi.gov.in/senior-card',
+      };
+      const missingB = {
+        name: 'Senior Citizen Identity Card Online',
+        department: 'Social Welfare',
+        jurisdiction: 'Delhi',
+        shortDescription: 'Apply for senior citizen identity and concession card.',
+        officialUrl: 'https://socialwelfare.delhi.gov.in/senior-card',
+      };
+      const missingUnrelated = {
+        name: 'Electricity Meter Replacement',
+        department: 'Power Distribution',
+        jurisdiction: 'Delhi',
+        shortDescription: 'Request replacement of faulty residential electricity meter.',
+      };
+
+      expect(detectMissingIdentifiers(missingA)).toContain('id');
+      expect(detectMissingIdentifiers(missingUnrelated)).toEqual(expect.arrayContaining(['id', 'officialUrl']));
+
+      const candidates = findDuplicateCandidates([missingA, missingB, missingUnrelated]);
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].similarity.hasMissingIdentifier).toBe(true);
+      expect(candidates[0].similarity.missingIdentifiers.serviceA).toContain('id');
+      expect(candidates[0].similarity.missingIdentifiers.serviceB).toContain('id');
+      expect(candidates[0].pairId).not.toContain('undefined');
+    });
+
+    it('flags distinct entries that accidentally collide on the same non-empty id', () => {
+      const entryOne = {
+        id: 'ration-card',
+        name: 'Ration Card Application',
+        department: 'Food & Civil Supplies',
+        jurisdiction: 'State',
+      };
+      const entryTwo = {
+        id: 'ration-card',
+        name: 'NFSA Ration Card Portal Guide',
+        department: 'Food & Civil Supplies',
+        jurisdiction: 'State',
+      };
+
+      const candidates = findDuplicateCandidates([entryOne, entryTwo]);
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].similarity.matchedIdentifiers).toContain('id');
+      expect(candidates[0].similarity.score).toBeGreaterThanOrEqual(0.95);
+    });
+  });
+
+  describe('findDuplicateCandidates, comparison, and non-destructive merge preview', () => {
     const testServices = [
       {
         id: 's1',
@@ -135,6 +271,8 @@ describe('duplicateServiceDetector service (#397)', () => {
         jurisdiction: 'Delhi',
         description: 'Monthly pension for senior citizens residing in Delhi.',
         officialUrl: 'https://delhi.gov.in/pension',
+        attribution: 'Delhi Social Welfare Portal',
+        officialSources: [{ name: 'Delhi Social Welfare', url: 'https://delhi.gov.in/pension', verified: true, lastVerified: '2026-10-01' }],
       },
       {
         id: 's2',
@@ -143,6 +281,9 @@ describe('duplicateServiceDetector service (#397)', () => {
         jurisdiction: 'Delhi',
         description: 'Financial pension aid for older residents of Delhi.',
         officialUrl: 'https://delhi.gov.in/social-pension',
+        attribution: 'e-District Delhi',
+        sourceUrl: 'https://edistrict.delhigovt.nic.in/pension',
+        officialSources: [{ name: 'e-District Pension', url: 'https://edistrict.delhigovt.nic.in/pension', verified: false }],
       },
       {
         id: 's3',
@@ -154,11 +295,30 @@ describe('duplicateServiceDetector service (#397)', () => {
       },
     ];
 
-    it('surfaces candidate pairs meeting threshold and filters below threshold', () => {
+    it('surfaces candidate pairs with side-by-side fieldComparison metadata', () => {
       const candidates = findDuplicateCandidates(testServices, { threshold: 0.60 });
       expect(candidates.length).toBe(1);
       expect(candidates[0].pairId).toBe(getPairId('s1', 's2'));
       expect(candidates[0].reviewStatus).toBe(REVIEW_STATUS.PENDING);
+
+      const comparison = buildFieldComparison(testServices[0], testServices[1]);
+      expect(comparison.some((row) => row.field === 'officialSources')).toBe(true);
+      expect(comparison.some((row) => row.field === 'attribution' && row.matches === false)).toBe(true);
+    });
+
+    it('preserves all source attributions and archives secondary record in merge preview without deleting', () => {
+      const mergedAttr = mergeSourceAttributions(testServices[0], testServices[1]);
+      expect(mergedAttr.officialSources.length).toBeGreaterThanOrEqual(3);
+      expect(mergedAttr.mergedFromIds).toContain('s2');
+      expect(mergedAttr.aliases).toContain('s2');
+
+      const preview = buildMergePreview(testServices[0], testServices[1], { mergedAt: '2026-12-01T10:00:00Z' });
+      expect(preview.deletedCount).toBe(0);
+      expect(preview.mergedRecord.officialSources.length).toBeGreaterThanOrEqual(3);
+      expect(preview.mergedRecord.attribution).toContain('Delhi Social Welfare Portal');
+      expect(preview.mergedRecord.attribution).toContain('e-District Delhi');
+      expect(preview.secondaryArchivedRecord.archived).toBe(true);
+      expect(preview.secondaryArchivedRecord.mergedIntoId).toBe('s1');
     });
 
     it('allows administrator to mark pair as duplicate and persists decision', () => {
@@ -170,7 +330,6 @@ describe('duplicateServiceDetector service (#397)', () => {
       expect(states[pairId].status).toBe(REVIEW_STATUS.CONFIRMED_DUPLICATE);
       expect(states[pairId].notes).toBe('Verified identical department program');
 
-      // Verify findDuplicateCandidates reflects updated status
       const candidates = findDuplicateCandidates(testServices, { threshold: 0.60, statusFilter: REVIEW_STATUS.CONFIRMED_DUPLICATE });
       expect(candidates.length).toBe(1);
       expect(candidates[0].reviewStatus).toBe(REVIEW_STATUS.CONFIRMED_DUPLICATE);
@@ -188,11 +347,12 @@ describe('duplicateServiceDetector service (#397)', () => {
       expect(pendingOnly.length).toBe(0);
     });
 
-    it('does not alter or delete the underlying services list', () => {
+    it('does not alter, merge, or delete the underlying services list during detection', () => {
       const initialLength = testServices.length;
       findDuplicateCandidates(testServices, { threshold: 0.60 });
       expect(testServices.length).toBe(initialLength);
       expect(testServices[0].title).toBe('Senior Citizen Pension Benefit');
+      expect(testServices[1].archived).toBeUndefined();
     });
   });
 });

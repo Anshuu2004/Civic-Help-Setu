@@ -29,6 +29,13 @@ const getLinkByHref = (html, href) => {
   return match ? match[0] : null;
 };
 
+const getListItemByHref = (html, href) => {
+  const escaped = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`<li\\b[^>]*>[\\s\\S]*?<a\\b[^>]*href="${escaped}"[^>]*>[\\s\\S]*?<\\/a>[\\s\\S]*?<\\/li>`);
+  const match = html.match(regex);
+  return match ? match[0] : null;
+};
+
 /* ── Tests ── */
 describe('Footer layout and project identity (#576)', () => {
   beforeEach(() => {
@@ -121,6 +128,28 @@ describe('Footer layout and project identity (#576)', () => {
     });
   });
 
+  it('renders every service as its own link and list item', () => {
+    const html = renderFooter();
+    const serviceLinks = [
+      ['/stray-animal-workspace', 'Stray Animals'],
+      ['/noise-pollution-workspace', 'Noise Pollution'],
+      ['/solid-waste-workspace', 'Solid Waste'],
+      ['/rbi-banking-workspace', 'RBI Banking'],
+      ['/traffic-echallan-workspace', 'Traffic E-Challan'],
+      ['/food-safety-workspace', 'Food Safety'],
+    ];
+
+    serviceLinks.forEach(([href, label]) => {
+      const listItem = getListItemByHref(html, href);
+      expect(listItem, `expected separate list item for ${label}`).not.toBeNull();
+      expect(listItem).toContain(label);
+    });
+
+    expect(getLinkByHref(html, '/stray-animal-workspace')).not.toContain('Noise Pollution');
+    expect(getLinkByHref(html, '/rbi-banking-workspace')).not.toContain('Traffic E-Challan');
+    expect(getLinkByHref(html, '/rbi-banking-workspace')).not.toContain('Food Safety');
+  });
+
   /* ── Admin visibility ── */
 
   it('hides Admin Portal link for unauthenticated users', () => {
@@ -151,8 +180,10 @@ describe('Footer layout and project identity (#576)', () => {
     expect(html).toMatch(/<footer[^>]*aria-label="Site Footer"/);
   });
 
-  it('uses flexWrap so links wrap on narrow viewports', () => {
+  it('uses a responsive grid with consistent spacing for footer links', () => {
     const html = renderFooter();
-    expect(html).toContain('flex-wrap:wrap');
+    expect(html).toContain('display:grid');
+    expect(html).toContain('grid-template-columns:repeat(auto-fit');
+    expect(html).toContain('gap:2rem 2.5rem');
   });
 });

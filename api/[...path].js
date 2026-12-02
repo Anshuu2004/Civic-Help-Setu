@@ -7,6 +7,7 @@ import applicationEvents from "./_lib/application-events.js";
 import civicAgentCostCarbon from "./_lib/civic-agent-cost-carbon.js";
 import civicAgentPolicy from "./_lib/civic-agent-policy.js";
 import civicContractTestMarketplace from "./_lib/civic-contract-test-marketplace.js";
+import civicTechIntegrationSandbox from "./_lib/handlers/civic-tech-integration-sandbox.js";
 import civicRecommendationExperimentation from "./_lib/civic-recommendation-experimentation.js";
 import recommendationFairnessAudit from "./_lib/handlers/recommendation-fairness-audit.js";
 import explainableServiceRanker from "./_lib/handlers/explainable-service-ranker.js";
@@ -28,6 +29,7 @@ import roadHazards from "./_lib/road-hazards.js";
  *   CSRF_COOKIE_NAME, CSRF_HEADER_NAME, APP_REQUIRE_ORIGIN, APP_ALLOW_MISSING_ORIGIN
  */
 import bottleneckFeedback from "./_lib/handlers/bottleneck-feedback.js";
+import accessibilityAccommodation from "./_lib/handlers/accessibility-accommodation.js";
 import birthDeathCorrection from "./_lib/handlers/birth-death-correction.js";
 import grievanceDepartmentRouting from "./_lib/handlers/grievance-department-routing.js";
 import addressChange from "./_lib/handlers/address-change-corrections.js";
@@ -37,6 +39,7 @@ import businessLicence from "./_lib/handlers/business-licence-feedback.js";
 import catalogueVisualQa from "./_lib/handlers/catalogue-visual-qa.js";
 import certificateReadiness from "./_lib/handlers/certificate-readiness.js";
 import communityFacility from "./_lib/handlers/community-facility-corrections.js";
+import contactVerificationCampaign from "./_lib/handlers/contact-verification-campaign.js";
 import civicContributionPipeline from "./_lib/handlers/civic-contribution-pipeline.js";
 import counterDemandReports from "./_lib/handlers/counter-demand-reports.js";
 import crematorium from "./_lib/handlers/crematorium-corrections.js";
@@ -66,6 +69,7 @@ import openContractingAnalytics from "./_lib/handlers/open-contracting-analytics
 import wardBudgetProposals from "./_lib/handlers/ward-budget-proposals.js";
 import wardAnalytics from "./_lib/handlers/ward-analytics.js";
 import waterTankerReports from "./_lib/handlers/water-tanker-reports.js";
+import workflowCompletionAnalytics from "./_lib/handlers/workflow-completion-analytics.js";
 import wasteCollectionReliability from "./_lib/handlers/waste-collection-reliability.js";
 import waterMeterDispute from "./_lib/handlers/water-meter-dispute.js";
 import civicSurveys from "./_lib/handlers/civic-surveys.js";
@@ -87,6 +91,8 @@ import recommendationFeedbackLoop from "./_lib/handlers/recommendation-feedback-
 import searchResultExplanations from "./_lib/handlers/search-result-explanations.js";
 import performanceBudgetChecks from "./_lib/handlers/performance-budget-checks.js";
 import privacySafeAnalytics from "./_lib/handlers/privacy-safe-analytics.js";
+import privacySafeServiceFeedback from "./_lib/handlers/privacy-safe-service-feedback.js";
+import publicNoticeArchive from "./_lib/handlers/public-notice-archive.js";
 import catalogCompletenessScore from "./_lib/handlers/catalog-completeness-score.js";
 import officialUrlValidator from "./_lib/handlers/official-url-validator.js";
 
@@ -101,6 +107,7 @@ import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import digitalTwinSimulations from "./_lib/handlers/digital-twin-simulations.js";
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import treePlantationSurvival from "./_lib/handlers/tree-plantation-survival.js";
+import utilityOutageAssistance from "./_lib/handlers/utility-outage-assistance.js";
 import udidJourneyNavigator from "./_lib/handlers/udid-journey-navigator.js";
 import portalChangeMonitor from "./_lib/handlers/portal-change-monitor.js";
 import agentReviewStudio from "./_lib/handlers/agent-review-studio.js";
@@ -199,6 +206,7 @@ import { createDefaultBackpressureMiddleware } from "./_lib/backpressureMiddlewa
 
 const baseHandlers = {
   "bottleneck-feedback": bottleneckFeedback,
+  "privacy-safe-service-feedback": privacySafeServiceFeedback,
   "grievance-department-routing": grievanceDepartmentRouting,
   "fair-scheduler": fairScheduler,
   "partner-ingestion": partnerIngestion,
@@ -207,6 +215,7 @@ const baseHandlers = {
   "civic-agent-cost-carbon": civicAgentCostCarbon,
   "civic-agent-policy": civicAgentPolicy,
   "civic-contract-test-marketplace": civicContractTestMarketplace,
+  "civic-tech-integration-sandbox": civicTechIntegrationSandbox,
   "civic-recommendation-experimentation": civicRecommendationExperimentation,
   "recommendation-fairness-audit": recommendationFairnessAudit,
   "explainable-service-ranker": explainableServiceRanker,
@@ -230,6 +239,7 @@ const baseHandlers = {
   "civic-data-clean-room": civicDataCleanRoom,
 
   "catalogue-visual-qa": catalogueVisualQa,
+  "contact-verification-campaign": contactVerificationCampaign,
 
   "civic-surveys": civicSurveys,
   "accessibility-inspector": accessibilityInspector,
@@ -260,6 +270,7 @@ const baseHandlers = {
   "park-maintenance-schedule": parkMaintenanceSchedule,
   "pedestrian-barriers": pedestrianBarriers,
   "accessibility-barrier-sla": accessibilityBarrierSla,
+  "accessibility-accommodation": accessibilityAccommodation,
   "privacy-exports": privacyExports,
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
@@ -278,6 +289,7 @@ const baseHandlers = {
   "performance-budget-checks": performanceBudgetChecks,
   "pension-life-certificate": pensionLifeCertificate,
   "privacy-safe-analytics": privacySafeAnalytics,
+  "public-notice-archive": publicNoticeArchive,
   "property-tax-objection": propertyTaxObjection,
   "catalog-completeness-score": catalogCompletenessScore,
   "certificate-readiness": certificateReadiness,
@@ -289,6 +301,7 @@ const baseHandlers = {
   "share-by-email": shareByEmail,
   "temporal-policy": temporalPolicy,
   "tree-plantation-survival": treePlantationSurvival,
+  "utility-outage-assistance": utilityOutageAssistance,
   "udid-journey-navigator": udidJourneyNavigator,
   "portal-change-monitor": portalChangeMonitor,
   "notice-order-explainer": noticeOrderExplainer,
@@ -305,6 +318,7 @@ const baseHandlers = {
   "waterbody-restoration": waterbodyRestoration,
   "ward-issue-heatmap": wardIssueHeatmap,
   "water-tanker-reports": waterTankerReports,
+  "workflow-completion-analytics": workflowCompletionAnalytics,
   "waste-collection-reliability": wasteCollectionReliability,
   "water-meter-dispute": waterMeterDispute,
 
@@ -596,12 +610,17 @@ export function createApiDispatcher({
       "grievance-department-routing",
       "grievance-completeness-coach",
       "accessibility-barrier-sla",
+      "accessibility-accommodation",
       "waterbody-restoration",
       "tree-plantation-survival",
       "park-maintenance-schedule",
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "workflow-completion-analytics",
+      "contact-verification-campaign",
+      "public-notice-archive",
+      "utility-outage-assistance",
       "office-queue-observatory",
       "transport-lost-and-found",
       "bus-stop-accessibility-audit",

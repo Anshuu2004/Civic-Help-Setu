@@ -281,3 +281,60 @@ describe('stricter checks from the #81 review', () => {
     expect(fromCsv.valid[0].service.officialSources[0].verified).toBe(false);
   });
 });
+
+describe('issue #1954 validation, URL allowlist, data types, and partial invalidity', () => {
+  it('rejects non-http(s) sourceUrl schemes and malformed URLs', () => {
+    for (const badUrl of ['javascript:alert(1)', 'ftp://files.example.gov/data.csv', 'data:text/plain,abc', 'not-a-url']) {
+      const { errors } = validateRecord(validJsonService({ sourceUrl: badUrl }));
+      expect(errors, badUrl).toContain('sourceUrl must be a valid http(s) URL');
+    }
+    expect(validateRecord(validJsonService({ sourceUrl: 'https://data.gov.in/services.json' })).errors).toEqual([]);
+  });
+
+  it('rejects wrong data types without throwing (license, id, name, shortDescription, eligibilityRuleKey)', () => {
+    const { errors } = validateRecord(
+      validJsonService({
+        id: 12345,
+        name: ['Bad Name'],
+        shortDescription: { text: 'obj' },
+        license: 999,
+        eligibilityRuleKey: 42,
+      }),
+    );
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        'id must be text',
+        'name must be text',
+        'shortDescription must be text',
+        expect.stringContaining('license must be one of:'),
+        'eligibilityRuleKey must be text',
+      ]),
+    );
+  });
+
+  it('flags CSV rows with extra columns beyond the header instead of silently dropping data', () => {
+    const csv = `${HEADER}\n${row('Good Service')}\nExtra Service,Has unescaped, comma,Identity,https://example.gov.in\n`;
+    const report = buildImportPreview(csv, { fileName: 'extra.csv' });
+
+    expect(report.total).toBe(2);
+    expect(report.valid).toHaveLength(1);
+    expect(report.invalid).toHaveLength(1);
+    expect(report.invalid[0].row).toBe(3);
+    expect(report.invalid[0].errors[0]).toMatch(/more columns than the header/);
+  });
+
+  it('keeps valid, invalid, and duplicate rows accurately separated on partial invalidity without dropping rows', () => {
+    const records = [
+      validJsonService({ name: 'Fresh Service' }),
+      validJsonService({ name: 'Fresh Service' }),
+      validJsonService({ name: 'Broken Service', officialSources: [{ url: 'javascript:alert(1)' }] }),
+    ];
+    const report = buildImportPreview(JSON.stringify(records), { fileName: 'mixed.json' });
+
+    expect(report.total).toBe(3);
+    expect(report.valid).toHaveLength(1);
+    expect(report.duplicates).toHaveLength(1);
+    expect(report.invalid).toHaveLength(1);
+    expect(report.valid.length + report.duplicates.length + report.invalid.length).toBe(report.total);
+  });
+});

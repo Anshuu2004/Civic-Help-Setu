@@ -13,9 +13,12 @@ import { buildGuideSections } from '../components/services/ServiceGuide';
 import ServiceSectionNav from '../components/services/ServiceSectionNav';
 import Checklist from '../components/Checklist';
 import MakeChecklistModal from '../components/services/MakeChecklistModal';
+import AppointmentPrepReminder from '../components/services/AppointmentPrepReminder';
 import { readServiceChecklist, clearServiceChecklist } from '../services/makeChecklistService';
 import { toRequirementMap } from '../services/requirementTypes';
 import DataFreshnessTrustBadge from '../components/services/DataFreshnessTrustBadge';
+import CategoryBreadcrumbs from '../components/services/CategoryBreadcrumbs';
+import ContentFreshnessBadge from '../components/services/ContentFreshnessBadge';
 import JourneyHandoffModal from '../components/journey/JourneyHandoffModal';
 import NoticeBadge from '../components/notices/NoticeBadge';
 import ServiceAvailabilityNotice from '../components/services/ServiceAvailabilityNotice';
@@ -271,6 +274,11 @@ const ServiceDetails = ({ previewService = null }) => {
         </div>
 
         <RetiredServiceNotice service={service} />
+        <CategoryBreadcrumbs
+          category={service.category}
+          department={service.department}
+          serviceName={service.name}
+        />
         <ServiceQrHandout service={service} preview={isPreview} />
 
         <div
@@ -345,6 +353,7 @@ const ServiceDetails = ({ previewService = null }) => {
               <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
                 <UntranslatedBadge />
                 <DataFreshnessTrustBadge service={service} />
+                <ContentFreshnessBadge service={service} />
                 <NoticeBadge serviceId={service.id} serviceName={service.name} />
               </div>
               <ServiceAvailabilityNotice serviceId={service.id} serviceName={service.name} />
@@ -571,6 +580,39 @@ const ServiceDetails = ({ previewService = null }) => {
                 <Printer size={16} />
                 <span>Print Visit Dossier</span>
               </button>
+
+              <Link
+                to={`/services/${id}/feedback`}
+                className="btn btn-outline"
+                style={{
+                  padding: '0.6rem 1rem',
+                  fontSize: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                  textDecoration: 'none',
+                }}
+              >
+                <span>Report Directory Issue</span>
+              </Link>
+
+              <Link
+                to={`/services/${id}/checklist-print`}
+                className="btn btn-outline"
+                style={{
+                  padding: '0.6rem 1rem',
+                  fontSize: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                  textDecoration: 'none',
+                }}
+              >
+                <Printer size={16} />
+                <span>Print Document Checklist</span>
+              </Link>
 
               <button
                 type="button"
@@ -1544,16 +1586,23 @@ const ServiceDetails = ({ previewService = null }) => {
                   </div>
                 </div>
 
-                <Checklist
-                  key={service.id}
-                  checklistId={isPreview ? undefined : `service_${service.id}`}
-                  items={checklistItems}
-                  requirements={checklistRequirements}
-                  label={`Application checklist for ${service.name}`}
-                />
-              </section>
-            );
-          })()}
+<Checklist
+  key={service.id}
+  checklistId={isPreview ? undefined : `service_${service.id}`}
+  items={checklistItems}
+  requirements={checklistRequirements}
+  label={`Application checklist for ${service.name}`}
+/>
+<AppointmentPrepReminder
+  key={`reminder_${service.id}`}
+  serviceId={service.id}
+  serviceName={service.name}
+  checklistItems={checklistItems}
+  disabled={isPreview}
+/>
+</section>
+  );
+})()}
 
           <div style={{ margin: '1rem 0 0.5rem', display: 'flex', justifyContent: 'flex-end' }}>
             <button

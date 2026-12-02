@@ -1,6 +1,7 @@
 import {
   listDuplicateReviewCandidates,
   submitDuplicateReviewDecision,
+  mergeDuplicateRecords,
   getDuplicateReviewAuditLog,
   authorizeDuplicateReviewer,
 } from '../../../src/services/catalogDuplicateReviewService.js';
@@ -70,6 +71,27 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, count: candidates.length, candidates });
     }
 
+    if (method === 'POST' && action === 'merge') {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const auth = authorizeDuplicateReviewer(actor, body.jurisdiction || null);
+      if (!auth.authorized) {
+        return res.status(auth.status).json({ error: auth.status === 401 ? 'unauthorized' : 'forbidden', message: auth.error });
+      }
+      const result = mergeDuplicateRecords({
+        pairId: body.pairId,
+        primaryId: body.primaryId,
+        secondaryId: body.secondaryId,
+        services: Array.isArray(body.services) ? body.services : null,
+        reports: Array.isArray(body.reports) ? body.reports : null,
+        notes: body.notes,
+        jurisdiction: body.jurisdiction || null,
+        actor,
+        confirmed: body.confirmed === true,
+        persistToCatalog: false,
+      });
+      return res.status(200).json(result);
+    }
+
     if (method === 'POST' && (action === 'review' || action === '')) {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const auth = authorizeDuplicateReviewer(actor, body.jurisdiction || null);
@@ -82,6 +104,7 @@ export default async function handler(req, res) {
         notes: body.notes,
         jurisdiction: body.jurisdiction || null,
         actor,
+        confirmed: body.confirmed !== undefined ? body.confirmed === true : true,
       });
       return res.status(200).json({ ok: true, ...result });
     }

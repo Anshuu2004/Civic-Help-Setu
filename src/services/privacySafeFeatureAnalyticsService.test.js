@@ -4,6 +4,8 @@ import {
   getFeatureUsageSummary,
   updateAnalyticsConfig,
   hasForbiddenPII,
+  WorkflowCompletionAnalyticsService,
+  hasProhibitedTrackingPayload,
 } from './privacySafeFeatureAnalyticsService.js';
 
 function makeMemoryStorage() {
@@ -73,5 +75,77 @@ describe('privacySafeFeatureAnalyticsService', () => {
     const citizenConfig = updateAnalyticsConfig({ actorId: 'citizen-1', role: 'citizen', kAnonymityThreshold: 1, storage });
     expect(citizenConfig.ok).toBe(false);
     expect(citizenConfig.code).toBe(403);
+  });
+
+  it('tracks step abandonment with small-cohort suppression, opt-out, replay/identifier prohibition, and retention purge (#1915)', () => {
+    const wf = new WorkflowCompletionAnalyticsService({ minCohortThreshold: 10, retentionDays: 30 });
+
+    // Opt-out respected
+    const optedOut = wf.recordStepEvent({
+      workflowKey: 'certificate_readiness',
+      stepKey: 'select_type',
+      outcome: 'entered',
+      optInAnalytics: false
+    });
+    expect(optedOut.ok).toBe(true);
+    expect(optedOut.recorded).toBe(false);
+
+    // Session replay / identifier prohibited
+    expect(hasProhibitedTrackingPayload({ sessionReplay: [{ domSnapshot: '<div/>' }] })).toBe(true);
+    const replayRes = wf.recordStepEvent({
+      workflowKey: 'certificate_readiness',
+      stepKey: 'select_type',
+      outcome: 'entered',
+      extra: { sessionId: 'sess-123' }
+    });
+    expect(replayRes.ok).toBe(false);
+    expect(replayRes.error).toBe('prohibited_tracking_or_identifier');
+
+    const nowMs = new Date('2026-12-02T12:00:00Z').getTime();
+    // Small cohort (4 < 10) -> suppressed
+    for (let i = 0; i < 4; i += 1) {
+      wf.recordStepEvent({
+        workflowKey: 'certificate_readiness',
+        stepKey: 'select_type',
+        outcome: 'entered',
+        nowMs
+      });
+    }
+    // Large cohort (10 >= 10) -> visible
+    for (let i = 0; i < 10; i += 1) {
+      wf.recordStepEvent({
+        workflowKey: 'certificate_readiness',
+        stepKey: 'check_documents',
+        outcome: 'entered',
+        nowMs
+      });
+      wf.recordStepEvent({
+        workflowKey: 'certificate_readiness',
+        stepKey: 'check_documents',
+        outcome: i < 7 ? 'completed' : 'abandoned',
+        nowMs
+      });
+    }
+    // Expired bucket (40 days ago) -> purged
+    wf.recordStepEvent({
+      workflowKey: 'grievance_sla_planner',
+      stepKey: 'enter_dates',
+      outcome: 'entered',
+      nowMs: nowMs - 40 * 24 * 60 * 60 * 1000
+    });
+
+    // Unauth & citizen blocked
+    expect(wf.getStepCompletionSummary({ actor: null, nowMs }).code).toBe(401);
+    expect(wf.getStepCompletionSummary({ actor: { userId: 'u1', role: 'citizen' }, nowMs }).code).toBe(403);
+
+    const maintainer = { userId: 'm1', role: 'maintainer' };
+    const summary = wf.getStepCompletionSummary({ actor: maintainer, nowMs });
+    expect(summary.ok).toBe(true);
+    expect(summary.suppressedCount).toBe(1);
+    const checkDocs = summary.steps.find((s) => s.stepKey === 'check_documents');
+    expect(checkDocs.suppressed).toBe(false);
+    expect(checkDocs.abandonmentRatePercent).toBe(30);
+    // Expired grievance bucket was purged
+    expect(summary.steps.some((s) => s.workflowKey === 'grievance_sla_planner')).toBe(false);
   });
 });
