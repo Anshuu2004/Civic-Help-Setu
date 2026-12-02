@@ -1114,13 +1114,17 @@ html[data-high-contrast="true"] .nav-drawer-indicator {
 }
 /* ===== Checklist (saved / pending / error / conflict states) ===== */
 .cl-root { display: flex; flex-direction: column; gap: 0.75rem; }
+.cl-header-meta { display: flex; flex-direction: column; gap: 0.25rem; }
 .cl-progress { margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
+.cl-remaining { color: var(--text-primary); font-weight: 600; }
+.cl-resume-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.08); font-size: 0.875rem; color: var(--text-primary); }
+.cl-resume-text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
 .cl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 .cl-item { border-radius: 1rem; border: 1px solid var(--border-light); background: var(--glass-bg-subtle); transition: background 0.2s ease, border-color 0.2s ease; }
 .cl-item.is-done { background: rgba(56, 189, 248, 0.05); border-color: rgba(56, 189, 248, 0.3); }
-.cl-label { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem 1.25rem; cursor: pointer; position: relative; }
+.cl-label { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem 1.25rem; cursor: pointer; position: relative; min-height: 2.75rem; }
 .cl-input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-.cl-box { color: var(--text-tertiary); margin-top: 0.125rem; display: inline-flex; }
+.cl-box { color: var(--text-tertiary); margin-top: 0.125rem; display: inline-flex; flex-shrink: 0; }
 .cl-item.is-done .cl-box { color: var(--accent-main); }
 .cl-input:focus-visible + .cl-box { outline: 2px solid var(--accent-main); outline-offset: 3px; border-radius: 4px; }
 .cl-text { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-primary); line-height: 1.5; }
@@ -1134,10 +1138,26 @@ html[data-high-contrast="true"] .nav-drawer-indicator {
 .cl-state { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; margin-top: 0.2rem; }
 .cl-input:disabled ~ .cl-text, .cl-input:disabled ~ .cl-state { opacity: 0.6; }
 .cl-status { margin: 0; min-height: 1.25rem; font-size: 0.85rem; color: var(--text-secondary); }
+.cl-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.cl-action-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.5rem; padding: 0.45rem 0.9rem; font-size: 0.85rem; }
+.cl-action-btn:focus-visible { outline: 2px solid var(--accent-main); outline-offset: 2px; }
+.cl-action-btn--danger { color: #ef4444; border-color: rgba(239, 68, 68, 0.35); }
+.cl-confirm { align-items: center; padding: 0.75rem 1rem; border-radius: 0.75rem; border: 1px solid rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.06); font-size: 0.875rem; color: var(--text-primary); }
+.cl-storage-note { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; padding: 0.75rem 0.9rem; border-radius: 0.75rem; border: 1px solid var(--border-light); background: var(--glass-bg-subtle); font-size: 0.8rem; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
+.cl-storage-note svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--accent-main); }
 .cl-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 0.75rem; font-size: 0.9rem; border: 1px solid var(--border-main); color: var(--text-primary); }
 .cl-alert-error { border-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
 .cl-alert-conflict { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); }
 .cl-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.saved-checklists-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.saved-checklist-card { display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; padding: 1rem 1.15rem; border-radius: 0.875rem; border: 1px solid var(--border-light); background: var(--glass-bg-subtle); }
+.saved-checklist-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 640px) {
+  .cl-label { padding: 0.85rem 1rem; gap: 0.75rem; }
+  .cl-toolbar, .cl-confirm, .cl-resume-banner { flex-direction: column; align-items: stretch; }
+  .cl-action-btn { width: 100%; }
+  .saved-checklists-grid { grid-template-columns: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) { .cl-item { transition: none; } }
 /* ===== Vault safe file preview (#166) ===== */
 .vault-preview { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid var(--border-light); border-radius: 0.75rem; background: var(--glass-bg-subtle); }

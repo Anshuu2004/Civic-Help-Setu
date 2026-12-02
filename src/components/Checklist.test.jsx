@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Checklist from './Checklist';
+import ServiceDetails from '../pages/ServiceDetails';
+import { MOCK_SERVICES } from '../data/services';
+import { LanguageProvider } from '../context/LanguageContext';
 import { CHECKLIST_STORAGE_KEY } from '../services/checklistStorage';
+
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: null }), useOptionalAuth: () => null }));
+vi.mock('../context/ToastContext', () => ({ useToast: () => ({ toast: { success: vi.fn(), error: vi.fn() } }) }));
 
 describe('Checklist markup', () => {
   const html = renderToStaticMarkup(
@@ -87,5 +94,104 @@ describe('Checklist requirement states and empty state', () => {
     const empty = renderToStaticMarkup(<Checklist items={[]} checklistId="SRV-EMPTY" />);
     expect(empty).toContain('No documents are listed for this service yet');
     expect(empty).not.toContain('<ul');
+  });
+});
+
+describe('Checklist storage explanation, resume, and failure banners (#1938)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('explains where progress is stored, no account requirement, and separation from submission', () => {
+    const html = renderToStaticMarkup(
+      <Checklist items={['Aadhaar Card', 'Affidavit']} checklistId="service_birth-certificate" />
+    );
+    expect(html).toContain('localStorage');
+    expect(html).toContain('no account required');
+    expect(html).toContain('Separate from official application submission');
+    expect(html).toContain('Identity documents and sensitive form values are never stored here');
+    expect(html).toContain('Save progress');
+    expect(html).toContain('2 remaining');
+  });
+
+  it('shows resumed progress banner and remaining count when saved progress exists', () => {
+    const saved = JSON.stringify({
+      'service_birth-certificate': {
+        checked: ['Aadhaar Card'],
+        rev: 1,
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    vi.stubGlobal('localStorage', {
+      getItem: (key) => (key === CHECKLIST_STORAGE_KEY ? saved : null),
+      setItem: () => {},
+    });
+    const html = renderToStaticMarkup(
+      <Checklist items={['Aadhaar Card', 'Affidavit']} checklistId="service_birth-certificate" />
+    );
+    expect(html).toContain('Saved progress resumed:');
+    expect(html).toContain('1 of 2 done, 1 remaining');
+    expect(html).toContain('Continue next remaining');
+    expect(html).toContain('Resume saved');
+  });
+
+  it('handles malformed browser storage gracefully with a clear recovery action', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => '{bad json',
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    const html = renderToStaticMarkup(
+      <Checklist items={['Aadhaar Card']} checklistId="service_birth-certificate" />
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('malformed');
+    expect(html).toContain('Clear unreadable data');
+  });
+
+  it('handles unavailable browser storage gracefully without crashing', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+    });
+    const html = renderToStaticMarkup(
+      <Checklist items={['Aadhaar Card']} checklistId="service_birth-certificate" />
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('Browser storage is unavailable');
+    expect(html).toContain('Aadhaar Card');
+  });
+
+  it('renders an immediately usable, locally saved application checklist on ServiceDetails without requiring an account', () => {
+    const birthService = MOCK_SERVICES.find((s) => s.id === 'birth-certificate');
+    const saved = JSON.stringify({
+      'service_birth-certificate': {
+        checked: [birthService.documents[0]],
+        rev: 1,
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    });
+    vi.stubGlobal('localStorage', {
+      getItem: (key) => (key === CHECKLIST_STORAGE_KEY ? saved : null),
+      setItem: () => {},
+    });
+
+    const html = renderToStaticMarkup(
+      <LanguageProvider>
+        <MemoryRouter initialEntries={['/services/birth-certificate']}>
+          <Routes>
+            <Route path="/services/:id" element={<ServiceDetails />} />
+          </Routes>
+        </MemoryRouter>
+      </LanguageProvider>
+    );
+
+    expect(html).toContain('id="service-checklist"');
+    expect(html).toContain('Application Document Checklist');
+    expect(html).toContain('Saved progress resumed:');
+    expect(html).toContain('Save progress');
+    expect(html).toContain('Separate from official application submission');
   });
 });
