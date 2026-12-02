@@ -4,10 +4,11 @@ import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
 import { FALLBACK_NOTE, getLanguageAnnouncement, getUiCoverage } from '../utils/translationCoverage';
 
 const LanguageSwitcher = ({ variant = 'default', defaultOpen = false }) => {
-  const { language, setLanguage } = useLanguage();
+  const { language, setLanguage, resetLanguage } = useLanguage();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [announcement, setAnnouncement] = useState('');
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
 
   const activeLang = SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
 
@@ -22,7 +23,16 @@ const LanguageSwitcher = ({ variant = 'default', defaultOpen = false }) => {
   }, []);
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', display: 'inline-block' }}>
+    <div
+      ref={containerRef}
+      style={{ position: 'relative', display: 'inline-block' }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && isOpen) {
+          setIsOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
+    >
       <span
         role="status"
         aria-live="polite"
@@ -31,6 +41,7 @@ const LanguageSwitcher = ({ variant = 'default', defaultOpen = false }) => {
         {announcement}
       </span>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={`Select interface language. Currently ${activeLang.native} (${activeLang.label})`}
@@ -143,6 +154,31 @@ const LanguageSwitcher = ({ variant = 'default', defaultOpen = false }) => {
               </button>
             );
           })}
+          {language !== 'en' && (
+            <button
+              type="button"
+              onClick={() => {
+                resetLanguage();
+                setAnnouncement('Interface language reset to English.');
+                setIsOpen(false);
+                triggerRef.current?.focus();
+              }}
+              style={{
+                marginTop: '0.25rem',
+                padding: '0.45rem 0.65rem',
+                borderRadius: '0.45rem',
+                border: '1px solid var(--border-light)',
+                background: 'transparent',
+                color: 'var(--text-primary)',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              Reset to English (Default)
+            </button>
+          )}
           <div
             style={{
               margin: '0.25rem 0.25rem 0',

@@ -8,11 +8,36 @@
 
 import { getAllTranslationMemory } from './civicTranslationMemory.js';
 
+export const GLOSSARY_CATEGORIES = Object.freeze({
+  ALL: 'all',
+  IDENTITY: 'identity',
+  PROPERTY: 'property',
+  CERTIFICATES: 'certificates',
+  FINANCE: 'finance',
+  WELFARE: 'welfare',
+  PROCEDURES: 'procedures',
+});
+
+export const GLOSSARY_CATEGORY_LABELS = Object.freeze({
+  [GLOSSARY_CATEGORIES.ALL]: 'All categories',
+  [GLOSSARY_CATEGORIES.IDENTITY]: 'Identity & KYC',
+  [GLOSSARY_CATEGORIES.PROPERTY]: 'Property & Land',
+  [GLOSSARY_CATEGORIES.CERTIFICATES]: 'Certificates & Records',
+  [GLOSSARY_CATEGORIES.FINANCE]: 'Finance & Banking',
+  [GLOSSARY_CATEGORIES.WELFARE]: 'Welfare & Subsidies',
+  [GLOSSARY_CATEGORIES.PROCEDURES]: 'Legal & Procedures',
+});
+
 export const CIVIC_GLOSSARY = [
   {
     id: 'affidavit',
     term: 'Affidavit',
+    category: GLOSSARY_CATEGORIES.PROCEDURES,
     abbreviations: ['AFF', 'Shapath Patra'],
+    acronymFullForms: [
+      { acronym: 'AFF', fullForm: 'Affidavit' },
+      { acronym: 'Shapath Patra', fullForm: 'Sworn Statement / Affidavit (Hindi)' },
+    ],
     hiTerm: 'शपथ पत्र (Affidavit)',
     bnTerm: 'হলফনামा (Affidavit)',
     taTerm: 'பிரமாணப் பத்திரம் (Affidavit)',
@@ -25,13 +50,21 @@ export const CIVIC_GLOSSARY = [
       name: 'Department of Legal Affairs, Ministry of Law and Justice',
       url: 'https://legalaffairs.gov.in',
       reviewDate: '2026-01-15',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Birth Certificate', 'Income Certificate', 'Passport'],
+    relatedServiceIds: ['birth-certificate', 'income-certificate', 'passport'],
   },
   {
     id: 'domicile',
     term: 'Domicile / Residence Certificate',
+    category: GLOSSARY_CATEGORIES.CERTIFICATES,
     abbreviations: ['PRC', 'Nivas Praman Patra'],
+    acronymFullForms: [
+      { acronym: 'PRC', fullForm: 'Permanent Residence Certificate' },
+      { acronym: 'Nivas Praman Patra', fullForm: 'Residence Certificate (Hindi)' },
+    ],
     hiTerm: 'मूल निवास प्रमाण पत्र (Domicile)',
     bnTerm: 'স্থায়ী বাসিন্দা সনদ (Domicile)',
     taTerm: 'இருப்பிடச் சான்றிதழ் (Domicile)',
@@ -44,13 +77,20 @@ export const CIVIC_GLOSSARY = [
       name: 'National Government Services Portal - Domicile Framework',
       url: 'https://services.india.gov.in',
       reviewDate: '2026-02-10',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Domicile Certificate', 'Scholarship Portals'],
+    relatedServiceIds: ['income-certificate', 'ration-card'],
   },
   {
     id: 'encumbrance',
     term: 'Encumbrance Certificate (EC)',
+    category: GLOSSARY_CATEGORIES.PROPERTY,
     abbreviations: ['EC'],
+    acronymFullForms: [
+      { acronym: 'EC', fullForm: 'Encumbrance Certificate' },
+    ],
     hiTerm: 'भारमुक्त प्रमाण पत्र (EC)',
     bnTerm: 'দায়মুক্ত সনদপত্র (EC)',
     taTerm: 'வில்லங்கச் சான்றிதழ் (EC)',
@@ -63,13 +103,20 @@ export const CIVIC_GLOSSARY = [
       name: 'Department of Land Resources (DoLR)',
       url: 'https://dolr.gov.in',
       reviewDate: '2026-01-20',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Property Registration', 'Home Loan Verification'],
+    relatedServiceIds: ['property-tax-no-dues'],
   },
   {
     id: 'gazette',
     term: 'Gazette Notification',
+    category: GLOSSARY_CATEGORIES.PROCEDURES,
     abbreviations: ['Gazette', 'Rajpatra'],
+    acronymFullForms: [
+      { acronym: 'Rajpatra', fullForm: 'Official Government Gazette (Hindi)' },
+    ],
     hiTerm: 'राजपत्र अधिसूचना (Gazette)',
     bnTerm: 'সরকারি গেজেট বিজ্ঞপ্তি',
     taTerm: 'அரசிதழ் அறிவிப்பு (Gazette)',
@@ -82,13 +129,21 @@ export const CIVIC_GLOSSARY = [
       name: 'Department of Publication, Government of India (e-Gazette)',
       url: 'https://egazette.gov.in',
       reviewDate: '2026-01-10',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Name Change Gazette', 'Passport Correction'],
+    relatedServiceIds: ['passport', 'aadhaar-card'],
   },
   {
     id: 'mutation',
     term: 'Mutation of Property (Dakhil Kharij)',
+    category: GLOSSARY_CATEGORIES.PROPERTY,
     abbreviations: ['Mutation', 'Dakhil Kharij', 'Namantaran'],
+    acronymFullForms: [
+      { acronym: 'Dakhil Kharij', fullForm: 'Entry of New Owner & Removal of Previous Owner in Land Revenue Records' },
+      { acronym: 'Namantaran', fullForm: 'Transfer of Property Name in Municipal / Revenue Records' },
+    ],
     hiTerm: 'दाखिल खारिज / नामांतरण (Mutation)',
     bnTerm: 'নামজারি / খতিয়ান পরিবর্তন',
     taTerm: 'பட்டா மாறுதல் (Patta Transfer)',
@@ -101,13 +156,20 @@ export const CIVIC_GLOSSARY = [
       name: 'Digital India Land Records Modernization Programme (DILRMP)',
       url: 'https://dilrmp.gov.in',
       reviewDate: '2026-02-01',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Property Tax', 'Land Registry'],
+    relatedServiceIds: ['property-tax-no-dues'],
   },
   {
     id: 'attestation',
     term: 'Attestation / Self-Attestation',
+    category: GLOSSARY_CATEGORIES.PROCEDURES,
     abbreviations: ['Self-Attest', 'Swapramanit'],
+    acronymFullForms: [
+      { acronym: 'Swapramanit', fullForm: 'Self-Attested by the Applicant (Hindi)' },
+    ],
     hiTerm: 'सत्यापन / स्वप्रमाणित (Self-Attestation)',
     bnTerm: 'স্ব-প্রত্যয়ন (Self-Attestation)',
     taTerm: 'சுய சான்றொப்பம் (Self-Attestation)',
@@ -120,13 +182,21 @@ export const CIVIC_GLOSSARY = [
       name: 'Ministry of Personnel, Public Grievances and Pensions (Self-Attestation Circular)',
       url: 'https://dopt.gov.in',
       reviewDate: '2026-01-05',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['PAN Card', 'Aadhaar Card', 'Voter ID'],
+    relatedServiceIds: ['pan-card', 'aadhaar-card', 'voter-id'],
   },
   {
     id: 'challan',
     term: 'Challan',
+    category: GLOSSARY_CATEGORIES.FINANCE,
     abbreviations: ['TR-5', 'E-Challan'],
+    acronymFullForms: [
+      { acronym: 'TR-5', fullForm: 'Treasury Receipt Form 5 (Government Fee Deposit Slip)' },
+      { acronym: 'E-Challan', fullForm: 'Electronic Treasury Payment Receipt / Traffic Penalty Slip' },
+    ],
     hiTerm: 'चालान (Challan)',
     bnTerm: 'চালান (Challan)',
     taTerm: 'செலான் (Challan)',
@@ -139,13 +209,22 @@ export const CIVIC_GLOSSARY = [
       name: 'Government e-Receipt System (Non-Tax Receipt Portal)',
       url: 'https://bharatkosh.gov.in',
       reviewDate: '2026-02-12',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Driving License', 'Court Fees'],
+    relatedServiceIds: ['driving-license'],
   },
   {
     id: 'patta',
     term: 'Patta / Khata Extract',
+    category: GLOSSARY_CATEGORIES.PROPERTY,
     abbreviations: ['Patta', 'Khata', 'Chitta'],
+    acronymFullForms: [
+      { acronym: 'Patta', fullForm: 'Land Ownership / Record of Rights Document' },
+      { acronym: 'Khata', fullForm: 'Municipal / Revenue Land Account Record' },
+      { acronym: 'Chitta', fullForm: 'Village Revenue Land Classification Register' },
+    ],
     hiTerm: 'पट्टा / खतौनी (Patta/Khata)',
     bnTerm: 'পর্চা / খতিয়ান (Patta/Khatian)',
     taTerm: 'பட்டா / சிட்டா (Patta/Chitta)',
@@ -158,13 +237,20 @@ export const CIVIC_GLOSSARY = [
       name: 'Land Revenue Administration Guidelines',
       url: 'https://services.india.gov.in',
       reviewDate: '2026-01-25',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['PM-Kisan', 'Land Conversion'],
+    relatedServiceIds: ['pm-kisan', 'property-tax-no-dues'],
   },
   {
     id: 'noc',
     term: 'No Objection Certificate (NOC)',
+    category: GLOSSARY_CATEGORIES.PROCEDURES,
     abbreviations: ['NOC', 'NoC'],
+    acronymFullForms: [
+      { acronym: 'NOC', fullForm: 'No Objection Certificate' },
+    ],
     hiTerm: 'अनापत्ति प्रमाण पत्र (NOC)',
     bnTerm: 'অনাপত্তি সনদ (NOC)',
     taTerm: 'தடை இல்லா சான்றிதழ் (NOC)',
@@ -177,13 +263,20 @@ export const CIVIC_GLOSSARY = [
       name: 'Ministry of Road Transport & Highways - Vehicle NOC Guidelines',
       url: 'https://parivahan.gov.in',
       reviewDate: '2026-02-14',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Driving License', 'Vehicle Registration', 'Passport'],
+    relatedServiceIds: ['driving-license', 'passport', 'fire-noc'],
   },
   {
     id: 'ews',
     term: 'Economically Weaker Section (EWS) Certificate',
+    category: GLOSSARY_CATEGORIES.WELFARE,
     abbreviations: ['EWS', 'EWS Certificate'],
+    acronymFullForms: [
+      { acronym: 'EWS', fullForm: 'Economically Weaker Section' },
+    ],
     hiTerm: 'आर्थिक रूप से कमजोर वर्ग प्रमाण पत्र (EWS)',
     bnTerm: 'অর্থনৈতিকভাবে দুর্বল বিভাগ সনদ',
     taTerm: 'பொருளாதாரத்தில் பின்தங்கிய பிரிவு சான்றிதழ் (EWS)',
@@ -196,13 +289,21 @@ export const CIVIC_GLOSSARY = [
       name: 'DoPT Reservation Division - Office Memorandum on EWS',
       url: 'https://dopt.gov.in',
       reviewDate: '2026-01-30',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Income Certificate', 'Scholarship Portals'],
+    relatedServiceIds: ['income-certificate'],
   },
   {
     id: 'ifsc',
     term: 'Indian Financial System Code (IFSC)',
+    category: GLOSSARY_CATEGORIES.FINANCE,
     abbreviations: ['IFSC', 'IFSC Code'],
+    acronymFullForms: [
+      { acronym: 'IFSC', fullForm: 'Indian Financial System Code' },
+      { acronym: 'DBT', fullForm: 'Direct Benefit Transfer' },
+    ],
     hiTerm: 'आईएफएससी कोड (IFSC)',
     bnTerm: 'আইএফএসসি কোড',
     taTerm: 'ஐ.எஃப்.எஸ்.சி குறியீடு (IFSC)',
@@ -215,13 +316,22 @@ export const CIVIC_GLOSSARY = [
       name: 'Reserve Bank of India (RBI) Payment Systems Directive',
       url: 'https://www.rbi.org.in',
       reviewDate: '2026-02-18',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Scholarship Portals', 'PM-Kisan', 'Pension'],
+    relatedServiceIds: ['pm-kisan', 'pf-withdrawal'],
   },
   {
     id: 'micr',
     term: 'Magnetic Ink Character Recognition (MICR) Code',
+    category: GLOSSARY_CATEGORIES.FINANCE,
     abbreviations: ['MICR', 'MICR Code'],
+    acronymFullForms: [
+      { acronym: 'MICR', fullForm: 'Magnetic Ink Character Recognition' },
+      { acronym: 'ECS', fullForm: 'Electronic Clearing Service' },
+      { acronym: 'EPFO', fullForm: "Employees' Provident Fund Organisation" },
+    ],
     hiTerm: 'एमआईसीआर कोड (MICR)',
     bnTerm: 'এমআইসিআর কোড',
     taTerm: 'எம்.ஐ.சி.ஆர் குறியீடு (MICR)',
@@ -234,13 +344,18 @@ export const CIVIC_GLOSSARY = [
       name: 'Reserve Bank of India Cheque Truncation System (CTS)',
       url: 'https://www.rbi.org.in',
       reviewDate: '2026-01-20',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['EPFO Services', 'Banking KYC'],
+    relatedServiceIds: ['pf-withdrawal'],
   },
   {
     id: 'annexure',
     term: 'Annexure / Appendix',
+    category: GLOSSARY_CATEGORIES.PROCEDURES,
     abbreviations: ['Annexure', 'Appendix', 'Schedule'],
+    acronymFullForms: [],
     hiTerm: 'अनुलग्नक (Annexure)',
     bnTerm: 'সংযোজনী (Annexure)',
     taTerm: 'இணைப்பு (Annexure)',
@@ -253,13 +368,20 @@ export const CIVIC_GLOSSARY = [
       name: 'Passport Seva - Standard Annexures Directory',
       url: 'https://www.passportindia.gov.in',
       reviewDate: '2026-02-05',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Passport', 'Driving License', 'Visa Facilitation'],
+    relatedServiceIds: ['passport', 'driving-license'],
   },
   {
     id: 'sub_registrar',
     term: 'Sub-Registrar Office (SRO)',
+    category: GLOSSARY_CATEGORIES.PROPERTY,
     abbreviations: ['SRO', 'Sub-Registrar'],
+    acronymFullForms: [
+      { acronym: 'SRO', fullForm: 'Sub-Registrar Office' },
+    ],
     hiTerm: 'उप-पंजीयक कार्यालय (Sub-Registrar)',
     bnTerm: 'সাব-রেজিস্ট্রার অফিস',
     taTerm: 'சார்-பதிவாளர் அலுவலகம் (Sub-Registrar)',
@@ -272,13 +394,23 @@ export const CIVIC_GLOSSARY = [
       name: 'Registration and Stamps Department Guidelines',
       url: 'https://services.india.gov.in',
       reviewDate: '2026-01-12',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Property Registration', 'Marriage Registration'],
+    relatedServiceIds: ['property-tax-no-dues'],
   },
   {
     id: 'poi_poa',
     term: 'Proof of Identity (POI) & Proof of Address (POA)',
+    category: GLOSSARY_CATEGORIES.IDENTITY,
     abbreviations: ['POI', 'POA', 'POR', 'DOB Proof'],
+    acronymFullForms: [
+      { acronym: 'POI', fullForm: 'Proof of Identity' },
+      { acronym: 'POA', fullForm: 'Proof of Address' },
+      { acronym: 'POR', fullForm: 'Proof of Relationship' },
+      { acronym: 'DOB', fullForm: 'Date of Birth' },
+    ],
     hiTerm: 'पहचान व पते का प्रमाण (POI / POA)',
     bnTerm: 'পরিচয় ও ঠিকানার প্রমাণপত্র',
     taTerm: 'அடையாளம் மற்றும் முகவரி சான்று',
@@ -291,13 +423,22 @@ export const CIVIC_GLOSSARY = [
       name: 'UIDAI Master List of Acceptable Supporting Documents',
       url: 'https://uidai.gov.in',
       reviewDate: '2026-02-20',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Aadhaar Card', 'Passport', 'Driving License', 'Voter ID'],
+    relatedServiceIds: ['aadhaar-card', 'passport', 'driving-license', 'voter-id'],
   },
   {
     id: 'bpl',
     term: 'Below Poverty Line (BPL) / Antyodaya Ration Category',
+    category: GLOSSARY_CATEGORIES.WELFARE,
     abbreviations: ['BPL', 'AAY', 'PHH'],
+    acronymFullForms: [
+      { acronym: 'BPL', fullForm: 'Below Poverty Line' },
+      { acronym: 'AAY', fullForm: 'Antyodaya Anna Yojana' },
+      { acronym: 'PHH', fullForm: 'Priority Household' },
+    ],
     hiTerm: 'बीपीएल / अंत्योदय श्रेणी (BPL)',
     bnTerm: 'দারিদ্র্যসীমার নিচে (BPL)',
     taTerm: 'வறுமைக் கோட்டிற்கு கீழ் (BPL)',
@@ -310,30 +451,110 @@ export const CIVIC_GLOSSARY = [
       name: 'Department of Food and Public Distribution - NFSA Portal',
       url: 'https://nfsa.gov.in',
       reviewDate: '2026-01-18',
+      reviewedBy: 'Editorial Content Team',
     },
+    verificationStatus: 'verified',
     relatedServices: ['Ration Card', 'Income Certificate', 'Ayushman Bharat'],
+    relatedServiceIds: ['ration-card', 'income-certificate', 'ayushman-bharat-card'],
+  },
+  {
+    id: 'right_to_information',
+    term: 'Right to Information (RTI)',
+    category: GLOSSARY_CATEGORIES.PROCEDURES,
+    abbreviations: ['RTI', 'PIO', 'FAA'],
+    acronymFullForms: [
+      { acronym: 'RTI', fullForm: 'Right to Information' },
+      { acronym: 'PIO', fullForm: 'Public Information Officer' },
+      { acronym: 'FAA', fullForm: 'First Appellate Authority' },
+    ],
+    hiTerm: 'सूचना का अधिकार (RTI)',
+    bnTerm: 'তথ্যের অধিকার (RTI)',
+    taTerm: 'தகவல் அறியும் உரிமை (RTI)',
+    simpleMeaning: 'A statutory process that lets citizens ask a public authority for official records, file status, or reasons for an administrative delay within fixed timelines.',
+    simpleMeaningHi: 'नागरिकों को सरकारी विभागों से आधिकारिक जानकारी और आवेदन की स्थिति माँगने का कानूनी अधिकार।',
+    simpleMeaningBn: 'সরকারি দপ্তর থেকে নথি ও তথ্যের অবস্থা জানার নাগরিক অধিকার।',
+    simpleMeaningTa: 'அரசுத் துறைகளிடம் இருந்து அதிகாரப்பூர்வ தகவல்களைப் பெறும் உரிமை.',
+    context: 'Used to seek written status updates when an application or public grievance has crossed its published service timeline.',
+    reviewedSource: {
+      name: 'RTI Online Portal, Department of Personnel & Training',
+      url: 'https://rtionline.gov.in',
+      reviewDate: '2026-03-10',
+      reviewedBy: 'Editorial Content Team',
+    },
+    verificationStatus: 'verified',
+    relatedServices: ['Public Grievance (CPGRAMS)'],
+    relatedServiceIds: ['public-grievance'],
+  },
+  {
+    id: 'parivar_register',
+    term: 'Parivar / Family Register Extract (Kutumb Register)',
+    category: GLOSSARY_CATEGORIES.CERTIFICATES,
+    abbreviations: ['Parivar Register', 'BDO'],
+    acronymFullForms: [
+      { acronym: 'BDO', fullForm: 'Block Development Officer' },
+    ],
+    hiTerm: 'परिवार रजिस्टर नकल (Kutumb Register)',
+    bnTerm: 'পরিবার নিবন্ধন নথি',
+    taTerm: 'குடும்பப் பதிவேடு நகல்',
+    simpleMeaning: 'A local rural or panchayat household register copy listing family members recorded at a village or block address, often requested during succession or welfare verification.',
+    simpleMeaningHi: 'ग्राम पंचायत या ब्लॉक स्तर पर दर्ज परिवार के सदस्यों की सूची की प्रमाणित प्रति।',
+    simpleMeaningBn: 'পঞ্চায়েত বা ব্লক পর্যায়ে নথিভুক্ত পরিবারের সদস্যদের তালিকার অনুলিপি।',
+    simpleMeaningTa: 'கிராம பஞ்சாயத்து அளவில் பதிவு செய்யப்பட்ட குடும்ப உறுப்பினர் பட்டியல் நகல்.',
+    context: 'Commonly asked in rural jurisdictions when older birth or residence records are missing, though exact issuing offices and digital portals vary by state.',
+    reviewedSource: {
+      name: 'State e-District & Panchayati Raj Reference (pending state-by-state verification)',
+      url: 'https://services.india.gov.in',
+      reviewDate: '2026-01-12',
+      reviewedBy: 'Pending state circular check',
+    },
+    verificationStatus: 'needs-verification',
+    needsVerification: true,
+    verificationReason: 'Issuing authority, form number, and online portal availability vary by state Panchayati Raj rules and require maintainer verification.',
+    relatedServices: ['Birth Certificate', 'Ration Card', 'Income Certificate'],
+    relatedServiceIds: ['birth-certificate', 'ration-card', 'income-certificate'],
   },
 ];
 
 /**
+ * Extracts explicit acronym/abbreviation full forms for a glossary entry.
+ * @param {Object} entry
+ * @returns {Array<{ acronym: string, fullForm: string }>}
+ */
+export function getAcronymFullForms(entry) {
+  if (!entry || typeof entry !== 'object') return [];
+  if (Array.isArray(entry.acronymFullForms) && entry.acronymFullForms.length > 0) {
+    return entry.acronymFullForms
+      .filter((item) => item && typeof item.acronym === 'string' && typeof item.fullForm === 'string')
+      .map((item) => ({ acronym: item.acronym.trim(), fullForm: item.fullForm.trim() }))
+      .filter((item) => item.acronym && item.fullForm);
+  }
+  if (entry.expandedForm && Array.isArray(entry.abbreviations) && entry.abbreviations.length > 0) {
+    return [{ acronym: String(entry.abbreviations[0]), fullForm: String(entry.expandedForm) }];
+  }
+  return [];
+}
+
+/**
  * Resolves a glossary entry by its ID or exact term/abbreviation match.
  * @param {string} identifier
+ * @param {Array} [entries=CIVIC_GLOSSARY]
  * @returns {Object|null}
  */
-export function getGlossaryEntryById(identifier) {
+export function getGlossaryEntryById(identifier, entries = CIVIC_GLOSSARY) {
   if (!identifier || typeof identifier !== 'string') return null;
   const clean = identifier.trim().toLowerCase();
+  const list = Array.isArray(entries) ? entries : CIVIC_GLOSSARY;
 
   // 1. Direct ID match
-  const byId = CIVIC_GLOSSARY.find((item) => item.id.toLowerCase() === clean);
+  const byId = list.find((item) => item.id.toLowerCase() === clean);
   if (byId) return byId;
 
   // 2. Exact term match
-  const byTerm = CIVIC_GLOSSARY.find((item) => item.term.toLowerCase() === clean);
+  const byTerm = list.find((item) => item.term.toLowerCase() === clean);
   if (byTerm) return byTerm;
 
   // 3. Exact abbreviation match
-  const byAbbr = CIVIC_GLOSSARY.find((item) =>
+  const byAbbr = list.find((item) =>
     Array.isArray(item.abbreviations) && item.abbreviations.some((a) => a.toLowerCase() === clean)
   );
   if (byAbbr) return byAbbr;
@@ -350,10 +571,13 @@ export const findJargonTerms = (text = '') => {
   if (!text || typeof text !== 'string') return [];
   const lower = text.toLowerCase();
   return CIVIC_GLOSSARY.filter((item) => {
-    if (lower.includes(item.term.toLowerCase()) || lower.includes(item.id.toLowerCase())) return true;
+    const escapedId = String(item.id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const idRegex = escapedId ? new RegExp(`\\b${escapedId}\\b`, 'i') : null;
+    if (lower.includes(item.term.toLowerCase()) || (idRegex && idRegex.test(text))) return true;
     if (Array.isArray(item.abbreviations)) {
       return item.abbreviations.some((abbr) => {
-        const regex = new RegExp(`\\b${abbr}\\b`, 'i');
+        const escaped = String(abbr).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`\\b${escaped}\\b`, 'i');
         return regex.test(text);
       });
     }
@@ -362,25 +586,31 @@ export const findJargonTerms = (text = '') => {
 };
 
 /**
- * Searches the glossary by term name, abbreviation, simple definition, or context.
+ * Searches the glossary by term name, abbreviation, acronym full form, simple definition, or context.
  *
  * @param {string} query
+ * @param {Array} [entries=CIVIC_GLOSSARY]
  * @returns {Array} Matching glossary items
  */
-export const searchGlossary = (query = '') => {
-  if (!query || typeof query !== 'string' || !query.trim()) return CIVIC_GLOSSARY;
+export const searchGlossary = (query = '', entries = CIVIC_GLOSSARY) => {
+  const list = Array.isArray(entries) ? entries : CIVIC_GLOSSARY;
+  if (!query || typeof query !== 'string' || !query.trim()) return list;
   const q = query.toLowerCase().trim();
 
-  return CIVIC_GLOSSARY.filter((item) => {
+  return list.filter((item) => {
     // 1. Exact or partial term match
-    if (item.term.toLowerCase().includes(q)) return true;
-    if (item.id.toLowerCase().includes(q)) return true;
+    if (item.term && item.term.toLowerCase().includes(q)) return true;
+    if (item.id && item.id.toLowerCase().includes(q)) return true;
 
-    // 2. Abbreviation matches
+    // 2. Abbreviation & full form matches
     if (Array.isArray(item.abbreviations)) {
       if (item.abbreviations.some((abbr) => abbr.toLowerCase() === q || abbr.toLowerCase().includes(q))) {
         return true;
       }
+    }
+    const fullForms = getAcronymFullForms(item);
+    if (fullForms.some((pair) => pair.acronym.toLowerCase().includes(q) || pair.fullForm.toLowerCase().includes(q))) {
+      return true;
     }
 
     // 3. Definition or context match
@@ -429,7 +659,7 @@ export const searchTranslationMemoryInGlossary = (query = '') => {
     });
 
     return results;
-  } catch (err) {
+  } catch {
     return [];
   }
 };
@@ -442,34 +672,7 @@ export const searchTranslationMemoryInGlossary = (query = '') => {
  * @returns {Object} { glossary: Array, translationMemory: Array }
  */
 export const searchAllGlossaryAndMemory = (query = '') => {
-  if (!query || typeof query !== 'string' || !query.trim()) return { glossary: CIVIC_GLOSSARY, translationMemory: [] };
-
-  const q = query.toLowerCase().trim();
-
-  const glossaryResults = CIVIC_GLOSSARY.filter((item) => {
-    // 1. Exact or partial term match
-    if (item.term.toLowerCase().includes(q)) return true;
-    if (item.id.toLowerCase().includes(q)) return true;
-
-    // 2. Abbreviation matches
-    if (Array.isArray(item.abbreviations)) {
-      if (item.abbreviations.some((abbr) => abbr.toLowerCase() === q || abbr.toLowerCase().includes(q))) {
-        return true;
-      }
-    }
-
-    // 3. Definition or context match
-    if (item.simpleMeaning && item.simpleMeaning.toLowerCase().includes(q)) return true;
-    if (item.context && item.context.toLowerCase().includes(q)) return true;
-
-    // 4. Multilingual match
-    if (item.hiTerm && item.hiTerm.toLowerCase().includes(q)) return true;
-    if (item.bnTerm && item.bnTerm.toLowerCase().includes(q)) return true;
-    if (item.taTerm && item.taTerm.toLowerCase().includes(q)) return true;
-
-    return false;
-  });
-
+  const glossaryResults = searchGlossary(query);
   const memoryResults = searchTranslationMemoryInGlossary(query);
 
   return { glossary: glossaryResults, translationMemory: memoryResults };
@@ -504,18 +707,20 @@ const editDistance = (a, b) => {
  * abbreviations when nothing matches as typed. `isCloseMatch` tells the UI to
  * say so. Definitions are never guessed: only curated entries are returned.
  */
-export const searchGlossaryWithTypos = (query = '') => {
-  const exact = searchGlossary(query);
+export const searchGlossaryWithTypos = (query = '', entries = CIVIC_GLOSSARY) => {
+  const list = Array.isArray(entries) ? entries : CIVIC_GLOSSARY;
+  const exact = searchGlossary(query, list);
   if (exact.length > 0 || typeof query !== 'string' || query.length > GLOSSARY_QUERY_MAX_LENGTH) {
     return { results: exact, isCloseMatch: false };
   }
 
   const queryWords = toWords(query);
-  const scored = CIVIC_GLOSSARY.map((item) => {
-    const words = toWords([item.id, item.term, ...(item.abbreviations || [])].join(' '));
+  const scored = list.map((item) => {
+    const fullFormText = getAcronymFullForms(item).map((pair) => `${pair.acronym} ${pair.fullForm}`).join(' ');
+    const words = toWords([item.id, item.term, ...(item.abbreviations || []), fullFormText].join(' '));
     let score = 0;
     for (const queryWord of queryWords) {
-      const closest = Math.min(...words.map((word) => editDistance(queryWord, word)));
+      const closest = words.length ? Math.min(...words.map((word) => editDistance(queryWord, word))) : Infinity;
       if (closest > allowedTypos(queryWord)) return null;
       score += closest;
     }
