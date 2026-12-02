@@ -33,6 +33,20 @@ export default function DocumentChecklistPrintView({ initialService = null, init
   }, [initialSelectedDocs, searchParams]);
 
   const [excludedDocs, setExcludedDocs] = useState(() => new Set());
+  const [printNotice, setPrintNotice] = useState('');
+
+  function handlePrint() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.print === 'function') {
+        window.print();
+        setPrintNotice('Print dialog opened.');
+        return;
+      }
+    } catch {
+      // Fall through to manual print guidance
+    }
+    setPrintNotice('Automatic print dialog is unavailable. Press Ctrl+P (or Cmd+P) to print this checklist.');
+  }
 
   const allServiceDocs = useMemo(
     () => (Array.isArray(activeService?.documents) ? activeService.documents : []),
@@ -90,13 +104,18 @@ export default function DocumentChecklistPrintView({ initialService = null, init
             )}
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrint}
               className="rounded-md bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               Print Checklist
             </button>
           </div>
         </div>
+        {printNotice && (
+          <p role="status" aria-live="polite" className="mt-2 text-xs text-slate-700 dark:text-slate-300">
+            {printNotice}
+          </p>
+        )}
 
         {!initialService && MOCK_SERVICES.length > 0 && (
           <div className="mt-4">
