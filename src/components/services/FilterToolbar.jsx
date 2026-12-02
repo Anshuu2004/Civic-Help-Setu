@@ -485,10 +485,13 @@ const FilterToolbar = ({
         </div>
 
         {/* Sort Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
-          <ArrowUpDown size={14} color="var(--text-tertiary)" />
-          <span style={{ color: 'var(--text-tertiary)', fontWeight: '600' }}>Sort:</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
+          <ArrowUpDown size={14} color="var(--text-tertiary)" aria-hidden="true" />
+          <label htmlFor="directory-sort-select" style={{ color: 'var(--text-tertiary)', fontWeight: '600' }}>
+            Sort:
+          </label>
           <select
+            id="directory-sort-select"
             value={sortBy}
             onChange={(e) => onSortChange(e.target.value)}
             aria-label="Sort service guides"
@@ -504,12 +507,19 @@ const FilterToolbar = ({
             }}
           >
             <option value="relevance" style={{ background: 'var(--bg-main)' }}>Most Relevant</option>
+            <option value="verified-desc" style={{ background: 'var(--bg-main)' }}>Recently Verified (Newest first)</option>
+            <option value="verified-asc" style={{ background: 'var(--bg-main)' }}>Oldest Verified First</option>
             <option value="popularity" style={{ background: 'var(--bg-main)' }}>Most Popular</option>
             <option value="speed-asc" style={{ background: 'var(--bg-main)' }}>Fastest Processing</option>
             <option value="name-asc" style={{ background: 'var(--bg-main)' }}>Name (A – Z)</option>
             <option value="name-desc" style={{ background: 'var(--bg-main)' }}>Name (Z – A)</option>
             <option value="difficulty-asc" style={{ background: 'var(--bg-main)' }}>Difficulty (Easiest first)</option>
           </select>
+          {(sortBy === 'verified-desc' || sortBy === 'verified-asc') && (
+            <span role="status" aria-live="polite" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              Records without a review date are listed last.
+            </span>
+          )}
         </div>
       </div>
     </div>
