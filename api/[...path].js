@@ -66,6 +66,7 @@ import openContractingAnalytics from "./_lib/handlers/open-contracting-analytics
 import wardBudgetProposals from "./_lib/handlers/ward-budget-proposals.js";
 import wardAnalytics from "./_lib/handlers/ward-analytics.js";
 import waterTankerReports from "./_lib/handlers/water-tanker-reports.js";
+import workflowCompletionAnalytics from "./_lib/handlers/workflow-completion-analytics.js";
 import wasteCollectionReliability from "./_lib/handlers/waste-collection-reliability.js";
 import waterMeterDispute from "./_lib/handlers/water-meter-dispute.js";
 import civicSurveys from "./_lib/handlers/civic-surveys.js";
@@ -305,6 +306,7 @@ const baseHandlers = {
   "waterbody-restoration": waterbodyRestoration,
   "ward-issue-heatmap": wardIssueHeatmap,
   "water-tanker-reports": waterTankerReports,
+  "workflow-completion-analytics": workflowCompletionAnalytics,
   "waste-collection-reliability": wasteCollectionReliability,
   "water-meter-dispute": waterMeterDispute,
 
@@ -602,6 +604,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "workflow-completion-analytics",
       "office-queue-observatory",
       "transport-lost-and-found",
       "bus-stop-accessibility-audit",
