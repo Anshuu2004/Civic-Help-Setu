@@ -246,6 +246,7 @@ export const RETAINED_STORAGE_KEYS = [
   'civicbridge_demo_user',
   // Admin portal data and the shared review queue for outdated-info reports
   'civicbridge_custom_services',
+  'civicbridge_custom_glossary_v1',
   'civicbridge_error_reports',
   'civicbridge_audit_logs',
   'civicbridge_rbac_users',

@@ -113,6 +113,7 @@ import WardIssueHeatmap from '../components/analytics/WardIssueHeatmap';
 
 import AccessibilityInspectorPanel from '../components/AccessibilityInspectorPanel';
 import MultiRegionHealthPanel from '../components/admin/MultiRegionHealthPanel';
+import GlossaryContentPanel from '../components/admin/GlossaryContentPanel';
 
 
 const Admin = () => {
@@ -771,6 +772,11 @@ const Admin = () => {
               {
                 id: 'notices',
                 label: 'Notices & Gazette Digest',
+                badge: null,
+              },
+              {
+                id: 'glossary',
+                label: 'Glossary & Terms',
                 badge: null,
               },
               {
@@ -1872,6 +1878,14 @@ const Admin = () => {
                 <NoticeManagementPanel />
                 <AvailabilityNoticePanel />
               </div>
+            )}
+
+            {/* Glossary Content Workflow Tab */}
+            {activeTab === 'glossary' && (
+              <GlossaryContentPanel
+                actorName={user?.username || 'SuperAdmin'}
+                onChanged={() => setAuditLogs(getAuditLogs())}
+              />
             )}
 
             {/* Ward Public Works Moderation Tab */}
