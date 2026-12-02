@@ -3,6 +3,7 @@ import {
   LANGUAGE_KEY,
   SOURCE_LANGUAGE,
   loadLanguage,
+  normalizeLanguage,
   saveLanguage,
   resetLanguage
 } from './languagePreference.js';
@@ -53,6 +54,18 @@ describe('languagePreference (#1948)', () => {
 
     expect(loadLanguage()).toBe('en');
     expect(saveLanguage('ta')).toBe('ta');
+    expect(resetLanguage()).toBe('en');
+  });
+
+  it('normalizes null, undefined, and non-string inputs and handles missing localStorage (#1968)', () => {
+    expect(normalizeLanguage(null)).toBe('en');
+    expect(normalizeLanguage(undefined)).toBe('en');
+    expect(normalizeLanguage(123)).toBe('en');
+    expect(normalizeLanguage({ code: 'hi' })).toBe('en');
+
+    vi.stubGlobal('localStorage', undefined);
+    expect(loadLanguage()).toBe('en');
+    expect(saveLanguage('bn')).toBe('bn');
     expect(resetLanguage()).toBe('en');
   });
 });
