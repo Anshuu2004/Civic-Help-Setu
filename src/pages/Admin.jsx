@@ -30,6 +30,7 @@ import {
 } from '../services/adminService';
 
 import importBatchService from '../services/importBatchService';
+import { can } from '../services/accessControl';
 import AdminStatsGrid from '../components/admin/AdminStatsGrid';
 import ServiceModal from '../components/admin/ServiceModal';
 import ReportResolutionModal from '../components/admin/ReportResolutionModal';
@@ -177,6 +178,7 @@ const Admin = () => {
   const { user, logout } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const canImportServices = can('services.import', user);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -774,11 +776,15 @@ const Admin = () => {
                 badge: null,
               },
               { id: 'duplicates', label: 'Duplicate Detection', badge: null },
-  {
-    id: 'imports',
-    label: `Imports (${importBatchService.getStatistics().total})`,
-    badge: null,
-  },
+              ...(canImportServices
+                ? [
+                    {
+                      id: 'imports',
+                      label: `Imports (${importBatchService.getStatistics().total})`,
+                      badge: null,
+                    },
+                  ]
+                : []),
               { id: 'conflicts', label: 'Requirement Conflicts', badge: null },
               { id: 'civic-works', label: 'Ward Public Works', badge: null },
 
@@ -906,20 +912,22 @@ const Admin = () => {
                       gap: '0.75rem',
                     }}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setImportOpen((open) => !open)}
-                      className="btn btn-secondary"
-                      aria-expanded={importOpen}
-                      style={{
-                        fontSize: '0.85rem',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                      }}
-                    >
-                      <Upload size={16} /> Import CSV / JSON
-                    </button>
+                    {canImportServices && (
+                      <button
+                        type="button"
+                        onClick={() => setImportOpen((open) => !open)}
+                        className="btn btn-secondary"
+                        aria-expanded={importOpen}
+                        style={{
+                          fontSize: '0.85rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.4rem',
+                        }}
+                      >
+                        <Upload size={16} /> Import CSV / JSON
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -952,7 +960,7 @@ const Admin = () => {
                   </div>
                 </div>
 
-                {importOpen && (
+                {importOpen && canImportServices && (
                   <ServiceImportPanel
                     existingServices={services}
                     actorName={user?.username || 'SuperAdmin'}
@@ -1998,7 +2006,7 @@ const Admin = () => {
             )}
 
             {/* Import Console Tab */}
-            {activeTab === 'imports' && <ImportConsole />}
+            {activeTab === 'imports' && canImportServices && <ImportConsole />}
           </div>
 
         {/* Modals */}
