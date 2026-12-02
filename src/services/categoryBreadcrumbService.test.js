@@ -30,4 +30,18 @@ describe('categoryBreadcrumbService (#1949)', () => {
     expect(trail[3].isCurrent).toBe(true);
     expect(trail[3].to).toBeNull();
   });
+
+  it('handles null/invalid inputs safely and excludes sensitive/non-allowlisted query params (#1969)', () => {
+    expect(buildCategoryBreadcrumbs(undefined)).toEqual([]);
+
+    const trail = buildCategoryBreadcrumbs({
+      category: 'Health',
+      searchParams: 'q=clinic&token=secret_jwt&elig=private_case_note'
+    });
+    expect(trail).toHaveLength(2);
+    expect(trail[0].to).toBe('/services?q=clinic');
+    expect(trail[0].to).not.toContain('token');
+    expect(trail[0].to).not.toContain('elig');
+    expect(trail[1].isCurrent).toBe(true);
+  });
 });
