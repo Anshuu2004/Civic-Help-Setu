@@ -16,6 +16,7 @@ import MakeChecklistModal from '../components/services/MakeChecklistModal';
 import AppointmentPrepReminder from '../components/services/AppointmentPrepReminder';
 import { readServiceChecklist, clearServiceChecklist } from '../services/makeChecklistService';
 import DataFreshnessTrustBadge from '../components/services/DataFreshnessTrustBadge';
+import ContentFreshnessBadge from '../components/services/ContentFreshnessBadge';
 import JourneyHandoffModal from '../components/journey/JourneyHandoffModal';
 import NoticeBadge from '../components/notices/NoticeBadge';
 import ServiceAvailabilityNotice from '../components/services/ServiceAvailabilityNotice';
@@ -345,6 +346,7 @@ const ServiceDetails = ({ previewService = null }) => {
               <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
                 <UntranslatedBadge />
                 <DataFreshnessTrustBadge service={service} />
+                <ContentFreshnessBadge service={service} />
                 <NoticeBadge serviceId={service.id} serviceName={service.name} />
               </div>
               <ServiceAvailabilityNotice serviceId={service.id} serviceName={service.name} />
