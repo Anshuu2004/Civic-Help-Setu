@@ -17,7 +17,8 @@ function fieldFromMessage(message, format) {
   const KNOWN = [
     'id', 'name', 'shortDescription', 'category', 'department', 'type', 'difficulty', 'feeType', 'fees',
     'processingTime', 'speedDays', 'popularityScore', 'lastVerified', 'eligibility', 'documents', 'warnings',
-    'steps', 'officialSources',
+    'steps', 'officialSources', 'officialSourceUrl', 'sourceUrl', 'retrievalTimestamp', 'license',
+    'attribution', 'sourceTerms', 'eligibilityRuleKey',
   ];
   if (!KNOWN.includes(field)) return null;
   // The CSV has flat source columns instead of an officialSources array.
@@ -38,11 +39,12 @@ export function suggestFix(message, field) {
   if (/^popularityScore/.test(message)) return 'Enter a number from 0 to 100.';
   if (/must be lowercase letters/.test(message)) return 'Use lowercase letters, numbers and dashes, for example senior-citizen-card.';
   if (/must contain letters or numbers/.test(message)) return 'Give the service a name that contains letters or numbers.';
-  if (/not a valid http\(s\) link/.test(message)) return 'Use a full link that starts with https://.';
+  if (/not a valid http\(s\) link|must be a valid http\(s\) URL/.test(message)) return 'Use a full link that starts with https://.';
   if (/at least one official source/.test(message)) return 'Add the official website of the department.';
   if (/^steps must/.test(message)) return 'Give each step a title and a description (JSON imports only).';
   if (/must be a list of non-empty text values/.test(message)) return 'In CSV, separate values with | and leave no empty values.';
-  if (/must be text/.test(message)) return 'Use plain text for this field.';
+  if (/must be text|must be a text value/.test(message)) return 'Use plain text for this field.';
+  if (/^Row has more columns/.test(message)) return 'Wrap fields containing commas in double quotes ("...").';
   if (/^Each record must be an object/.test(message)) return 'Make every item in the JSON list an object with the service fields.';
   return '';
 }
