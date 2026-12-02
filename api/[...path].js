@@ -28,6 +28,7 @@ import roadHazards from "./_lib/road-hazards.js";
  *   CSRF_COOKIE_NAME, CSRF_HEADER_NAME, APP_REQUIRE_ORIGIN, APP_ALLOW_MISSING_ORIGIN
  */
 import bottleneckFeedback from "./_lib/handlers/bottleneck-feedback.js";
+import accessibilityAccommodation from "./_lib/handlers/accessibility-accommodation.js";
 import birthDeathCorrection from "./_lib/handlers/birth-death-correction.js";
 import grievanceDepartmentRouting from "./_lib/handlers/grievance-department-routing.js";
 import addressChange from "./_lib/handlers/address-change-corrections.js";
@@ -261,6 +262,7 @@ const baseHandlers = {
   "park-maintenance-schedule": parkMaintenanceSchedule,
   "pedestrian-barriers": pedestrianBarriers,
   "accessibility-barrier-sla": accessibilityBarrierSla,
+  "accessibility-accommodation": accessibilityAccommodation,
   "privacy-exports": privacyExports,
   "caregiver-document-checklist": caregiverDocumentChecklist,
   "pm-kisan-exception-guide": pmKisanExceptionGuide,
@@ -598,6 +600,7 @@ export function createApiDispatcher({
       "grievance-department-routing",
       "grievance-completeness-coach",
       "accessibility-barrier-sla",
+      "accessibility-accommodation",
       "waterbody-restoration",
       "tree-plantation-survival",
       "park-maintenance-schedule",
