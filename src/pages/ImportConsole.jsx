@@ -7,6 +7,7 @@ import {
   RefreshCw,
   History,
   Play,
+  ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -19,7 +20,8 @@ import importValidationService, {
   MAX_IMPORT_ROWS,
 } from '../services/importValidationService';
 import importRollbackService from '../services/importRollbackService';
-import { actorLabel } from '../services/accessControl';
+import { getAdminServices } from '../services/adminService';
+import { actorLabel, can } from '../services/accessControl';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import ImportReviewTable from '../components/admin/ImportReviewTable';
 
@@ -166,6 +168,7 @@ const BatchCard = ({ batch, onSelect, onDownloadFailedRows, onRetryBatch, onResu
 const ImportConsole = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const canImport = can('services.import', user);
 
   const [showUpload, setShowUpload] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('ready');
@@ -176,6 +179,7 @@ const ImportConsole = () => {
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [loadingBatches, setLoadingBatches] = useState(true);
   const [showRollback, setShowRollback] = useState(false);
+  const [confirmImportOpen, setConfirmImportOpen] = useState(false);
 
   useEffect(() => {
     importBatchService.listBatches().then((bList) => {
@@ -199,15 +203,60 @@ const ImportConsole = () => {
 
   const handleUploadFile = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || !canImport) return;
 
     setUploadStatus('parsing');
     setUploadError('');
+    setPreviewReport(null);
+    setConfirmImportOpen(false);
+
+    if (!file.size) {
+      const msg = `"${file.name}" is empty. Choose a file with content.`;
+      setUploadStatus('failed');
+      setUploadError(msg);
+      toast?.error?.(msg);
+      return;
+    }
+
+    if (file.size > MAX_IMPORT_BYTES) {
+      const msg = `"${file.name}" is larger than ${formatFileSize(MAX_IMPORT_BYTES)}. Split it into smaller files.`;
+      setUploadStatus('failed');
+      setUploadError(msg);
+      toast?.error?.(msg);
+      return;
+    }
+
+    const idx = file.name.lastIndexOf('.');
+    const ext = idx === -1 ? '' : file.name.slice(idx + 1).toLowerCase();
+    if (!['csv', 'json'].includes(ext)) {
+      const msg = `Unsupported file format (.${ext || 'unknown'}). Only CSV and JSON files are allowed.`;
+      setUploadStatus('failed');
+      setUploadError(msg);
+      toast?.error?.(msg);
+      return;
+    }
+
+    const mime = (file.type || '').split(';')[0].trim().toLowerCase();
+    if (mime) {
+      const csvMimes = ['text/csv', 'application/csv', 'text/plain'];
+      const jsonMimes = ['application/json', 'text/plain'];
+      if ((ext === 'csv' && !csvMimes.includes(mime)) || (ext === 'json' && !jsonMimes.includes(mime))) {
+        const msg = `The file extension (.${ext}) does not match its content type (${file.type}).`;
+        setUploadStatus('failed');
+        setUploadError(msg);
+        toast?.error?.(msg);
+        return;
+      }
+    }
 
     try {
       const text = await file.text();
       const format = importValidationService.detectImportFormat(file.name, text);
-      const preview = buildImportPreview(text, { fileName: file.name });
+      const preview = buildImportPreview(text, {
+        fileName: file.name,
+        existingServices: getAdminServices(),
+      });
 
       if (preview.fileErrors.length > 0) {
         setUploadStatus('failed');
@@ -252,30 +301,37 @@ const ImportConsole = () => {
   };
 
   const handleExecuteImport = () => {
-    if (!previewReport || !selectedBatch) return;
+    if (!canImport || !previewReport || !selectedBatch || !previewReport.valid.length) return;
 
     setImportInProgress(true);
-    const result = importValidationService.executeImport(previewReport, selectedBatch.id);
-    setImportInProgress(false);
+    try {
+      const result = importValidationService.executeImport(previewReport, selectedBatch.id);
+      setImportInProgress(false);
+      setConfirmImportOpen(false);
 
-    if (result.ok) {
-      setShowUpload(false);
-      setPreviewReport(null);
-      setUploadStatus('ready');
-      setUploadError('');
+      if (result.ok) {
+        setShowUpload(false);
+        setPreviewReport(null);
+        setUploadStatus('ready');
+        setUploadError('');
 
-      toast?.success?.(
-        `${result.imported} service${result.imported === 1 ? '' : 's'} imported. ` +
-        `${result.invalid} with errors, ${result.duplicates} duplicate${result.duplicates === 1 ? '' : 's'} quarantined.`
-      );
+        toast?.success?.(
+          `${result.imported} service${result.imported === 1 ? '' : 's'} imported. ` +
+          `${result.invalid} with errors, ${result.duplicates} duplicate${result.duplicates === 1 ? '' : 's'} quarantined.`
+        );
 
-      importBatchService.listBatches().then((bList) => {
-        setBatches(bList);
-        const updated = bList.find((b) => b.id === selectedBatch.id);
-        setSelectedBatch(updated || result.batch);
-      });
-    } else {
-      toast?.error?.(result.error || 'Import failed');
+        importBatchService.listBatches().then((bList) => {
+          setBatches(bList);
+          const updated = bList.find((b) => b.id === selectedBatch.id);
+          setSelectedBatch(updated || result.batch);
+        });
+      } else {
+        toast?.error?.(result.error || 'Import failed');
+      }
+    } catch (err) {
+      setImportInProgress(false);
+      setConfirmImportOpen(false);
+      toast?.error?.(err.message || 'Import is restricted to authorized maintainers.');
     }
   };
 
@@ -442,6 +498,19 @@ const ImportConsole = () => {
     toast?.success?.('Rollback snapshot created successfully');
   };
 
+  if (!canImport) {
+    return (
+      <main className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-6">
+          <div role="alert" className="glass-panel rounded-lg p-6 border border-red-200 flex items-center gap-3 text-red-600">
+            <ShieldAlert size={20} aria-hidden="true" />
+            <span>Access restricted: service directory import actions are limited to authorized maintainers.</span>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-6">
@@ -477,7 +546,7 @@ const ImportConsole = () => {
           <h3 className="text-lg font-medium">
             Import Batches {stats.total > 0 && <span className="text-sm text-gray-400">({stats.total} total)</span>}
           </h3>
-          {user?.role === 'admin' && (
+          {canImport && (
             <button className="btn btn-primary" onClick={() => setShowUpload(true)}>
               <Upload size={16} /> Upload Dataset
             </button>
@@ -494,7 +563,7 @@ const ImportConsole = () => {
               <p className="text-sm text-gray-500 mb-4">
                 Create your first import by uploading a CSV or JSON file.
               </p>
-              {user?.role === 'admin' && (
+              {canImport && (
                 <button className="btn btn-primary mt-3" onClick={() => setShowUpload(true)}>
                   <Upload size={16} /> Upload Dataset
                 </button>
@@ -580,32 +649,74 @@ const ImportConsole = () => {
                       </div>
                     </div>
 
-                    {previewReport.valid.length > 0 && (
+                    {previewReport.warnings?.length > 0 && (
+                      <ul className="text-xs text-amber-600 mb-3 list-disc pl-4">
+                        {previewReport.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {previewReport.total > 0 && (
                       <div className="import-review__section mb-4">
                         <h5 className="text-sm font-medium text-gray-600 mb-2">
                           {previewReport.valid.length} record{previewReport.valid.length === 1 ? '' : 's'} ready to import
+                          {(previewReport.invalid.length > 0 || previewReport.duplicates.length > 0) &&
+                            `, ${previewReport.invalid.length} with errors, ${previewReport.duplicates.length} duplicate${previewReport.duplicates.length === 1 ? '' : 's'}`}
                         </h5>
                         <ImportReviewTable report={previewReport} />
                       </div>
                     )}
                   </section>
 
-                  <div className="flex gap-2 mt-4">
-                    <button
-                      className="btn btn-primary"
-                      onClick={handleExecuteImport}
-                      disabled={importInProgress || previewReport.valid.length === 0}
-                    >
-                      {importInProgress ? 'Importing…' : `Import ${previewReport.valid.length} Valid Records`}
-                    </button>
-                    <button
-                      className="btn btn-secondary"
-                      onClick={handlePreviewCancel}
-                      disabled={importInProgress}
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  {confirmImportOpen ? (
+                    <div role="region" aria-label="Confirm import batch" className="mt-4 p-4 rounded-lg border border-gray-200 bg-gray-50/80 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-sm m-0">
+                        Confirm applying {previewReport.valid.length} valid record{previewReport.valid.length === 1 ? '' : 's'}?
+                        {(previewReport.invalid.length > 0 || previewReport.duplicates.length > 0) &&
+                          ` ${previewReport.invalid.length} invalid and ${previewReport.duplicates.length} duplicate row(s) will be quarantined.`}
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setConfirmImportOpen(false)}
+                          disabled={importInProgress}
+                        >
+                          Back to review
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={handleExecuteImport}
+                          disabled={importInProgress || previewReport.valid.length === 0}
+                        >
+                          {importInProgress ? 'Importing…' : `Confirm & Import ${previewReport.valid.length} Records`}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2 mt-4">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setConfirmImportOpen(true)}
+                        disabled={importInProgress || previewReport.valid.length === 0}
+                      >
+                        {previewReport.valid.length > 0
+                          ? `Import ${previewReport.valid.length} Valid Records`
+                          : 'Nothing to import'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={handlePreviewCancel}
+                        disabled={importInProgress}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -725,7 +836,7 @@ const ImportConsole = () => {
 
               <div className="flex flex-wrap items-center justify-between gap-2 mt-6 pt-4 border-t border-gray-100">
                 <div className="flex gap-2">
-                  {selectedBatch.status === IMPORT_BATCH_STATUS.VALIDATED && user?.role === 'admin' && (
+                  {selectedBatch.status === IMPORT_BATCH_STATUS.VALIDATED && canImport && (
                     <button className="btn btn-primary text-sm" onClick={handleApproveBatch}>
                       Approve Batch
                     </button>
@@ -750,9 +861,10 @@ const ImportConsole = () => {
 
         {selectedBatch && showRollback && (
           <ConfirmationDialog
+            isOpen={showRollback}
             title="Rollback Import Batch"
-            text={`Are you sure you want to roll back import batch "${selectedBatch.title}"? This will revert the batch to its previous snapshot state.`}
-            confirmText="Rollback"
+            message={`Are you sure you want to roll back import batch "${selectedBatch.title}"? This will revert the batch to its previous snapshot state.`}
+            confirmLabel="Rollback"
             onConfirm={handleRollbackBatch}
             onCancel={() => setShowRollback(false)}
           />

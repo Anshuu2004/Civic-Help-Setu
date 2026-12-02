@@ -13,6 +13,7 @@ import { buildGuideSections } from '../components/services/ServiceGuide';
 import ServiceSectionNav from '../components/services/ServiceSectionNav';
 import Checklist from '../components/Checklist';
 import MakeChecklistModal from '../components/services/MakeChecklistModal';
+import AppointmentPrepReminder from '../components/services/AppointmentPrepReminder';
 import { readServiceChecklist, clearServiceChecklist } from '../services/makeChecklistService';
 import DataFreshnessTrustBadge from '../components/services/DataFreshnessTrustBadge';
 import JourneyHandoffModal from '../components/journey/JourneyHandoffModal';
@@ -1548,6 +1549,13 @@ const ServiceDetails = ({ previewService = null }) => {
                 items={customChecklist.items}
                 requirements={customChecklist.requirements}
                 label={`Application checklist for ${service.name}`}
+              />
+              <AppointmentPrepReminder
+                key={`reminder_${service.id}`}
+                serviceId={service.id}
+                serviceName={service.name}
+                checklistItems={customChecklist.items}
+                disabled={isPreview}
               />
             </section>
           )}

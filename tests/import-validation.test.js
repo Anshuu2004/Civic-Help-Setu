@@ -677,4 +677,111 @@ describe('Import Validation Service', () => {
       expect(batches).toHaveLength(0);
     });
   });
+
+  describe('issue #1954 URL validation, unauthorized access, and API boundary', () => {
+    it('rejects empty or non-http(s) URLs in officialSources and sourceUrl', () => {
+      const emptyUrl = validateImportRecord({
+        name: 'Service A',
+        category: 'Certificates',
+        officialSources: [{ name: 'Portal', url: '' }],
+      });
+      expect(emptyUrl.service).toBeNull();
+      expect(emptyUrl.errors).toContain('officialSources[0] URL must be a valid http(s) link');
+
+      const badSourceUrl = validateImportRecord({
+        name: 'Service B',
+        category: 'Certificates',
+        officialSourceUrl: 'https://example.gov.in',
+        sourceUrl: 'javascript:alert(1)',
+      });
+      expect(badSourceUrl.service).toBeNull();
+      expect(badSourceUrl.errors).toContain('sourceUrl must be a valid http(s) URL');
+    });
+
+    it('rejects unauthorized callers on executeImport', () => {
+      const batchResult = importBatchService.createBatch({ sourceFile: 'test.csv' });
+      setCurrentActor({ id: 'cit-1', role: 'citizen', username: 'Citizen' });
+      expect(() => executeImport({ valid: [], invalid: [], duplicates: [] }, batchResult.batch.id)).toThrow(/Not allowed: services\.import/);
+    });
+
+    it('enforces maintainer auth, preview, and explicit confirmation in /api/import-batches handler', async () => {
+      const { default: importBatchesHandler } = await import('../api/_lib/import-batches.js');
+
+      const makeRes = () => {
+        const res = {
+          statusCode: 200,
+          headers: {},
+          body: null,
+          setHeader: vi.fn((k, v) => { res.headers[k] = v; }),
+          status: vi.fn((code) => { res.statusCode = code; return res; }),
+          json: vi.fn((payload) => { res.body = payload; return res; }),
+        };
+        return res;
+      };
+
+      const unauthRes = makeRes();
+      await importBatchesHandler(
+        { method: 'POST', headers: { origin: 'http://localhost:5173' }, body: { action: 'preview', fileName: 'a.json', fileText: '[]' } },
+        unauthRes
+      );
+      expect(unauthRes.statusCode).toBe(401);
+
+      const citizenRes = makeRes();
+      await importBatchesHandler(
+        { method: 'POST', headers: { origin: 'http://localhost:5173', 'x-user-role': 'citizen' }, body: { action: 'preview', fileName: 'a.json', fileText: '[]' } },
+        citizenRes
+      );
+      expect(citizenRes.statusCode).toBe(403);
+
+      const adminPreviewRes = makeRes();
+      await importBatchesHandler(
+        {
+          method: 'POST',
+          headers: { origin: 'http://localhost:5173', 'x-user-role': 'admin' },
+          body: {
+            action: 'preview',
+            fileName: 'mixed.json',
+            fileText: JSON.stringify([
+              { name: 'Valid One', category: 'Certificates', officialSourceUrl: 'https://example.gov.in' },
+              { name: '', category: 'Nope' },
+            ]),
+          },
+        },
+        adminPreviewRes
+      );
+      expect(adminPreviewRes.statusCode).toBe(200);
+      expect(adminPreviewRes.body.ok).toBe(true);
+      expect(adminPreviewRes.body.preview.valid).toHaveLength(1);
+      expect(adminPreviewRes.body.preview.invalid).toHaveLength(1);
+
+      const uploadRes = makeRes();
+      await importBatchesHandler(
+        {
+          method: 'POST',
+          headers: { origin: 'http://localhost:5173', 'x-user-role': 'admin' },
+          body: {
+            action: 'upload',
+            fileName: 'valid.csv',
+            fileText: 'name,category,officialSourceUrl\nAPI Test Service,Certificates,https://example.gov.in\n',
+          },
+        },
+        uploadRes
+      );
+      expect(uploadRes.statusCode).toBe(201);
+      expect(uploadRes.body.preview.valid).toHaveLength(1);
+
+      const unconfirmedExecRes = makeRes();
+      await importBatchesHandler(
+        {
+          method: 'POST',
+          headers: { origin: 'http://localhost:5173', 'x-user-role': 'admin' },
+          body: { action: 'execute', batchId: uploadRes.body.batchId, previewReport: uploadRes.body.preview },
+        },
+        unconfirmedExecRes
+      );
+      expect(unconfirmedExecRes.statusCode).toBe(400);
+      expect(unconfirmedExecRes.body.ok).toBe(false);
+      expect(storage.getItem(CUSTOM_SERVICES_KEY)).toBeNull();
+    });
+  });
 });

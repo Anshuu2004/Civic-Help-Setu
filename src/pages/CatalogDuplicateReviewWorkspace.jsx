@@ -2,9 +2,17 @@ import { useState, useMemo } from 'react';
 import {
   listDuplicateReviewCandidates,
   submitDuplicateReviewDecision,
+  mergeDuplicateRecords,
+  previewDuplicateMerge,
   hasForbiddenPII,
 } from '../services/catalogDuplicateReviewService';
-import { REVIEW_STATUS, DEFAULT_SIMILARITY_THRESHOLD } from '../services/duplicateServiceDetector';
+import {
+  REVIEW_STATUS,
+  DEFAULT_SIMILARITY_THRESHOLD,
+  extractTitleText,
+  extractJurisdictionText,
+  extractOfficialUrls,
+} from '../services/duplicateServiceDetector';
 import { safeHttpUrl } from '../utils/safeContent';
 
 export default function CatalogDuplicateReviewWorkspace({ initialServices = null }) {
@@ -14,6 +22,8 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
   const [jurisdictionFilter, setJurisdictionFilter] = useState('all');
   const [actorRole, setActorRole] = useState('maintainer');
   const [notesByPair, setNotesByPair] = useState({});
+  const [primaryByPair, setPrimaryByPair] = useState({});
+  const [previewPairId, setPreviewPairId] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
 
@@ -42,8 +52,10 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
   const jurisdictions = useMemo(() => {
     const set = new Set(['all']);
     candidates.forEach((c) => {
-      if (c.serviceA?.jurisdiction) set.add(c.serviceA.jurisdiction);
-      if (c.serviceB?.jurisdiction) set.add(c.serviceB.jurisdiction);
+      const jA = extractJurisdictionText(c.serviceA);
+      const jB = extractJurisdictionText(c.serviceB);
+      if (jA) set.add(jA);
+      if (jB) set.add(jB);
     });
     return Array.from(set);
   }, [candidates]);
@@ -64,18 +76,71 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
         pairId: candidate.pairId,
         decision,
         notes: note,
-        jurisdiction: candidate.serviceA?.jurisdiction || null,
+        jurisdiction: extractJurisdictionText(candidate.serviceA),
         actor: { role: actorRole },
+        confirmed: true,
       });
+      setPreviewPairId(null);
       setFeedback({
         type: 'success',
-        text: `Recorded "${result.status}" for ${candidate.serviceA.title} vs ${candidate.serviceB.title}. Catalog records remain unchanged.`,
+        text: `Recorded "${result.status}" for ${extractTitleText(candidate.serviceA)} vs ${extractTitleText(candidate.serviceB)}. Catalog records remain unchanged.`,
       });
       loadCandidates();
     } catch (err) {
       setFeedback({
         type: 'error',
         text: err.message || 'Failed to record duplicate review decision.',
+      });
+    }
+  };
+
+  const handleMergeConfirm = (candidate) => {
+    setFeedback(null);
+    const note = notesByPair[candidate.pairId] || '';
+    if (hasForbiddenPII(note)) {
+      setFeedback({
+        type: 'error',
+        text: 'Personal data (emails, phone numbers, or 12-digit IDs) is not allowed in reviewer notes.',
+      });
+      return;
+    }
+
+    const primaryId =
+      primaryByPair[candidate.pairId] ||
+      candidate.canonicalRecommendation?.recommendedCanonicalId ||
+      candidate.serviceA?.id;
+    const secondaryId = primaryId === candidate.serviceA?.id ? candidate.serviceB?.id : candidate.serviceA?.id;
+
+    if (!primaryId || !secondaryId) {
+      setFeedback({
+        type: 'error',
+        text: 'Both records must have a stable record ID before they can be merged.',
+      });
+      return;
+    }
+
+    try {
+      const result = mergeDuplicateRecords({
+        pairId: candidate.pairId,
+        primaryId,
+        secondaryId,
+        services: initialServices,
+        notes: note,
+        jurisdiction: extractJurisdictionText(candidate.serviceA),
+        actor: { role: actorRole },
+        confirmed: true,
+        persistToCatalog: !Array.isArray(initialServices),
+      });
+      setPreviewPairId(null);
+      setFeedback({
+        type: 'success',
+        text: `Merged "${secondaryId}" into "${primaryId}" with ${result.preservedSources.length} source attribution(s) preserved and ${result.relinkedReportCount} feedback report(s) consolidated. No records were deleted.`,
+      });
+      loadCandidates();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Failed to merge duplicate records.',
       });
     }
   };
@@ -87,8 +152,8 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
           Service Catalog Duplicate-Candidate Review Tool
         </h1>
         <p style={{ color: 'var(--color-text-secondary, #475569)', margin: 0 }}>
-          Inspect side-by-side candidate pairs, verify official source context, and record auditable review
-          decisions without auto-deleting or auto-merging catalog entries.
+          Inspect side-by-side candidate pairs using stable identifiers and matching fields, verify official source
+          attribution, and require an explicit human decision before merging or retaining records (never auto-deleted).
         </p>
       </header>
 
@@ -114,7 +179,7 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Title, department, jurisdiction..."
+            placeholder="ID, title, department, jurisdiction..."
             style={{ width: '100%', padding: '0.45rem 0.6rem', marginTop: '0.25rem' }}
           />
         </div>
@@ -148,7 +213,8 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
             <option value="ALL">All candidates</option>
             <option value={REVIEW_STATUS.PENDING}>Pending</option>
             <option value={REVIEW_STATUS.CONFIRMED_DUPLICATE}>Confirmed Duplicate</option>
-            <option value={REVIEW_STATUS.MARKED_DISTINCT}>Marked Distinct</option>
+            <option value={REVIEW_STATUS.MARKED_DISTINCT}>Marked Distinct (Retained)</option>
+            <option value={REVIEW_STATUS.MERGED}>Merged (Archived Duplicate)</option>
           </select>
         </div>
 
@@ -248,8 +314,29 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
       {!loading && !error && candidates.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {candidates.map((candidate) => {
-            const urlA = safeHttpUrl(candidate.serviceA?.officialUrl);
-            const urlB = safeHttpUrl(candidate.serviceB?.officialUrl);
+            const urlA = safeHttpUrl(extractOfficialUrls(candidate.serviceA)[0]);
+            const urlB = safeHttpUrl(extractOfficialUrls(candidate.serviceB)[0]);
+            const chosenPrimaryId =
+              primaryByPair[candidate.pairId] ||
+              candidate.canonicalRecommendation?.recommendedCanonicalId ||
+              candidate.serviceA?.id ||
+              '';
+            const chosenSecondaryId =
+              chosenPrimaryId === candidate.serviceA?.id ? candidate.serviceB?.id : candidate.serviceA?.id;
+            const isPreviewingMerge = previewPairId === candidate.pairId;
+            let mergePreview = null;
+            if (isPreviewingMerge && chosenPrimaryId && chosenSecondaryId) {
+              try {
+                mergePreview = previewDuplicateMerge({
+                  primaryId: chosenPrimaryId,
+                  secondaryId: chosenSecondaryId,
+                  services: initialServices,
+                });
+              } catch {
+                mergePreview = null;
+              }
+            }
+
             return (
               <article
                 key={candidate.pairId}
@@ -261,9 +348,21 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <strong>
-                    Similarity: {Math.round((candidate.similarity?.score || 0) * 100)}% ({candidate.reviewStatus})
-                  </strong>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+                    <strong>
+                      Similarity: {Math.round((candidate.similarity?.score || 0) * 100)}% ({candidate.reviewStatus})
+                    </strong>
+                    {candidate.similarity?.matchedIdentifiers?.length > 0 && (
+                      <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.45rem', borderRadius: '0.25rem', backgroundColor: '#ede9fe', color: '#5b21b6', fontWeight: 600 }}>
+                        Identifier match: {candidate.similarity.matchedIdentifiers.join(', ')}
+                      </span>
+                    )}
+                    {candidate.similarity?.hasMissingIdentifier && (
+                      <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.45rem', borderRadius: '0.25rem', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: 600 }}>
+                        Missing stable ID warning
+                      </span>
+                    )}
+                  </div>
                   <span style={{ fontSize: '0.85rem', color: '#475569' }}>
                     Reasons: {candidate.similarity?.reasons?.join(', ') || 'Multi-field match'}
                   </span>
@@ -278,11 +377,21 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                   }}
                 >
                   {[
-                    { label: 'Record A', svc: candidate.serviceA, safeUrl: urlA },
-                    { label: 'Record B', svc: candidate.serviceB, safeUrl: urlB },
-                  ].map(({ label, svc, safeUrl }) => (
+                    {
+                      label: 'Record A',
+                      svc: candidate.serviceA,
+                      safeUrl: urlA,
+                      feedbackCount: candidate.feedbackCounts?.serviceA || 0,
+                    },
+                    {
+                      label: 'Record B',
+                      svc: candidate.serviceB,
+                      safeUrl: urlB,
+                      feedbackCount: candidate.feedbackCounts?.serviceB || 0,
+                    },
+                  ].map(({ label, svc, safeUrl, feedbackCount }, idx) => (
                     <div
-                      key={svc.id}
+                      key={svc.id || `${label}-${idx}`}
                       style={{
                         padding: '0.75rem',
                         borderRadius: '0.5rem',
@@ -290,10 +399,16 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                         border: '1px solid #e2e8f0',
                       }}
                     >
-                      <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b' }}>{label}</div>
-                      <div style={{ fontWeight: 600 }}>{svc.title}</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 700, color: '#64748b' }}>
+                        <span>{label} (ID: {svc.id || 'Missing'})</span>
+                        <span>Feedback reports: {feedbackCount}</span>
+                      </div>
+                      <div style={{ fontWeight: 600 }}>{extractTitleText(svc)}</div>
                       <div style={{ fontSize: '0.85rem' }}>
-                        Dept: {svc.department || 'Unspecified'} · Jurisdiction: {svc.jurisdiction || 'National'}
+                        Dept: {svc.department || 'Unspecified'} · Jurisdiction: {extractJurisdictionText(svc)}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#334155' }}>
+                        Attribution: {svc.attribution || svc.source || svc.sourceUrl || 'Not recorded'}
                       </div>
                       {svc.lastVerified && (
                         <div style={{ fontSize: '0.8rem', color: '#334155' }}>
@@ -309,6 +424,33 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                   ))}
                 </div>
 
+                {Array.isArray(candidate.fieldComparison) && candidate.fieldComparison.length > 0 && (
+                  <div style={{ marginTop: '0.75rem', overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '0.5rem' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f8fafc', textAlign: 'left' }}>
+                          <th style={{ padding: '0.4rem 0.6rem', borderBottom: '1px solid #e2e8f0' }}>Field</th>
+                          <th style={{ padding: '0.4rem 0.6rem', borderBottom: '1px solid #e2e8f0' }}>Record A</th>
+                          <th style={{ padding: '0.4rem 0.6rem', borderBottom: '1px solid #e2e8f0' }}>Record B</th>
+                          <th style={{ padding: '0.4rem 0.6rem', borderBottom: '1px solid #e2e8f0' }}>Comparison</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {candidate.fieldComparison.map((row) => (
+                          <tr key={row.field} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '0.35rem 0.6rem', fontWeight: 600 }}>{row.label}</td>
+                            <td style={{ padding: '0.35rem 0.6rem' }}>{row.valueA}</td>
+                            <td style={{ padding: '0.35rem 0.6rem' }}>{row.valueB}</td>
+                            <td style={{ padding: '0.35rem 0.6rem', color: row.matches ? '#15803d' : '#b45309', fontWeight: 600 }}>
+                              {row.matches ? 'Matches' : 'Differs'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
                 {candidate.canonicalRecommendation && (
                   <p style={{ fontSize: '0.85rem', margin: '0.75rem 0 0.5rem 0', color: '#1e293b' }}>
                     <strong>Recommended canonical record:</strong>{' '}
@@ -317,23 +459,52 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                   </p>
                 )}
 
-                <div style={{ marginTop: '0.5rem' }}>
-                  <label htmlFor={`note-${candidate.pairId}`} style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-                    Reviewer notes (no personal data)
-                  </label>
-                  <input
-                    id={`note-${candidate.pairId}`}
-                    type="text"
-                    value={notesByPair[candidate.pairId] || ''}
-                    onChange={(e) =>
-                      setNotesByPair((prev) => ({ ...prev, [candidate.pairId]: e.target.value }))
-                    }
-                    placeholder="Reason for duplicate confirmation or distinction..."
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', marginTop: '0.25rem' }}
-                  />
+                <div style={{ marginTop: '0.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.5rem' }}>
+                  <div>
+                    <label htmlFor={`primary-${candidate.pairId}`} style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+                      Primary record to retain on merge
+                    </label>
+                    <select
+                      id={`primary-${candidate.pairId}`}
+                      value={chosenPrimaryId}
+                      onChange={(e) =>
+                        setPrimaryByPair((prev) => ({ ...prev, [candidate.pairId]: e.target.value }))
+                      }
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', marginTop: '0.25rem' }}
+                    >
+                      <option value={candidate.serviceA?.id || ''}>
+                        Record A: {extractTitleText(candidate.serviceA)} ({candidate.serviceA?.id || 'missing ID'})
+                      </option>
+                      <option value={candidate.serviceB?.id || ''}>
+                        Record B: {extractTitleText(candidate.serviceB)} ({candidate.serviceB?.id || 'missing ID'})
+                      </option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor={`note-${candidate.pairId}`} style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+                      Reviewer notes (no personal data)
+                    </label>
+                    <input
+                      id={`note-${candidate.pairId}`}
+                      type="text"
+                      value={notesByPair[candidate.pairId] || ''}
+                      onChange={(e) =>
+                        setNotesByPair((prev) => ({ ...prev, [candidate.pairId]: e.target.value }))
+                      }
+                      placeholder="Reason for duplicate confirmation, merge, or dismissal..."
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', marginTop: '0.25rem' }}
+                    />
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+                  <button
+                    type="button"
+                    disabled={!candidate.serviceA?.id || !candidate.serviceB?.id || candidate.reviewStatus === REVIEW_STATUS.MERGED}
+                    onClick={() => setPreviewPairId(isPreviewingMerge ? null : candidate.pairId)}
+                  >
+                    Preview Merge &amp; Attribution
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleDecision(candidate, REVIEW_STATUS.CONFIRMED_DUPLICATE)}
@@ -353,6 +524,35 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                     Reset Pending
                   </button>
                 </div>
+
+                {isPreviewingMerge && mergePreview && (
+                  <div
+                    role="region"
+                    aria-label="Merge confirmation preview"
+                    style={{
+                      marginTop: '0.75rem',
+                      padding: '0.75rem',
+                      borderRadius: '0.5rem',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                    }}
+                  >
+                    <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem' }}>
+                      Confirming merge keeps <strong>{mergePreview.primaryId}</strong> active, archives{' '}
+                      <strong>{mergePreview.secondaryId}</strong> (never deleted), preserves{' '}
+                      <strong>{mergePreview.preservedSources.length}</strong> official source(s), and consolidates{' '}
+                      <strong>{mergePreview.relinkableFeedbackCount}</strong> correction feedback report(s).
+                    </p>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button type="button" onClick={() => handleMergeConfirm(candidate)}>
+                        Confirm Human-Reviewed Merge
+                      </button>
+                      <button type="button" onClick={() => setPreviewPairId(null)}>
+                        Cancel Merge
+                      </button>
+                    </div>
+                  </div>
+                )}
               </article>
             );
           })}
