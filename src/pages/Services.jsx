@@ -19,6 +19,7 @@ import { parseJurisdictionFilters } from '../services/jurisdictionService';
 import RtiBuilderModal from '../components/services/RtiBuilderModal';
 import GrievanceClassificationRouterModal from '../components/grievance/GrievanceClassificationRouterModal';
 import DirectoryKeyboardHelp from '../components/services/DirectoryKeyboardHelp';
+import CategoryBreadcrumbs from '../components/services/CategoryBreadcrumbs';
 
 const Services = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -416,6 +417,11 @@ const Services = () => {
         />
 
         <RegionalDirectoryStatus services={filteredServices} />
+        <CategoryBreadcrumbs
+          category={activeCategory}
+          department={selectedDepartment}
+          searchParams={searchParams}
+        />
 
         {/* Services Grid or Loading / Error / Empty State */}
         {directoryState.status === 'loading' || directoryState.status === 'error' ? (
