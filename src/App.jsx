@@ -68,6 +68,7 @@ const ScheduledPublicationWorkspace = lazy(() => import('./pages/ScheduledPublic
 const CatalogDuplicateReviewWorkspace = lazy(() => import('./pages/CatalogDuplicateReviewWorkspace'));
 const ServiceArchiveRestoreWorkspace = lazy(() => import('./pages/ServiceArchiveRestoreWorkspace'));
 const CatalogChangeReasonWorkspace = lazy(() => import('./pages/CatalogChangeReasonWorkspace'));
+const ContentChangeSummaryWorkspace = lazy(() => import('./pages/ContentChangeSummaryWorkspace'));
 const RoleScopedCatalogPermissionsWorkspace = lazy(() => import('./pages/RoleScopedCatalogPermissionsWorkspace'));
 const StaleServiceReviewQueueWorkspace = lazy(() => import('./pages/StaleServiceReviewQueueWorkspace'));
 const Saved = lazy(() => import('./pages/Saved'));
@@ -621,6 +622,8 @@ function AppRoot() {
                             <Route path="/service-archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
                             <Route path="/archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
                             <Route path="/catalog-change-reason" element={<CatalogChangeReasonWorkspace />} />
+                            <Route path="/content-change-summary" element={<ContentChangeSummaryWorkspace />} />
+                            <Route path="/maintainer-change-summary" element={<ContentChangeSummaryWorkspace />} />
                             <Route path="/change-reason" element={<CatalogChangeReasonWorkspace />} />
                             <Route path="/role-scoped-catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
                             <Route path="/catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
