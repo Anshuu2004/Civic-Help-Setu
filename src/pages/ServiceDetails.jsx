@@ -572,6 +572,23 @@ const ServiceDetails = ({ previewService = null }) => {
                 <span>Print Visit Dossier</span>
               </button>
 
+              <Link
+                to={`/services/${id}/checklist-print`}
+                className="btn btn-outline"
+                style={{
+                  padding: '0.6rem 1rem',
+                  fontSize: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                  textDecoration: 'none',
+                }}
+              >
+                <Printer size={16} />
+                <span>Print Document Checklist</span>
+              </Link>
+
               <button
                 type="button"
                 onClick={() => (user ? setHandoffModalOpen(true) : navigate('/login'))}
