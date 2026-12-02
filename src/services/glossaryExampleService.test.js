@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { CIVIC_GLOSSARY, searchTranslationMemoryInGlossary } from '../data/civicGlossary.js';
+import { CIVIC_GLOSSARY, GLOSSARY_CATEGORIES, searchTranslationMemoryInGlossary } from '../data/civicGlossary.js';
 import { CIVIC_GLOSSARY_EXAMPLES } from '../data/civicGlossaryExamples.js';
 import { describeEntry, lookUpTerms } from './glossaryExampleService.js';
 
@@ -32,6 +32,18 @@ describe('glossaryExampleService', () => {
     expect(entry.meaning).toBe('Meaning');
     expect(entry.example).toBeNull();
     expect(entry.exampleIsFallback).toBe(false);
+    expect(entry.needsVerification).toBe(true);
+  });
+
+  it('supports category filtering, acronym full forms, service guidance links, and disclaimer', () => {
+    const out = lookUpTerms('', 'en', { category: GLOSSARY_CATEGORIES.PROPERTY });
+    expect(out.entries.length).toBeGreaterThan(0);
+    expect(out.entries.every((e) => e.category === GLOSSARY_CATEGORIES.PROPERTY)).toBe(true);
+    expect(out.disclaimer.toLowerCase()).toContain('not legal advice');
+
+    const ec = out.entries.find((e) => e.id === 'encumbrance');
+    expect(ec.acronymFullForms).toEqual([{ acronym: 'EC', fullForm: 'Encumbrance Certificate' }]);
+    expect(ec.relatedServiceLinks.some((s) => s.id === 'property-tax-no-dues')).toBe(true);
   });
 
   it('returns nothing for a query with no match', () => {

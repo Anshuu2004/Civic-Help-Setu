@@ -11,6 +11,10 @@ import {
   submitLocalEvidence,
   reviewLocalVerification,
   computePublicBadge,
+  ContactVerificationCampaignManager,
+  authorizeCampaignReviewer,
+  detectContactConflicts,
+  hasForbiddenCampaignPayloadPII,
 } from './officeVerificationCampaignService.js';
 
 const createMockStorage = () => {
@@ -109,5 +113,46 @@ describe('officeVerificationCampaignService (#1433)', () => {
     const t31 = t0 + 31 * 24 * 60 * 60 * 1000;
     const staleList = listLocalCampaigns(storage, t31);
     expect(staleList[0].offices[0].publicBadge).toBe('STALE_EXPIRED');
+  });
+
+  it('detects contact conflicts, flags unverified records, and enforces reviewer permissions (#1914)', () => {
+    const conflict = detectContactConflicts(
+      { phone: '+91 11 2953 5025', helpline: '1076' },
+      { phone: '+91 11 9999 0000', helpline: '1076' }
+    );
+    expect(conflict.hasConflict).toBe(true);
+    expect(conflict.conflictFields).toEqual(['phone']);
+
+    expect(hasForbiddenCampaignPayloadPII('OTP 123456')).toBe(true);
+
+    const manager = new ContactVerificationCampaignManager();
+    const list = manager.listCampaigns();
+    expect(list[0].offices[1].publicBadge).toBe('UNVERIFIED');
+
+    const submitted = manager.submitEvidenceWithConflictCheck({
+      campaignId: 'camp_seed_1914',
+      officeId: 'delhi-south-collectorate',
+      sourceUrl: 'https://edistrict.delhigovt.nic.in/new-directory',
+      proposedContact: { phone: '+91 11 2953 9999' },
+      notes: 'Updated phone number on official gazette'
+    });
+    expect(submitted.hasConflict).toBe(true);
+    expect(submitted.office.verificationStatus).toBe('CONFLICT_PENDING_HUMAN_REVIEW');
+
+    expect(authorizeCampaignReviewer(null, 'South Delhi, Delhi').allowed).toBe(false);
+    expect(authorizeCampaignReviewer({ userId: 'u1', role: 'citizen', jurisdiction: 'Delhi' }, 'South Delhi, Delhi').allowed).toBe(false);
+    expect(authorizeCampaignReviewer({ userId: 'r1', role: 'campaign_reviewer', jurisdiction: 'Karnataka' }, 'South Delhi, Delhi').allowed).toBe(false);
+
+    const resolved = manager.resolveVerificationOrConflict({
+      campaignId: 'camp_seed_1914',
+      officeId: 'delhi-south-collectorate',
+      decision: 'APPROVE',
+      useProposedContact: true,
+      rationale: 'Confirmed via district portal',
+      actor: { userId: 'r2', role: 'campaign_reviewer', jurisdiction: 'Delhi' }
+    });
+    expect(resolved.verificationStatus).toBe('VERIFIED');
+    expect(resolved.contactSnapshot.phone).toBe('+91 11 2953 9999');
+    expect(manager.getAuditLog()).toHaveLength(1);
   });
 });

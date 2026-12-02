@@ -13,6 +13,7 @@
  */
 import { describeOwner, QUEUE_STATUSES, normalizeOwnership } from '../../services/serviceOwnershipService';
 import { classifyContact } from '../../services/contactDirectoryService';
+import { getServiceLinkReviewSummary } from '../../services/linkHealthService';
 
 const needsReviewCount = (svc) =>
   Array.isArray(svc.contacts) ? svc.contacts.filter((c) => classifyContact(c).needsReview).length : 0;
@@ -20,6 +21,33 @@ const needsReviewCount = (svc) =>
 const ReviewMarker = ({ svc }) => {
   const n = needsReviewCount(svc);
   return n ? <span className="ownership-status">{n} contact{n === 1 ? '' : 's'} needs review</span> : null;
+};
+
+const formatShortDate = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString();
+};
+
+const LinkReviewMarker = ({ svc, linkHealthRecords }) => {
+  if (!linkHealthRecords) return null;
+  const summary = getServiceLinkReviewSummary(svc, linkHealthRecords);
+  if (summary.totalLinks === 0) return null;
+  const statusLabel =
+    summary.overallStatus === 'verified'
+      ? 'verified'
+      : summary.overallStatus === 'needs-review'
+        ? 'needs-review'
+        : summary.overallStatus === 'partial'
+          ? `${summary.verifiedCount}/${summary.totalLinks} verified`
+          : 'unreviewed';
+  const checkedDate = formatShortDate(summary.lastCheckedAt);
+  return (
+    <span className="link-review-indicator">
+      Links: {statusLabel}
+      {checkedDate ? ` · Checked ${checkedDate}` : ''}
+    </span>
+  );
 };
 
 const deliveryLabel = (svc) => svc.type || 'Online / Offline';
@@ -38,7 +66,7 @@ const OwnerCell = ({ ownership, users, svc }) => {
   );
 };
 
-// Selection, ownership, users and onAssign are optional: component works gracefully whether any/all are provided.
+// Selection, ownership, users, onAssign and linkHealthRecords are optional: component works gracefully whether any/all are provided.
 const ServiceRecordList = ({
   services,
   onEdit,
@@ -49,6 +77,7 @@ const ServiceRecordList = ({
   ownership = {},
   users = [],
   onAssign,
+  linkHealthRecords = null,
 }) => {
   const selectable = typeof onToggleSelect === 'function';
   const isSelected = (id) => Boolean(selectedIds?.includes(id));
@@ -97,6 +126,7 @@ const ServiceRecordList = ({
               <td style={{ ...cellPadding, fontWeight: '600', color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>
                 {svc.name}
                 <ReviewMarker svc={svc} />
+                <LinkReviewMarker svc={svc} linkHealthRecords={linkHealthRecords} />
               </td>
               <td style={{ ...cellPadding, color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
                 {svc.category}
@@ -162,6 +192,7 @@ const ServiceRecordList = ({
             )}
             <h3 className="admin-record-card__name">{svc.name}</h3>
             <ReviewMarker svc={svc} />
+            <LinkReviewMarker svc={svc} linkHealthRecords={linkHealthRecords} />
             <dl className="admin-record-card__meta">
               <div>
                 <dt>Category</dt>

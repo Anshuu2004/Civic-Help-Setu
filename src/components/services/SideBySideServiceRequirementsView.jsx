@@ -1,26 +1,69 @@
-import React from 'react';
 import {
   FileText,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
-  HelpCircle,
   ExternalLink,
   ShieldAlert,
   Calendar,
-  Layers
+  Layers,
+  MapPin,
 } from 'lucide-react';
 import { compareRequirements } from '../../services/requirementComparisonService';
+import {
+  comparisonService,
+  extractJurisdictionValues,
+  NOT_AVAILABLE,
+  SOURCE_UNAVAILABLE,
+  DATE_UNAVAILABLE,
+  NON_ELIGIBILITY_NOTICE,
+} from '../../services/comparisonService';
 import './SideBySideServiceRequirementsView.css';
 
+const REQUIRED_MATRIX_KEYS = new Set([
+  'jurisdiction',
+  'processingTime',
+  'fees',
+  'documents',
+]);
+
+const ROW_LABEL_OVERRIDES = {
+  jurisdiction: 'Jurisdiction',
+  processingTime: 'Statutory SLA / Timeline',
+  fees: 'Official Statutory Fee',
+  documents: 'Required Documents',
+};
+
+const renderCellValue = (cell, partialUnavailable) => {
+  if (!cell || cell.isUnavailable) {
+    return (
+      <span className="sbs-unavailable">
+        {NOT_AVAILABLE}
+        {partialUnavailable ? ' — do not assume identical' : ''}
+      </span>
+    );
+  }
+  if (cell.value.length === 1) {
+    return <strong>{cell.value[0]}</strong>;
+  }
+  return (
+    <ul className="sbs-cell-list">
+      {cell.value.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+};
+
 /**
- * Side-by-side comparison of service requirements across eligibility, documents,
- * fees, processing timelines, and official authority sources.
+ * Side-by-side comparison of verified service requirements across jurisdictions,
+ * required documents, fees, timelines, and per-field source verification dates.
  */
 export default function SideBySideServiceRequirementsView({
   services = [],
   isLoading = false,
   error = null,
-  onRetry
+  onRetry,
 }) {
   if (isLoading) {
     return (
@@ -46,20 +89,23 @@ export default function SideBySideServiceRequirementsView({
     );
   }
 
-  if (!services || services.length < 2) {
+  const safeServices = Array.isArray(services) ? services.filter(Boolean) : [];
+  if (safeServices.length < 2) {
     return (
       <div className="sbs-state sbs-empty" role="status">
         <Layers size={32} className="sbs-empty-icon" aria-hidden="true" />
         <h3>Select at least 2 services to compare</h3>
         <p>
-          Compare statutory requirements, mandatory documents, fee schedules,
-          and official verification dates across departments side by side.
+          Compare statutory requirements, jurisdiction scope, mandatory documents, fee schedules,
+          and official verification dates across jurisdictions side by side.
         </p>
       </div>
     );
   }
 
-  const { shared, partial, withoutList } = compareRequirements(services);
+  const { shared, partial, withoutList } = compareRequirements(safeServices);
+  const fullMatrix = comparisonService.buildComparisonMatrix(safeServices);
+  const matrixRows = fullMatrix.filter((row) => REQUIRED_MATRIX_KEYS.has(row.key));
 
   return (
     <div className="sbs-container" aria-label="Side-by-side service requirements comparison">
@@ -67,79 +113,115 @@ export default function SideBySideServiceRequirementsView({
         <span className="sbs-badge">REQUIREMENTS MATRIX</span>
         <h2 className="sbs-title">Side-by-Side Service Comparison</h2>
         <p className="sbs-subtitle">
-          Official statutory criteria, documents, processing days, and fees shown side by side.
-          All official facts include source citations and last-verified timestamps.
+          Verified jurisdiction scope, required documents, statutory timelines, and fees shown side by side.
+          Each field lists its source and last-verified date, and unavailable fields are marked explicitly.
         </p>
       </header>
+
+      <div className="sbs-advisory" role="note">
+        <ShieldAlert size={16} aria-hidden="true" />
+        <span>{NON_ELIGIBILITY_NOTICE}</span>
+      </div>
 
       {/* Services Comparison Table */}
       <div className="sbs-table-wrapper" tabIndex={0} role="region" aria-label="Comparison Table">
         <table className="sbs-table">
+          <caption className="sr-only">
+            Side-by-side comparison of civic service requirements across jurisdictions
+          </caption>
           <thead>
             <tr>
               <th scope="col" className="sbs-col-feature">Service Dimension</th>
-              {services.map((srv) => (
-                <th key={srv.id || srv.name} scope="col" className="sbs-col-service">
-                  <div className="sbs-service-header">
-                    <span className="sbs-service-name">{srv.name || srv.title}</span>
-                    <span className="sbs-service-dept">{srv.department || srv.jurisdiction || 'State Government'}</span>
-                  </div>
-                </th>
-              ))}
+              {safeServices.map((srv) => {
+                const serviceLabel = srv.name || srv.title || 'Unnamed service';
+                const jurisdictionLabel = extractJurisdictionValues(srv)[0];
+                return (
+                  <th key={srv.id || serviceLabel} scope="col" className="sbs-col-service">
+                    <div className="sbs-service-header">
+                      <span className="sbs-service-name">{serviceLabel}</span>
+                      <span className="sbs-service-dept">
+                        {srv.department || 'Department unavailable'}
+                      </span>
+                      <span className="sbs-service-jurisdiction">
+                        <MapPin size={12} aria-hidden="true" />
+                        <span>{jurisdictionLabel || 'Jurisdiction unavailable'}</span>
+                      </span>
+                    </div>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {/* Statutory Processing Window */}
-            <tr>
-              <th scope="row" className="sbs-row-label">Statutory SLA / Timeline</th>
-              {services.map((srv) => (
-                <td key={srv.id || srv.name}>
-                  <strong>{srv.processingDays || srv.statutoryDays ? `${srv.processingDays || srv.statutoryDays} working days` : 'Not specified'}</strong>
-                  {srv.tatClause && <span className="sbs-meta-note">({srv.tatClause})</span>}
-                </td>
-              ))}
-            </tr>
-
-            {/* Official Fees */}
-            <tr>
-              <th scope="row" className="sbs-row-label">Official Statutory Fee</th>
-              {services.map((srv) => (
-                <td key={srv.id || srv.name}>
-                  <div className="sbs-fee-cell">
-                    <strong>{srv.fee !== undefined ? `₹${srv.fee}` : (srv.feeInr !== undefined ? `₹${srv.feeInr}` : 'Free / Nil')}</strong>
-                    {srv.feeExemptions && (
-                      <span className="sbs-meta-exemption">Exemption: {srv.feeExemptions}</span>
-                    )}
+            {matrixRows.map((row) => (
+              <tr
+                key={row.key}
+                className={row.differs ? 'sbs-row-diff' : undefined}
+              >
+                <th scope="row" className="sbs-row-label">
+                  <div className="sbs-row-label-head">
+                    <span>{ROW_LABEL_OVERRIDES[row.key] || row.attribute}</span>
+                    <div className="sbs-row-badges">
+                      {row.differs && (
+                        <span className="sbs-diff-badge">Differs</span>
+                      )}
+                      {row.inconsistentUnits && (
+                        <span className="sbs-unit-badge">Inconsistent units</span>
+                      )}
+                      {row.hasPartialUnavailable && (
+                        <span className="sbs-missing-badge">Partial data</span>
+                      )}
+                    </div>
                   </div>
-                </td>
-              ))}
-            </tr>
-
-            {/* Source Provenance */}
-            <tr>
-              <th scope="row" className="sbs-row-label">Official Source &amp; Freshness</th>
-              {services.map((srv) => (
-                <td key={srv.id || srv.name}>
-                  {srv.officialSourceUrl || srv.sourceUrl ? (
-                    <a
-                      href={srv.officialSourceUrl || srv.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="sbs-source-link"
-                    >
-                      <span>{srv.officialSourceTitle || 'Official Portal'}</span>
-                      <ExternalLink size={12} aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <span className="sbs-unverified-tag">Unverified Source</span>
+                  {row.unitWarning && (
+                    <span className="sbs-unit-warning" role="note">
+                      <AlertTriangle size={12} aria-hidden="true" />
+                      <span>{row.unitWarning}</span>
+                    </span>
                   )}
-                  <div className="sbs-verified-date">
-                    <Calendar size={12} aria-hidden="true" />
-                    <span>Verified: {srv.lastVerifiedDate || 'Recent'}</span>
-                  </div>
-                </td>
-              ))}
-            </tr>
+                </th>
+                {row.cells.map((cell, index) => {
+                  const srv = safeServices[index];
+                  const serviceLabel = srv.name || srv.title || `Service ${index + 1}`;
+                  return (
+                    <td key={srv.id || serviceLabel} data-label={serviceLabel}>
+                      <div className="sbs-cell-value">
+                        {renderCellValue(cell, row.hasPartialUnavailable)}
+                      </div>
+                      {row.key === 'fees' && srv.feeExemptions && (
+                        <span className="sbs-meta-exemption">Exemption: {srv.feeExemptions}</span>
+                      )}
+                      {row.key === 'processingTime' && srv.tatClause && (
+                        <span className="sbs-meta-note">({srv.tatClause})</span>
+                      )}
+                      <div className="sbs-field-provenance">
+                        {cell.source?.url ? (
+                          <a
+                            href={cell.source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sbs-source-link"
+                          >
+                            <span>{cell.source.name || 'Official Portal'}</span>
+                            <ExternalLink size={12} aria-hidden="true" />
+                          </a>
+                        ) : cell.source?.name ? (
+                          <span className="sbs-source-text">{cell.source.name}</span>
+                        ) : (
+                          <span className="sbs-unverified-tag">{SOURCE_UNAVAILABLE}</span>
+                        )}
+                        <div className="sbs-verified-date">
+                          <Calendar size={12} aria-hidden="true" />
+                          <span>
+                            {cell.isDateMissing ? DATE_UNAVAILABLE : `Verified: ${cell.lastVerified}`}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -190,6 +272,12 @@ export default function SideBySideServiceRequirementsView({
             )}
           </div>
         </div>
+
+        {withoutList.length > 0 && (
+          <p role="status" className="sbs-doc-missing-note">
+            Document checklist unavailable for: {withoutList.map((s) => s.name || s.title).join(', ')}. Do not assume no documents are required.
+          </p>
+        )}
       </section>
     </div>
   );
