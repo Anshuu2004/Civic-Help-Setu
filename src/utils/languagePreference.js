@@ -34,3 +34,13 @@ export const saveLanguage = (code) => {
   }
   return valid;
 };
+
+// Clears persisted preference and falls back to the source language (English).
+export const resetLanguage = () => {
+  try {
+    localStorage.removeItem(LANGUAGE_KEY);
+  } catch (err) {
+    logDiagnostic('Failed to reset language preference', err);
+  }
+  return SOURCE_LANGUAGE;
+};

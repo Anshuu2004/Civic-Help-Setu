@@ -9,6 +9,7 @@ import {
 } from '../services/appointmentPrepChecklistService.js';
 import { safeHttpUrl } from '../utils/safeContent.js';
 import { suggestDocumentFilename, validateDocumentUpload } from '../services/documentNamingHelperService.js';
+import AppointmentPrepReminder from '../components/services/AppointmentPrepReminder.jsx';
 
 const SERVICES = prepServices();
 
@@ -112,6 +113,12 @@ export default function AppointmentPrepChecklistPage() {
             <button type="button" className="btn" onClick={() => window.print()}>
               Print
             </button>
+            <AppointmentPrepReminder
+              key={plan.serviceId}
+              serviceId={plan.serviceId}
+              serviceName={plan.serviceName}
+              checklistItems={plan.items.map((item) => item.label)}
+            />
             <section aria-labelledby="document-upload-title" style={{ marginTop: '1.5rem' }}>
               <h2 id="document-upload-title">Name a document file</h2>
               <p>Choose a checklist item and a file to get a clear filename. Files are read only in this browser, never uploaded or saved here.</p>
