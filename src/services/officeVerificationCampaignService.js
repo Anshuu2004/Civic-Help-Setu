@@ -200,3 +200,217 @@ export function reviewLocalVerification({
   saveLocalCampaigns(all, customStorage);
   return c;
 }
+
+export const ALLOWED_CAMPAIGN_REVIEWERS = [
+  'campaign_reviewer',
+  'verifier_lead',
+  'operator',
+  'admin',
+  'reviewer'
+];
+
+const CAMP_SENSITIVE_RE = /\b(?:otp|password|biometric|fingerprint|iris)\b/i;
+
+export function hasForbiddenCampaignPayloadPII(payload) {
+  const s = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
+  return hasForbiddenPII(s) || CAMP_SENSITIVE_RE.test(s);
+}
+
+export function authorizeCampaignReviewer(actor, targetJurisdiction) {
+  if (!actor || !actor.userId) {
+    return { allowed: false, reason: 'authentication_required' };
+  }
+  const role = String(actor.role || '').toLowerCase();
+  if (!ALLOWED_CAMPAIGN_REVIEWERS.includes(role)) {
+    return { allowed: false, reason: 'insufficient_role' };
+  }
+  const actorJurisdiction = String(actor.jurisdiction || '').trim();
+  if (
+    actorJurisdiction &&
+    actorJurisdiction !== '*' &&
+    targetJurisdiction &&
+    !String(targetJurisdiction).toLowerCase().includes(actorJurisdiction.toLowerCase())
+  ) {
+    return { allowed: false, reason: 'jurisdiction_mismatch' };
+  }
+  return { allowed: true };
+}
+
+function normVal(v) {
+  return String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function detectContactConflicts(existingContact = {}, submittedContact = {}) {
+  const fields = ['phone', 'helpline', 'email', 'portalUrl'];
+  const conflictFields = [];
+  for (const field of fields) {
+    const a = normVal(existingContact[field]);
+    const b = normVal(submittedContact[field]);
+    if (a && b && a !== b) {
+      conflictFields.push(field);
+    }
+  }
+  return {
+    hasConflict: conflictFields.length > 0,
+    conflictFields
+  };
+}
+
+export class ContactVerificationCampaignManager {
+  constructor() {
+    this.campaigns = [
+      {
+        campaignId: 'camp_seed_1914',
+        title: 'Q4 District Collectorate & Seva Kendra Contact Verification',
+        jurisdiction: 'Delhi',
+        expiryPolicyDays: 90,
+        createdAt: '2026-11-01T09:00:00Z',
+        offices: CIVIC_OFFICES.slice(0, 4).map((office, idx) => ({
+          officeId: office.id,
+          officeName: office.name,
+          jurisdiction: `${office.district}, ${office.state}`,
+          contactSnapshot: {
+            phone: office.contact?.phone || '',
+            helpline: office.contact?.helpline || '',
+            email: office.contact?.email || '',
+            portalUrl: office.contact?.portalUrl || ''
+          },
+          verificationStatus: idx === 0 ? 'VERIFIED' : 'UNVERIFIED',
+          publicBadge: idx === 0 ? 'VERIFIED_FRESH' : 'UNVERIFIED',
+          sourceUrl: idx === 0 ? (office.auditMetadata?.sourceUrl || office.contact?.portalUrl) : null,
+          lastVerifiedAt: idx === 0 ? '2026-11-20T09:00:00Z' : null,
+          expiresAt: idx === 0 ? '2027-02-18T09:00:00Z' : null,
+          conflicts: []
+        }))
+      }
+    ];
+    this.auditLog = [];
+  }
+
+  listCampaigns(nowMs = Date.now()) {
+    return this.campaigns.map((c) => ({
+      ...c,
+      offices: c.offices.map((o) => ({
+        ...o,
+        publicBadge: o.verificationStatus === 'CONFLICT_PENDING_HUMAN_REVIEW'
+          ? 'CONFLICT_UNCERTAIN'
+          : computePublicBadge(o, nowMs)
+      }))
+    }));
+  }
+
+  submitEvidenceWithConflictCheck({
+    campaignId,
+    officeId,
+    sourceUrl,
+    proposedContact = {},
+    notes = ''
+  }) {
+    if (!isOfficialSourceUrl(sourceUrl)) {
+      throw new Error('Invalid sourceUrl: valid http(s) official URL is required.');
+    }
+    if (hasForbiddenCampaignPayloadPII({ proposedContact, notes })) {
+      throw new Error('Rejected: evidence must not contain Aadhaar, PAN, OTP, password, or biometrics.');
+    }
+    const camp = this.campaigns.find((c) => c.campaignId === campaignId);
+    if (!camp) throw new Error('Campaign not found.');
+    const office = camp.offices.find((o) => o.officeId === officeId);
+    if (!office) throw new Error('Office not found in campaign.');
+
+    const conflictCheck = detectContactConflicts(office.contactSnapshot, proposedContact);
+    const nowIso = new Date().toISOString();
+
+    if (conflictCheck.hasConflict && office.verificationStatus === 'VERIFIED') {
+      office.verificationStatus = 'CONFLICT_PENDING_HUMAN_REVIEW';
+      office.publicBadge = 'CONFLICT_UNCERTAIN';
+      office.conflicts.push({
+        conflictId: `conf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        conflictFields: conflictCheck.conflictFields,
+        proposedContact,
+        sourceUrl: sourceUrl.trim(),
+        notes: String(notes || '').slice(0, 200),
+        submittedAt: nowIso
+      });
+    } else {
+      office.verificationStatus = 'PENDING_REVIEW';
+      office.pendingEvidence = {
+        proposedContact,
+        sourceUrl: sourceUrl.trim(),
+        notes: String(notes || '').slice(0, 200),
+        submittedAt: nowIso
+      };
+    }
+
+    return {
+      hasConflict: conflictCheck.hasConflict,
+      conflictFields: conflictCheck.conflictFields,
+      office: { ...office }
+    };
+  }
+
+  resolveVerificationOrConflict({
+    campaignId,
+    officeId,
+    decision,
+    useProposedContact = true,
+    rationale = '',
+    actor,
+    nowMs = Date.now()
+  }) {
+    const camp = this.campaigns.find((c) => c.campaignId === campaignId);
+    if (!camp) throw new Error('Campaign not found.');
+    const office = camp.offices.find((o) => o.officeId === officeId);
+    if (!office) throw new Error('Office not found in campaign.');
+
+    const auth = authorizeCampaignReviewer(actor, office.jurisdiction);
+    if (!auth.allowed) {
+      throw new Error(`Unauthorized campaign review: ${auth.reason}`);
+    }
+    if (!['APPROVE', 'REJECT'].includes(decision)) {
+      throw new Error('decision must be APPROVE or REJECT.');
+    }
+    if (hasForbiddenCampaignPayloadPII(rationale)) {
+      throw new Error('Rejected: rationale must not contain Aadhaar, PAN, or sensitive credentials.');
+    }
+
+    const nowIso = new Date(nowMs).toISOString();
+    if (decision === 'APPROVE') {
+      const latestConflict = office.conflicts[office.conflicts.length - 1];
+      const incoming = latestConflict?.proposedContact || office.pendingEvidence?.proposedContact;
+      const incomingUrl = latestConflict?.sourceUrl || office.pendingEvidence?.sourceUrl;
+      if (useProposedContact && incoming) {
+        office.contactSnapshot = { ...office.contactSnapshot, ...incoming };
+      }
+      if (incomingUrl) office.sourceUrl = incomingUrl;
+      office.verificationStatus = 'VERIFIED';
+      office.lastVerifiedAt = nowIso;
+      office.expiresAt = new Date(nowMs + camp.expiryPolicyDays * 24 * 60 * 60 * 1000).toISOString();
+      office.conflicts = [];
+      office.pendingEvidence = null;
+    } else {
+      office.verificationStatus = office.lastVerifiedAt ? 'VERIFIED' : 'UNVERIFIED';
+      office.conflicts = [];
+      office.pendingEvidence = null;
+    }
+
+    office.publicBadge = computePublicBadge(office, nowMs);
+
+    this.auditLog.unshift({
+      auditId: `cmpa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      action: `campaign_verification_${decision.toLowerCase()}`,
+      campaignId,
+      officeId,
+      jurisdiction: office.jurisdiction,
+      actorRole: actor.role,
+      timestamp: nowIso
+    });
+
+    return { ...office };
+  }
+
+  getAuditLog() {
+    return [...this.auditLog];
+  }
+}
+
+export const contactVerificationCampaignManager = new ContactVerificationCampaignManager();
