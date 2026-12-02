@@ -255,6 +255,53 @@ export const calculateServiceRelevance = (service, query) => {
   return score;
 };
 
+export const getServiceVerifiedTimestamp = (service) => {
+  if (!service || typeof service !== 'object') return null;
+  const candidates = [];
+  if (typeof service.lastReviewedAt === 'string' && service.lastReviewedAt.trim()) {
+    candidates.push(service.lastReviewedAt.trim());
+  }
+  if (typeof service.reviewDate === 'string' && service.reviewDate.trim()) {
+    candidates.push(service.reviewDate.trim());
+  }
+  if (typeof service.lastVerified === 'string' && service.lastVerified.trim()) {
+    candidates.push(service.lastVerified.trim());
+  }
+  if (Array.isArray(service.officialSources)) {
+    for (const src of service.officialSources) {
+      if (src && typeof src.lastVerified === 'string' && src.lastVerified.trim()) {
+        candidates.push(src.lastVerified.trim());
+      }
+    }
+  }
+
+  let latestMs = null;
+  for (const raw of candidates) {
+    const ms = Date.parse(raw);
+    if (!Number.isNaN(ms) && (latestMs === null || ms > latestMs)) {
+      latestMs = ms;
+    }
+  }
+  return latestMs;
+};
+
+export const compareServicesByVerifiedDate = (a, b, direction = 'desc') => {
+  const tsA = getServiceVerifiedTimestamp(a);
+  const tsB = getServiceVerifiedTimestamp(b);
+
+  if (tsA === null && tsB === null) {
+    return (a?.name || '').localeCompare(b?.name || '') || (a?.id || '').localeCompare(b?.id || '');
+  }
+  if (tsA === null) return 1;
+  if (tsB === null) return -1;
+
+  if (tsA !== tsB) {
+    return direction === 'asc' ? tsA - tsB : tsB - tsA;
+  }
+
+  return (a?.name || '').localeCompare(b?.name || '') || (a?.id || '').localeCompare(b?.id || '');
+};
+
 export const rankAndFilterServices = (
   services,
   {
@@ -269,9 +316,9 @@ export const rankAndFilterServices = (
     state = 'All',
     district = 'All',
     sortBy = 'relevance',
-  }
+  } = {}
 ) => {
-  let result = [...services];
+  let result = Array.isArray(services) ? [...services].filter(Boolean) : [];
 
   // 1. Category Filter
   if (category && category !== 'All') {
@@ -360,6 +407,10 @@ export const rankAndFilterServices = (
   } else if (sortBy === 'difficulty-asc') {
     const rank = { easy: 1, medium: 2, hard: 3 };
     result.sort((a, b) => (rank[a.difficulty?.toLowerCase()] || 2) - (rank[b.difficulty?.toLowerCase()] || 2));
+  } else if (sortBy === 'verified-desc') {
+    result.sort((a, b) => compareServicesByVerifiedDate(a, b, 'desc'));
+  } else if (sortBy === 'verified-asc') {
+    result.sort((a, b) => compareServicesByVerifiedDate(a, b, 'asc'));
   }
 
   return result;

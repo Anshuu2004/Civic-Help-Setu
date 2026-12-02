@@ -19,6 +19,7 @@ import { parseJurisdictionFilters } from '../services/jurisdictionService';
 import RtiBuilderModal from '../components/services/RtiBuilderModal';
 import GrievanceClassificationRouterModal from '../components/grievance/GrievanceClassificationRouterModal';
 import DirectoryKeyboardHelp from '../components/services/DirectoryKeyboardHelp';
+import SelectedServicesCsvExportControl from '../components/services/SelectedServicesCsvExportControl';
 import CategoryBreadcrumbs from '../components/services/CategoryBreadcrumbs';
 
 const Services = () => {
@@ -358,6 +359,7 @@ const Services = () => {
               Public transport concessions
             </Link>
             <DirectoryKeyboardHelp />
+            <SelectedServicesCsvExportControl services={filteredServices} />
           </div>
         </StandardPageHeader>
 

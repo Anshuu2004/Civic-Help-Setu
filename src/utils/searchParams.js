@@ -11,7 +11,16 @@ export const MAX_ASSISTANT_QUERY_LENGTH = 500;
 export const MAX_ID_LENGTH = 64;
 export const MAX_ELIGIBILITY_LENGTH = 60;
 
-export const SORT_KEYS = ['relevance', 'popularity', 'speed-asc', 'name-asc', 'name-desc', 'difficulty-asc'];
+export const SORT_KEYS = [
+  'relevance',
+  'popularity',
+  'speed-asc',
+  'name-asc',
+  'name-desc',
+  'difficulty-asc',
+  'verified-desc',
+  'verified-asc'
+];
 
 export const FILTER_OPTIONS = {
   mode: ['Online', 'Offline', 'Hybrid'],
