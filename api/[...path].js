@@ -87,6 +87,7 @@ import recommendationFeedbackLoop from "./_lib/handlers/recommendation-feedback-
 import searchResultExplanations from "./_lib/handlers/search-result-explanations.js";
 import performanceBudgetChecks from "./_lib/handlers/performance-budget-checks.js";
 import privacySafeAnalytics from "./_lib/handlers/privacy-safe-analytics.js";
+import publicNoticeArchive from "./_lib/handlers/public-notice-archive.js";
 import catalogCompletenessScore from "./_lib/handlers/catalog-completeness-score.js";
 import officialUrlValidator from "./_lib/handlers/official-url-validator.js";
 
@@ -278,6 +279,7 @@ const baseHandlers = {
   "performance-budget-checks": performanceBudgetChecks,
   "pension-life-certificate": pensionLifeCertificate,
   "privacy-safe-analytics": privacySafeAnalytics,
+  "public-notice-archive": publicNoticeArchive,
   "property-tax-objection": propertyTaxObjection,
   "catalog-completeness-score": catalogCompletenessScore,
   "certificate-readiness": certificateReadiness,
@@ -602,6 +604,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "public-notice-archive",
       "office-queue-observatory",
       "transport-lost-and-found",
       "bus-stop-accessibility-audit",
