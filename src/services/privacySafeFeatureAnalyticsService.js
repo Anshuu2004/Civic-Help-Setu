@@ -192,3 +192,225 @@ export function updateAnalyticsConfig({
   writeStore(store, storage);
   return { ok: true, config: store.config };
 }
+
+export const ALLOWLISTED_WORKFLOW_STEPS = Object.freeze({
+  certificate_readiness: ['select_type', 'select_jurisdiction', 'check_documents', 'print_checklist'],
+  grievance_sla_planner: ['select_portal', 'enter_dates', 'review_escalation', 'export_plan'],
+  birth_death_correction: ['classify_change', 'select_registrar', 'build_chronology', 'print_packet'],
+  pension_life_certificate: ['select_pathway', 'choose_channel', 'review_checklist', 'save_reminder']
+});
+
+const PROHIBITED_TRACKING_KEY_RE = /\b(sessionId|session_id|sessionReplay|session_replay|domSnapshot|mouseEvents|keystrokes|deviceId|device_id|cookie|fingerprint|userId|user_id|ip|email|phone|aadhaar|pan|otp|password)\b/i;
+
+export function hasProhibitedTrackingPayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  if (hasForbiddenPII(payload)) return true;
+  for (const [k, v] of Object.entries(payload)) {
+    if (PROHIBITED_TRACKING_KEY_RE.test(k) && v !== undefined && v !== null && String(v).trim() !== '') {
+      return true;
+    }
+    if (v && typeof v === 'object' && hasProhibitedTrackingPayload(v)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function authorizeAnalyticsMaintainer(actor) {
+  if (!actor || !actor.userId) {
+    return { allowed: false, reason: 'authentication_required' };
+  }
+  const role = String(actor.role || '').toLowerCase();
+  if (!['maintainer', 'analyst', 'admin'].includes(role)) {
+    return { allowed: false, reason: 'insufficient_role' };
+  }
+  return { allowed: true };
+}
+
+export class WorkflowCompletionAnalyticsService {
+  constructor({ minCohortThreshold = 10, retentionDays = 30 } = {}) {
+    this.minCohortThreshold = minCohortThreshold;
+    this.retentionDays = retentionDays;
+    // Map key: `${dateKey}::${workflowKey}::${stepKey}` -> { entered, completed, abandoned }
+    this.buckets = new Map();
+    this.auditLog = [];
+  }
+
+  recordStepEvent({
+    workflowKey,
+    stepKey,
+    outcome = 'entered',
+    optInAnalytics = true,
+    extra = null,
+    nowMs = Date.now()
+  }) {
+    if (optInAnalytics === false) {
+      return { ok: true, recorded: false, reason: 'opted_out' };
+    }
+    if (extra && hasProhibitedTrackingPayload(extra)) {
+      return {
+        ok: false,
+        code: 400,
+        error: 'prohibited_tracking_or_identifier',
+        message: 'Identifiers and session replay payloads are strictly prohibited.'
+      };
+    }
+    const allowedSteps = ALLOWLISTED_WORKFLOW_STEPS[workflowKey];
+    if (!allowedSteps || !allowedSteps.includes(stepKey)) {
+      return {
+        ok: false,
+        code: 400,
+        error: 'invalid_workflow_or_step',
+        message: 'Only allowlisted workflowKey and stepKey values are accepted.'
+      };
+    }
+    if (!['entered', 'completed', 'abandoned'].includes(outcome)) {
+      return {
+        ok: false,
+        code: 400,
+        error: 'invalid_outcome',
+        message: 'outcome must be entered, completed, or abandoned.'
+      };
+    }
+
+    const dateKey = new Date(nowMs).toISOString().slice(0, 10);
+    const key = `${dateKey}::${workflowKey}::${stepKey}`;
+    const bucket = this.buckets.get(key) || {
+      dateKey,
+      workflowKey,
+      stepKey,
+      entered: 0,
+      completed: 0,
+      abandoned: 0
+    };
+    bucket[outcome] += 1;
+    this.buckets.set(key, bucket);
+
+    return { ok: true, recorded: true };
+  }
+
+  purgeExpiredBuckets(nowMs = Date.now()) {
+    const cutoffMs = nowMs - this.retentionDays * 24 * 60 * 60 * 1000;
+    let purgedCount = 0;
+    for (const [key, bucket] of this.buckets.entries()) {
+      const bucketMs = new Date(`${bucket.dateKey}T00:00:00Z`).getTime();
+      if (bucketMs < cutoffMs) {
+        this.buckets.delete(key);
+        purgedCount += 1;
+      }
+    }
+    return purgedCount;
+  }
+
+  getStepCompletionSummary({ workflowKey = 'all', actor, nowMs = Date.now() } = {}) {
+    const auth = authorizeAnalyticsMaintainer(actor);
+    if (!auth.allowed) {
+      return {
+        ok: false,
+        code: auth.reason === 'authentication_required' ? 401 : 403,
+        error: auth.reason
+      };
+    }
+
+    this.purgeExpiredBuckets(nowMs);
+
+    // Aggregate across retained dates per (workflowKey, stepKey)
+    const grouped = new Map();
+    for (const bucket of this.buckets.values()) {
+      if (workflowKey !== 'all' && bucket.workflowKey !== workflowKey) continue;
+      const gKey = `${bucket.workflowKey}::${bucket.stepKey}`;
+      const agg = grouped.get(gKey) || {
+        workflowKey: bucket.workflowKey,
+        stepKey: bucket.stepKey,
+        entered: 0,
+        completed: 0,
+        abandoned: 0
+      };
+      agg.entered += bucket.entered;
+      agg.completed += bucket.completed;
+      agg.abandoned += bucket.abandoned;
+      grouped.set(gKey, agg);
+    }
+
+    const steps = [];
+    let suppressedCount = 0;
+
+    for (const agg of grouped.values()) {
+      const totalObserved = Math.max(agg.entered, agg.completed + agg.abandoned);
+      if (totalObserved < this.minCohortThreshold) {
+        suppressedCount += 1;
+        steps.push({
+          workflowKey: agg.workflowKey,
+          stepKey: agg.stepKey,
+          suppressed: true,
+          reason: `Suppressed: cohort size < ${this.minCohortThreshold}`,
+          entered: null,
+          completed: null,
+          abandoned: null,
+          completionRatePercent: null,
+          abandonmentRatePercent: null
+        });
+      } else {
+        const completionRatePercent = Math.round((agg.completed / totalObserved) * 100);
+        const abandonmentRatePercent = Math.round((agg.abandoned / totalObserved) * 100);
+        steps.push({
+          workflowKey: agg.workflowKey,
+          stepKey: agg.stepKey,
+          suppressed: false,
+          entered: agg.entered,
+          completed: agg.completed,
+          abandoned: agg.abandoned,
+          completionRatePercent,
+          abandonmentRatePercent
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      minCohortThreshold: this.minCohortThreshold,
+      retentionDays: this.retentionDays,
+      suppressedCount,
+      steps
+    };
+  }
+
+  updatePolicy({ minCohortThreshold, retentionDays, actor }) {
+    const auth = authorizeAnalyticsMaintainer(actor);
+    if (!auth.allowed) {
+      return {
+        ok: false,
+        code: auth.reason === 'authentication_required' ? 401 : 403,
+        error: auth.reason
+      };
+    }
+    if (String(actor.role).toLowerCase() === 'analyst') {
+      return { ok: false, code: 403, error: 'only_admin_or_maintainer_can_update_policy' };
+    }
+    const cohort = Number(minCohortThreshold ?? this.minCohortThreshold);
+    const retention = Number(retentionDays ?? this.retentionDays);
+    if (!Number.isInteger(cohort) || cohort < 5 || cohort > 500) {
+      return { ok: false, code: 400, error: 'minCohortThreshold must be an integer between 5 and 500.' };
+    }
+    if (!Number.isInteger(retention) || retention < 1 || retention > 90) {
+      return { ok: false, code: 400, error: 'retentionDays must be an integer between 1 and 90.' };
+    }
+    this.minCohortThreshold = cohort;
+    this.retentionDays = retention;
+    this.auditLog.unshift({
+      auditId: `wfa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      action: 'workflow_analytics_policy_updated',
+      minCohortThreshold: cohort,
+      retentionDays: retention,
+      actorRole: actor.role,
+      timestamp: new Date().toISOString()
+    });
+    return { ok: true, minCohortThreshold: cohort, retentionDays: retention };
+  }
+
+  getAuditLog() {
+    return [...this.auditLog];
+  }
+}
+
+export const workflowCompletionAnalyticsService = new WorkflowCompletionAnalyticsService();

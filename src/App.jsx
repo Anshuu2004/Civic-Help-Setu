@@ -211,6 +211,7 @@ const AbuseDashboardPage = lazy(() => import('./components/abuse-control-plane/A
 const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGovernorWorkspace'));
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
+const WorkflowCompletionAnalyticsWorkspace = lazy(() => import('./pages/WorkflowCompletionAnalyticsWorkspace'));
 const ContactVerificationCampaignWorkspace = lazy(() => import('./pages/ContactVerificationCampaignWorkspace'));
 const PublicNoticeArchiveWorkspace = lazy(() => import('./pages/PublicNoticeArchiveWorkspace'));
 const UtilityOutageAssistanceWorkspace = lazy(() => import('./pages/UtilityOutageAssistanceWorkspace'));
@@ -483,6 +484,8 @@ function AppRoot() {
                             <Route path="/scheme-renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/language-coverage" element={<LanguageCoveragePage />} />
+                            <Route path="/workflow-completion-analytics" element={<WorkflowCompletionAnalyticsWorkspace />} />
+                            <Route path="/maintainer-analytics" element={<WorkflowCompletionAnalyticsWorkspace />} />
                             <Route path="/contact-verification-campaign" element={<ContactVerificationCampaignWorkspace />} />
                             <Route path="/public-notice-archive" element={<PublicNoticeArchiveWorkspace />} />
                             <Route path="/notice-archive" element={<PublicNoticeArchiveWorkspace />} />
