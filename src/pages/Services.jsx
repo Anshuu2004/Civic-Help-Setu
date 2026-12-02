@@ -13,8 +13,8 @@ import ComparisonFloatingTray from '../components/services/ComparisonFloatingTra
 import { comparisonService, MAX_COMPARE_LIMIT } from '../services/comparisonService';
 import { getSearchSuggestions, rankAndFilterServices } from '../services/searchRankingEngine';
 import StandardPageHeader from '../components/common/StandardPageHeader';
-import { Layers, Scale, Building2 } from 'lucide-react';
-import { parseServiceFilters, normalizeSearchQuery } from '../utils/searchParams';
+import { Layers, Scale, Building2, Share2 } from 'lucide-react';
+import { parseServiceFilters, normalizeSearchQuery, buildShareableDirectoryUrl } from '../utils/searchParams';
 import { parseJurisdictionFilters } from '../services/jurisdictionService';
 import RtiBuilderModal from '../components/services/RtiBuilderModal';
 import GrievanceClassificationRouterModal from '../components/grievance/GrievanceClassificationRouterModal';
@@ -127,20 +127,20 @@ const Services = () => {
     [allServices, searchQuery]
   );
 
-  const updateParam = (key, value, defaultValue = 'All') => {
+  const updateParam = (key, value, defaultValue = 'All', { replace = false } = {}) => {
     const nextParams = new URLSearchParams(searchParams);
     if (!value || value === defaultValue || value === '') {
       nextParams.delete(key);
     } else {
       nextParams.set(key, value);
     }
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace });
   };
 
   const handleCategoryChange = (cat) => updateParam('cat', cat, 'All');
-  const handleSearchChange = (query) => updateParam('q', normalizeSearchQuery(query), '');
+  const handleSearchChange = (query) => updateParam('q', normalizeSearchQuery(query), '', { replace: true });
   const handleModeChange = (mode) => updateParam('mode', mode, 'All');
-  const handleEligibilityChange = (value) => updateParam('elig', value, '');
+  const handleEligibilityChange = (value) => updateParam('elig', value, '', { replace: true });
   const handleDifficultyChange = (diff) => updateParam('diff', diff, 'All');
   const handleDepartmentChange = (dept) => updateParam('dept', dept, 'All');
   const handleStateChange = (state) => {
@@ -148,7 +148,7 @@ const Services = () => {
     nextParams.delete('district');
     if (!state || state === 'All') nextParams.delete('state');
     else nextParams.set('state', state);
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace: false });
   };
   const handleDistrictChange = (district) => updateParam('district', district, 'All');
   const handleFeeChange = (fee) => updateParam('fee', fee, 'All');
@@ -164,7 +164,7 @@ const Services = () => {
     Object.entries(preset.filterParams).forEach(([k, v]) => {
       nextParams.set(k, v);
     });
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace: false });
   };
 
   const activePresetId = useMemo(() => {
@@ -176,8 +176,39 @@ const Services = () => {
   }, [searchParams]);
 
   const handleResetFilters = () => {
-    setSearchParams({}, { replace: true });
+    setSearchParams({}, { replace: false });
     setDirectoryAnnouncement('All directory filters reset.');
+  };
+
+  const [shareCopiedNotice, setShareCopiedNotice] = useState('');
+  const handleCopyShareLink = async () => {
+    const sharePath = buildShareableDirectoryUrl(
+      '/services',
+      {
+        searchQuery,
+        category: activeCategory,
+        department: selectedDepartment,
+        mode: selectedMode,
+        difficulty: selectedDifficulty,
+        fee: selectedFee,
+        speed: selectedSpeed,
+        sortBy,
+        state: selectedState,
+        district: selectedDistrict
+      },
+      { categories, departments }
+    );
+    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : sharePath;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl);
+        setShareCopiedNotice('Copied shareable directory link.');
+        return;
+      }
+    } catch {
+      // Clipboard blocked; fall through to announce URL path
+    }
+    setShareCopiedNotice(`Shareable directory URL ready: ${sharePath}`);
   };
 
   const handleSelectChip = (chip) => {
@@ -384,7 +415,27 @@ const Services = () => {
         />
 
         {/* Quick Filter Presets Chips */}
-        <QuickFilterPresets activePresetId={activePresetId} onSelectPreset={handleSelectPreset} />
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+          <QuickFilterPresets activePresetId={activePresetId} onSelectPreset={handleSelectPreset} />
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            className="btn btn-outline"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+          >
+            <Share2 size={14} aria-hidden="true" />
+            <span>Copy Shareable Link</span>
+          </button>
+        </div>
+        {shareCopiedNotice && (
+          <p className="sr-only" role="status" aria-live="polite">{shareCopiedNotice}</p>
+        )}
+        <noscript>
+          <form method="get" action="/services" style={{ marginBottom: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <input type="text" name="q" defaultValue={searchQuery} aria-label="Search civic services" placeholder="Search services..." />
+            <button type="submit">Apply Directory Filters</button>
+          </form>
+        </noscript>
 
         {/* Multi-Faceted Filter & Search Toolbar */}
         <FilterToolbar
