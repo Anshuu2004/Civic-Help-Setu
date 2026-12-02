@@ -40,9 +40,19 @@ describe('documentChecklistPrintService (#1943)', () => {
     expect(JSON.stringify(result)).not.toContain('user_123');
   });
 
-  it('handles missing jurisdiction or review date gracefully', () => {
+  it('handles missing jurisdiction, invalid inputs, and empty document lists safely', () => {
     expect(formatJurisdictionLabel(null)).toContain('Jurisdiction not specified');
     expect(extractLatestReviewDate({ id: 'x', name: 'X' })).toBeNull();
     expect(buildSanitizedPrintChecklist(null)).toBeNull();
+    expect(buildSanitizedPrintChecklist('invalid')).toBeNull();
+
+    const emptyDocs = buildSanitizedPrintChecklist({
+      id: 'empty-svc',
+      name: 'Empty Docs Service',
+      documents: ['', '   ', null],
+      officialSources: [{ name: 'No URL' }]
+    });
+    expect(emptyDocs.items).toEqual([]);
+    expect(emptyDocs.officialSources).toEqual([]);
   });
 });

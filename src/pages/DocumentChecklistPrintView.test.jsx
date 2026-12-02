@@ -37,4 +37,17 @@ describe('DocumentChecklistPrintView (#1943)', () => {
     expect(html).toContain('break-all');
     expect(html).toContain('Verify current requirements, fees, and office timings');
   });
+
+  it('handles empty selected requirements cleanly without crashing', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <DocumentChecklistPrintView
+          initialService={{ id: 'svc-empty', name: 'Empty Checklist Service', documents: [] }}
+          initialSelectedDocs={[]}
+        />
+      </MemoryRouter>
+    );
+    expect(html).toContain('Empty Checklist Service');
+    expect(html).toContain('No requirements selected.');
+  });
 });
