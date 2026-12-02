@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { DICTIONARIES } from '../utils/translationCoverage';
-import { SUPPORTED_LANGUAGES, loadLanguage, saveLanguage } from '../utils/languagePreference';
+import { SUPPORTED_LANGUAGES, LANGUAGE_KEY, loadLanguage, saveLanguage, resetLanguage as resetStoredLanguage } from '../utils/languagePreference';
 import { logDiagnostic } from '../utils/diagnostics';
 
 const en = DICTIONARIES.en;
@@ -25,6 +25,10 @@ export const LanguageProvider = ({ children }) => {
     setLanguageState(saveLanguage(lang));
   }, []);
 
+  const resetLanguage = useCallback(() => {
+    setLanguageState(resetStoredLanguage());
+  }, []);
+
   const togglePlainLanguage = useCallback(() => {
     setIsPlainLanguage((prev) => {
       const next = !prev;
@@ -40,6 +44,16 @@ export const LanguageProvider = ({ children }) => {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key === null || event.key === LANGUAGE_KEY) {
+        setLanguageState(loadLanguage());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   const t = useCallback(
     (path, fallback = '') => {
@@ -74,6 +88,7 @@ export const LanguageProvider = ({ children }) => {
       value={{
         language,
         setLanguage,
+        resetLanguage,
         t,
         isPlainLanguage,
         togglePlainLanguage,
