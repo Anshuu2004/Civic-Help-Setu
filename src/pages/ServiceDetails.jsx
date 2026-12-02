@@ -22,6 +22,7 @@ import DeadlineCalendar from '../components/notices/DeadlineCalendar';
 import LowBandwidthShareModal from '../components/services/LowBandwidthShareModal';
 import SourceConflictCautionBanner from '../components/services/SourceConflictCautionBanner';
 import FeeTransparencyCard from '../components/services/FeeTransparencyCard';
+import PublicContactCopyCard from '../components/services/PublicContactCopyCard';
 import PaymentReceipt from '../components/payment-receipt/PaymentReceipt';
 import ApplicationReadinessScorecard from '../components/services/ApplicationReadinessScorecard';
 import ApplicabilityPanel from '../components/services/ApplicabilityPanel';
@@ -813,6 +814,7 @@ const ServiceDetails = ({ previewService = null }) => {
             serviceId={service.id}
             serviceName={service.name}
           />
+          <PublicContactCopyCard service={service} />
 
           {/* Civic Payment-Receipt Organizer (#647) */}
           <PaymentReceipt
