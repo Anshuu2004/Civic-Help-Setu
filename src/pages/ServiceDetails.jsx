@@ -26,6 +26,7 @@ import DeadlineCalendar from '../components/notices/DeadlineCalendar';
 import LowBandwidthShareModal from '../components/services/LowBandwidthShareModal';
 import SourceConflictCautionBanner from '../components/services/SourceConflictCautionBanner';
 import FeeTransparencyCard from '../components/services/FeeTransparencyCard';
+import RelatedServicesPanel from '../components/services/RelatedServicesPanel';
 import PublicContactCopyCard from '../components/services/PublicContactCopyCard';
 import PaymentReceipt from '../components/payment-receipt/PaymentReceipt';
 import ApplicationReadinessScorecard from '../components/services/ApplicationReadinessScorecard';
@@ -803,6 +804,9 @@ const ServiceDetails = ({ previewService = null }) => {
               );
             })()}
           </div>
+
+          {/* Related Civic Services */}
+          <RelatedServicesPanel currentService={service} />
 
           {/* Related Acronyms & Terms */}
           {(() => {
