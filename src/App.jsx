@@ -199,6 +199,7 @@ const PolicySimulationWorkspace = lazy(() => import('./pages/PolicySimulationWor
 const ChaosResilienceWorkspace = lazy(() => import('./pages/ChaosResilienceWorkspace'));
 const ComplaintQualityCoachWorkspace = lazy(() => import('./pages/ComplaintQualityCoachWorkspace'));
 const ServiceChangeSandboxWorkspace = lazy(() => import('./pages/ServiceChangeSandboxWorkspace'));
+const PrivacySafeServiceFeedbackPage = lazy(() => import('./pages/PrivacySafeServiceFeedbackPage'));
 const DocumentChecklistPrintView = lazy(() => import('./pages/DocumentChecklistPrintView'));
 const CivicTechIntegrationSandboxWorkspace = lazy(() => import('./pages/CivicTechIntegrationSandboxWorkspace'));
 const DigitalEvidenceLockerWorkspace = lazy(() => import('./pages/DigitalEvidenceLockerWorkspace'));
@@ -343,6 +344,8 @@ function AppRoot() {
                             {/* Public service journey benchmark and open evaluation dataset */}
                             <Route path="/journey-benchmark" element={<JourneyBenchmarkPage />} />
                             <Route path="/checklist-builder" element={<GuidedChecklistBuilderPage />} />
+                            <Route path="/service-feedback" element={<PrivacySafeServiceFeedbackPage />} />
+                            <Route path="/services/:id/feedback" element={<PrivacySafeServiceFeedbackPage />} />
                             <Route path="/checklist-print" element={<DocumentChecklistPrintView />} />
                             <Route path="/services/:id/checklist-print" element={<DocumentChecklistPrintView />} />
                             <Route path="/benchmark" element={<JourneyBenchmarkPage />} />

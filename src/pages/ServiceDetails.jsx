@@ -575,6 +575,22 @@ const ServiceDetails = ({ previewService = null }) => {
               </button>
 
               <Link
+                to={`/services/${id}/feedback`}
+                className="btn btn-outline"
+                style={{
+                  padding: '0.6rem 1rem',
+                  fontSize: '0.85rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                  textDecoration: 'none',
+                }}
+              >
+                <span>Report Directory Issue</span>
+              </Link>
+
+              <Link
                 to={`/services/${id}/checklist-print`}
                 className="btn btn-outline"
                 style={{

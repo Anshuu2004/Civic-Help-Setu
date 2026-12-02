@@ -91,6 +91,7 @@ import recommendationFeedbackLoop from "./_lib/handlers/recommendation-feedback-
 import searchResultExplanations from "./_lib/handlers/search-result-explanations.js";
 import performanceBudgetChecks from "./_lib/handlers/performance-budget-checks.js";
 import privacySafeAnalytics from "./_lib/handlers/privacy-safe-analytics.js";
+import privacySafeServiceFeedback from "./_lib/handlers/privacy-safe-service-feedback.js";
 import publicNoticeArchive from "./_lib/handlers/public-notice-archive.js";
 import catalogCompletenessScore from "./_lib/handlers/catalog-completeness-score.js";
 import officialUrlValidator from "./_lib/handlers/official-url-validator.js";
@@ -205,6 +206,7 @@ import { createDefaultBackpressureMiddleware } from "./_lib/backpressureMiddlewa
 
 const baseHandlers = {
   "bottleneck-feedback": bottleneckFeedback,
+  "privacy-safe-service-feedback": privacySafeServiceFeedback,
   "grievance-department-routing": grievanceDepartmentRouting,
   "fair-scheduler": fairScheduler,
   "partner-ingestion": partnerIngestion,
