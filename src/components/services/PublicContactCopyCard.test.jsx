@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import PublicContactCopyCard from './PublicContactCopyCard.jsx';
 
-describe('PublicContactCopyCard (#1971)', () => {
+describe('PublicContactCopyCard (#1951)', () => {
   it('renders selectable phone, email, and URL controls with accessible copy buttons and status region', () => {
     const html = renderToStaticMarkup(
       <PublicContactCopyCard

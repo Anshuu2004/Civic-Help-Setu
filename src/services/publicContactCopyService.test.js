@@ -4,7 +4,7 @@ import {
   extractEligiblePublicContacts
 } from './publicContactCopyService.js';
 
-describe('publicContactCopyService (#1971)', () => {
+describe('publicContactCopyService (#1951)', () => {
   it('extracts eligible phone, email, and URL fields and excludes hidden/private contacts', () => {
     const service = {
       id: 'birth-certificate',
