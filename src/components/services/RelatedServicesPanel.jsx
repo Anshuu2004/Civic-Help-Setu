@@ -6,8 +6,18 @@ import {
   getRelatedServices
 } from '../../services/relatedServicesService';
 
+function resolveCatalogSafely(allServices) {
+  if (Array.isArray(allServices)) return allServices;
+  try {
+    const loaded = getAllServices();
+    return Array.isArray(loaded) ? loaded : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function RelatedServicesPanel({ currentService, allServices = null }) {
-  const catalog = Array.isArray(allServices) ? allServices : getAllServices();
+  const catalog = resolveCatalogSafely(allServices);
   const related = getRelatedServices(currentService, catalog);
 
   if (related.length === 0) {

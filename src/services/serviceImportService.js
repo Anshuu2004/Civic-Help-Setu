@@ -172,6 +172,7 @@ function csvToRecords(text, warnings) {
 
   return dataRows.map(({ line, cells }) => {
     const raw = {};
+    const extraNonEmpty = cells.slice(columns.length).some((c) => c.trim() !== '');
     columns.forEach((field, idx) => {
       if (!field) return;
       const value = (cells[idx] ?? '').trim();
@@ -207,7 +208,11 @@ function csvToRecords(text, warnings) {
     if (hasLicense) raw.license = license;
     if (hasAttribution) raw.attribution = attribution;
     if (hasSourceTerms) raw.sourceTerms = sourceTerms;
-    return { row: line, raw };
+    return {
+      row: line,
+      raw,
+      rowErrors: extraNonEmpty ? ['Row has more columns than the header; check for unescaped commas'] : [],
+    };
   });
 }
 
@@ -232,27 +237,18 @@ function jsonToRecords(text) {
     if (contractResult.errors.length) throw new Error(contractResult.errors[0].message);
   }
   return list.map((raw, idx) => {
-    // Accept the flat CSV-style source columns in JSON too.
-    if (raw && typeof raw === 'object' && !raw.officialSources && raw.officialSourceUrl) {
-      const { officialSourceName, officialSourceUrl, sourceUrl, retrievalTimestamp, license, attribution, sourceTerms, ...rest } = raw;
-      raw = {
-        ...rest,
-        officialSources: [{ name: officialSourceName || 'Official Government Portal', url: officialSourceUrl || '' }],
-        sourceUrl,
-        retrievalTimestamp,
-        license,
-        attribution,
-        sourceTerms,
-      };
-    } else if (raw && typeof raw === 'object') {
-      raw = {
-        ...raw,
-        sourceUrl: raw.sourceUrl,
-        retrievalTimestamp: raw.retrievalTimestamp,
-        license: raw.license,
-        attribution: raw.attribution,
-        sourceTerms: raw.sourceTerms,
-      };
+    // Accept the flat CSV-style source columns in JSON too, preserving optional metadata only when present.
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const normalized = raw.officialSources || !raw.officialSourceUrl
+        ? { ...raw }
+        : (() => {
+            const { officialSourceName, officialSourceUrl, ...rest } = raw;
+            return {
+              ...rest,
+              officialSources: [{ name: officialSourceName || 'Official Government Portal', url: officialSourceUrl || '' }],
+            };
+          })();
+      raw = normalized;
     }
     const rejected = contractResult?.quarantined.find(item => item.index === idx);
     return { row: idx + 1, raw, contractErrors: rejected?.errors,
@@ -268,9 +264,10 @@ const matchOption = (value, options) =>
   typeof value === 'string' ? options.find((o) => o.toLowerCase() === value.trim().toLowerCase()) || null : null;
 
 function isHttpUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false;
   try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:';
+    const url = new URL(value.trim());
+    return (url.protocol === 'https:' || url.protocol === 'http:') && Boolean(url.hostname);
   } catch {
     return false;
   }
@@ -298,23 +295,48 @@ export function validateRecord(raw) {
   }
 
   const name = isNonEmptyString(raw.name) ? raw.name.trim() : '';
-  if (!name) errors.push('name is required');
+  if (raw.name !== undefined && raw.name !== null && raw.name !== '' && typeof raw.name !== 'string') {
+    errors.push('name must be text');
+  } else if (!name) {
+    errors.push('name is required');
+  }
 
   const shortDescription = isNonEmptyString(raw.shortDescription) ? raw.shortDescription.trim() : '';
-  if (!shortDescription) errors.push('shortDescription is required');
+  if (
+    raw.shortDescription !== undefined &&
+    raw.shortDescription !== null &&
+    raw.shortDescription !== '' &&
+    typeof raw.shortDescription !== 'string'
+  ) {
+    errors.push('shortDescription must be text');
+  } else if (!shortDescription) {
+    errors.push('shortDescription is required');
+  }
 
   const category = matchOption(raw.category, SERVICE_CATEGORIES);
-  if (!isNonEmptyString(raw.category)) {
+  if (raw.category !== undefined && raw.category !== null && raw.category !== '' && typeof raw.category !== 'string') {
+    errors.push('category must be text');
+  } else if (!isNonEmptyString(raw.category)) {
     errors.push('category is required');
   } else if (!category) {
     errors.push(`category "${raw.category}" is not one of: ${SERVICE_CATEGORIES.join(', ')}`);
   }
 
-  const id = raw.id === undefined || raw.id === '' ? slugify(name) : String(raw.id).trim();
-  if (raw.id !== undefined && raw.id !== '' && !ID_PATTERN.test(id)) {
-    errors.push(`id "${raw.id}" must be lowercase letters, numbers and dashes`);
+  let id = slugify(name);
+  if (raw.id !== undefined && raw.id !== '') {
+    if (typeof raw.id !== 'string') {
+      errors.push('id must be text');
+      id = '';
+    } else {
+      id = raw.id.trim();
+      if (!ID_PATTERN.test(id)) {
+        errors.push(`id "${raw.id}" must be lowercase letters, numbers and dashes`);
+      }
+    }
   }
-  if (name && !id) errors.push('name must contain letters or numbers so an id can be generated');
+  if (name && !id && !(raw.id !== undefined && raw.id !== '' && typeof raw.id !== 'string')) {
+    errors.push('name must contain letters or numbers so an id can be generated');
+  }
 
   const type = matchOption(raw.type, DELIVERY_TYPES);
   if (raw.type !== undefined && !type) {
@@ -364,10 +386,15 @@ export function validateRecord(raw) {
   } else {
     raw.officialSources.forEach((src, idx) => {
       const label = raw.officialSources.length > 1 ? `officialSources[${idx}]` : 'official source';
-      if (!src || !isHttpUrl(src.url)) {
-        errors.push(`${label} URL "${src?.url ?? ''}" is not a valid http(s) link`);
-      } else if (src.url.startsWith('http:')) {
+      const isObj = src && typeof src === 'object' && !Array.isArray(src);
+      const rawUrl = isObj && typeof src.url === 'string' ? src.url.trim() : '';
+      if (!isObj || !isHttpUrl(rawUrl)) {
+        errors.push(`${label} URL "${rawUrl}" is not a valid http(s) link`);
+      } else if (rawUrl.startsWith('http:')) {
         warnings.push(`${label} uses http instead of https`);
+      }
+      if (isObj && src.name !== undefined && typeof src.name !== 'string') {
+        errors.push(`${label} name must be text`);
       }
     });
     officialSources = raw.officialSources.map((src) => ({
@@ -379,15 +406,6 @@ export function validateRecord(raw) {
     }));
   }
 
-  function isValidUrl(value) {
-  try {
-    new URL(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function isValidDateYYYYMMDD(value) {
   if (typeof value !== 'string') return false;
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -398,12 +416,12 @@ function isValidDateYYYYMMDD(value) {
 }
 
 function isKnownLicense(value) {
-  return IMPORT_LICENSES.some((l) => l.toLowerCase() === value.toLowerCase());
+  return typeof value === 'string' && IMPORT_LICENSES.some((l) => l.toLowerCase() === value.trim().toLowerCase());
 }
 
 // Validate import metadata fields that were added from CSV/JSON source URL/license info.
-  if (raw.sourceUrl !== undefined && !isValidUrl(raw.sourceUrl)) {
-    errors.push('sourceUrl must be a valid URL');
+  if (raw.sourceUrl !== undefined && !isHttpUrl(raw.sourceUrl)) {
+    errors.push('sourceUrl must be a valid http(s) URL');
   }
   if (raw.retrievalTimestamp !== undefined && !isValidDateYYYYMMDD(raw.retrievalTimestamp)) {
     errors.push('retrievalTimestamp must be a valid date in YYYY-MM-DD format');
@@ -416,6 +434,9 @@ function isKnownLicense(value) {
   }
   if (raw.sourceTerms !== undefined && typeof raw.sourceTerms !== 'string') {
     errors.push('sourceTerms must be a text value');
+  }
+  if (raw.eligibilityRuleKey !== undefined && typeof raw.eligibilityRuleKey !== 'string') {
+    errors.push('eligibilityRuleKey must be text');
   }
 
   for (const key of Object.keys(raw)) {
@@ -510,16 +531,17 @@ export function buildImportPreview(text, { fileName = '', existingServices = [] 
   const seenIds = new Map();
   const seenNames = new Map();
 
-  for (const { row, raw, contractErrors, contractVersion } of records) {
+  for (const { row, raw, contractErrors, contractVersion, rowErrors } of records) {
     if (contractErrors?.length) {
       report.invalid.push({ row, name: '', errors: contractErrors.map(error => `${error.field}: ${error.message}`), warnings: [] });
       continue;
     }
     const checked = validateRecord(raw);
-    const { errors, warnings } = checked;
-    const service = checked.service && contractVersion
+    const errors = rowErrors?.length ? [...rowErrors, ...checked.errors] : checked.errors;
+    const { warnings } = checked;
+    const service = !errors.length && checked.service && contractVersion
       ? { ...raw, ...checked.service, dataContract: { type: 'service', version: contractVersion } }
-      : checked.service;
+      : errors.length ? null : checked.service;
     const name = typeof raw?.name === 'string' ? raw.name.trim() : '';
     if (!service) {
       report.invalid.push({ row, name, errors, warnings });

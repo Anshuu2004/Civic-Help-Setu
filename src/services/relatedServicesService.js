@@ -1,7 +1,7 @@
 export const MAX_RELATED_SERVICES = 4;
 
 export const RELATED_SERVICES_DISCLAIMER =
-  'Related guides are listed by maintained links or shared category only. They do not imply eligibility or that one service is required for another.';
+  'Related guides are listed by maintained links or shared verified category only. They do not imply eligibility or that one service is required for another.';
 
 const INACTIVE_STATUSES = new Set(['archived', 'retired', 'inactive', 'deleted']);
 
@@ -33,10 +33,17 @@ function sharesJurisdictionState(a, b) {
 /**
  * Resolves curated and explainable shared-category related services.
  * Prevents self-references (cycles), deduplicates relationships, and excludes
- * missing or inactive records.
+ * missing, invalid, or inactive records.
  */
 export function getRelatedServices(currentService, allServices = [], { maxItems = MAX_RELATED_SERVICES } = {}) {
-  if (!currentService || !currentService.id || !Array.isArray(allServices) || maxItems <= 0) {
+  if (
+    !currentService ||
+    typeof currentService !== 'object' ||
+    !currentService.id ||
+    !Array.isArray(allServices) ||
+    !Number.isFinite(maxItems) ||
+    maxItems <= 0
+  ) {
     return [];
   }
 

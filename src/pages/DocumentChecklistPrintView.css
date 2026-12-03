@@ -1,0 +1,41 @@
+@page {
+  margin: 14mm;
+}
+
+.checklist-print-item,
+.checklist-print-source,
+.checklist-print-reminder {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  nav,
+  footer,
+  .navbar,
+  .accessibility-toolbar,
+  .offline-banner,
+  .back-to-top,
+  .checklist-print-controls {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .checklist-print-sheet {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .checklist-print-url {
+    color: #000000 !important;
+    text-decoration: underline;
+    word-break: break-all;
+  }
+}

@@ -57,10 +57,14 @@ describe('relatedServicesService (#1952)', () => {
     expect(related[2].reasonLabel).toBe('Same category: Certificates');
   });
 
-  it('checks active status and handles empty/null inputs safely', () => {
+  it('handles missing data, invalid inputs, and inactive records predictably', () => {
     expect(isActiveServiceRecord({ id: 'a', name: 'A', status: 'retired' })).toBe(false);
     expect(isActiveServiceRecord({ id: 'b', name: 'B', isActive: false })).toBe(false);
+    expect(isActiveServiceRecord(null)).toBe(false);
     expect(getRelatedServices(null, catalog)).toEqual([]);
-    expect(getRelatedServices(catalog[0], [])).toEqual([]);
+    expect(getRelatedServices('invalid', catalog)).toEqual([]);
+    expect(getRelatedServices(catalog[0], 'not-an-array')).toEqual([]);
+    expect(getRelatedServices(catalog[0], catalog, { maxItems: -1 })).toEqual([]);
+    expect(getRelatedServices(catalog[0], catalog, { maxItems: Number.NaN })).toEqual([]);
   });
 });
