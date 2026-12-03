@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { getRelatedServices, isActiveServiceRecord } from './relatedServicesService.js';
 
-describe('relatedServicesService (#1972)', () => {
+describe('relatedServicesService (#1952)', () => {
   const catalog = [
     {
       id: 'birth-certificate',
@@ -22,7 +22,7 @@ describe('relatedServicesService (#1972)', () => {
       name: 'Death Certificate',
       category: 'Certificates',
       jurisdiction: { states: ['Tamil Nadu'] },
-      relatedServiceIds: ['birth-certificate']
+      relatedServiceIds: ['birth-certificate'] // mutual cycle
     },
     {
       id: 'aadhaar-update',

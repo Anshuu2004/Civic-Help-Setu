@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import * as serviceCatalog from '../../services/serviceCatalog';
 import RelatedServicesPanel from './RelatedServicesPanel.jsx';
 
-describe('RelatedServicesPanel (#1972)', () => {
+describe('RelatedServicesPanel (#1952)', () => {
   it('renders accessible related-services cards with working links and non-inference disclaimer', () => {
     const current = {
       id: 'birth-certificate',
