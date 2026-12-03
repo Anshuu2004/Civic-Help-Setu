@@ -72,6 +72,17 @@ export function generateFailedRowsCsv(deadLetterQueue = []) {
   return [headerLine, ...rowLines].join('\n') + '\n';
 }
 
+/** Validate whether a string is a valid http(s) URL with a hostname */
+function isHttpUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  try {
+    const parsed = new URL(value.trim());
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Validate a single record against the schema, returning errors or the mapped service */
 export function validateImportRecord(raw, existingServiceIds = new Map()) {
   const errors = [];
@@ -150,18 +161,20 @@ export function validateImportRecord(raw, existingServiceIds = new Map()) {
     addError('warnings', VALIDATION_ERROR_CODE.INVALID_FORMAT, 'warnings must be a list');
   }
 
-  if (raw.officialSourceUrl) {
-    try {
-      const { protocol } = new URL(raw.officialSourceUrl);
-      if (protocol !== 'https:' && protocol !== 'http:') {
-        addError('officialSourceUrl', VALIDATION_ERROR_CODE.INVALID_FORMAT, 'officialSourceUrl must be a valid http(s) URL');
-      }
-    } catch {
-      addError('officialSourceUrl', VALIDATION_ERROR_CODE.INVALID_FORMAT, 'officialSourceUrl must be a valid http(s) URL');
-    }
+  if (raw.shortDescription !== undefined && typeof raw.shortDescription !== 'string') {
+    addError('shortDescription', VALIDATION_ERROR_CODE.INVALID_FORMAT, 'shortDescription must be text');
   }
 
-  const hasOfficialSource = raw.officialSourceUrl || (Array.isArray(raw.officialSources) && raw.officialSources.length > 0);
+  if (raw.officialSourceUrl !== undefined && raw.officialSourceUrl !== '' && !isHttpUrl(raw.officialSourceUrl)) {
+    addError('officialSourceUrl', VALIDATION_ERROR_CODE.INVALID_FORMAT, 'officialSourceUrl must be a valid http(s) URL');
+  }
+
+  if (raw.sourceUrl !== undefined && raw.sourceUrl !== '' && !isHttpUrl(raw.sourceUrl)) {
+    addError('sourceUrl', VALIDATION_ERROR_CODE.INVALID_FORMAT, 'sourceUrl must be a valid http(s) URL');
+  }
+
+  const hasOfficialSource = Boolean(raw.officialSourceUrl && String(raw.officialSourceUrl).trim()) ||
+    (Array.isArray(raw.officialSources) && raw.officialSources.length > 0);
   if (!hasOfficialSource) {
     addError('officialSourceUrl', VALIDATION_ERROR_CODE.REQUIRED_FIELD, 'at least one official source URL is required');
   }
@@ -175,9 +188,9 @@ export function validateImportRecord(raw, existingServiceIds = new Map()) {
       addError('officialSources', VALIDATION_ERROR_CODE.INVALID_FORMAT, 'officialSources must be a list');
     } else {
       raw.officialSources.forEach((src, idx) => {
-        if (!src || typeof src !== 'object') {
+        if (!src || typeof src !== 'object' || Array.isArray(src)) {
           addError(`officialSources[${idx}]`, VALIDATION_ERROR_CODE.INVALID_FORMAT, `officialSources[${idx}] must be an object`);
-        } else if (src.url && !/^https?:\/\//i.test(src.url)) {
+        } else if (!isHttpUrl(src.url)) {
           addError(`officialSources[${idx}]`, VALIDATION_ERROR_CODE.INVALID_FORMAT, `officialSources[${idx}] URL must be a valid http(s) link`);
         }
       });
@@ -306,6 +319,7 @@ export function csvToImportRecords(text, warnings = []) {
 
   return dataRows.map(({ line, cells }) => {
     const raw = {};
+    const extraNonEmpty = cells.slice(columns.length).some((c) => c.trim() !== '');
     columns.forEach((field, idx) => {
       if (!field) return;
       const cellVal = cells[idx] ?? '';
@@ -317,7 +331,11 @@ export function csvToImportRecords(text, warnings = []) {
     if (raw.speedDays !== undefined) {
       raw.speedDays = Number(raw.speedDays);
     }
-    return { row: line, raw };
+    return {
+      row: line,
+      raw,
+      rowErrors: extraNonEmpty ? ['Row has more columns than the header; check for unescaped commas'] : [],
+    };
   });
 }
 
@@ -396,8 +414,17 @@ export function buildImportPreview(text, { fileName = '', existingServices = [] 
   const seenIds = new Map();
   const seenNames = new Map();
 
-  for (const { row, raw } of records) {
-    const { service, errors, errorDetails, warnings: recWarnings } = validateImportRecord(raw);
+  for (const { row, raw, rowErrors } of records) {
+    const validated = validateImportRecord(raw);
+    const errors = rowErrors?.length ? [...rowErrors, ...validated.errors] : validated.errors;
+    const errorDetails = rowErrors?.length
+      ? [
+          ...rowErrors.map((message) => ({ field: 'record', code: VALIDATION_ERROR_CODE.INVALID_FORMAT, message })),
+          ...validated.errorDetails,
+        ]
+      : validated.errorDetails;
+    const service = errors.length === 0 ? validated.service : null;
+    const recWarnings = validated.warnings;
     const name = typeof raw?.name === 'string' ? raw.name.trim() : '';
 
     if (!service) {

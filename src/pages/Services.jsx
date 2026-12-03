@@ -6,19 +6,21 @@ import RegionalDirectoryStatus from '../components/services/RegionalDirectorySta
 import FilterToolbar from '../components/services/FilterToolbar';
 import QuickFilterPresets from '../components/services/QuickFilterPresets';
 import { QUICK_PRESETS } from '../components/services/quickPresets';
-import DirectoryEmptyState from '../components/services/DirectoryEmptyState';
+import DirectoryStatePanel from '../components/services/DirectoryStatePanel';
 import SearchAnalyticsBar from '../components/services/SearchAnalyticsBar';
 import ServiceComparisonModal from '../components/services/ServiceComparisonModal';
 import ComparisonFloatingTray from '../components/services/ComparisonFloatingTray';
 import { comparisonService, MAX_COMPARE_LIMIT } from '../services/comparisonService';
 import { getSearchSuggestions, rankAndFilterServices } from '../services/searchRankingEngine';
 import StandardPageHeader from '../components/common/StandardPageHeader';
-import { Layers, Scale, Building2 } from 'lucide-react';
-import { parseServiceFilters, normalizeSearchQuery } from '../utils/searchParams';
+import { Layers, Scale, Building2, Share2 } from 'lucide-react';
+import { parseServiceFilters, normalizeSearchQuery, buildShareableDirectoryUrl } from '../utils/searchParams';
 import { parseJurisdictionFilters } from '../services/jurisdictionService';
 import RtiBuilderModal from '../components/services/RtiBuilderModal';
 import GrievanceClassificationRouterModal from '../components/grievance/GrievanceClassificationRouterModal';
 import DirectoryKeyboardHelp from '../components/services/DirectoryKeyboardHelp';
+import SelectedServicesCsvExportControl from '../components/services/SelectedServicesCsvExportControl';
+import CategoryBreadcrumbs from '../components/services/CategoryBreadcrumbs';
 
 const Services = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -56,8 +58,39 @@ const Services = () => {
     setCompareNotice('Comparison cleared.');
   };
 
-  // Built-in guides plus the ones the admin saved, read once when the page opens.
-  const [allServices] = useState(getAllServices);
+  // Built-in guides plus the ones the admin saved, read safely with retry support.
+  const [directoryState, setDirectoryState] = useState(() => {
+    try {
+      const items = getAllServices();
+      return { services: Array.isArray(items) ? items : [], status: 'ready', error: '' };
+    } catch (err) {
+      return {
+        services: [],
+        status: 'error',
+        error: err?.message || 'Unable to load civic service catalog.'
+      };
+    }
+  });
+  const [directoryAnnouncement, setDirectoryAnnouncement] = useState('');
+  const allServices = directoryState.services;
+
+  const handleRetryLoad = () => {
+    setDirectoryState((prev) => ({ ...prev, status: 'loading', error: '' }));
+    setDirectoryAnnouncement('Retrying civic service directory load.');
+    try {
+      const items = getAllServices();
+      const safeItems = Array.isArray(items) ? items : [];
+      setDirectoryState({ services: safeItems, status: 'ready', error: '' });
+      setDirectoryAnnouncement(`Loaded ${safeItems.length} civic services.`);
+    } catch (err) {
+      setDirectoryState({
+        services: [],
+        status: 'error',
+        error: err?.message || 'Unable to load civic service catalog.'
+      });
+      setDirectoryAnnouncement('Failed to reload civic service directory.');
+    }
+  };
 
   const categories = useMemo(() => {
     return ['All', ...new Set(allServices.map((s) => s.category))];
@@ -95,20 +128,20 @@ const Services = () => {
     [allServices, searchQuery]
   );
 
-  const updateParam = (key, value, defaultValue = 'All') => {
+  const updateParam = (key, value, defaultValue = 'All', { replace = false } = {}) => {
     const nextParams = new URLSearchParams(searchParams);
     if (!value || value === defaultValue || value === '') {
       nextParams.delete(key);
     } else {
       nextParams.set(key, value);
     }
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace });
   };
 
   const handleCategoryChange = (cat) => updateParam('cat', cat, 'All');
-  const handleSearchChange = (query) => updateParam('q', normalizeSearchQuery(query), '');
+  const handleSearchChange = (query) => updateParam('q', normalizeSearchQuery(query), '', { replace: true });
   const handleModeChange = (mode) => updateParam('mode', mode, 'All');
-  const handleEligibilityChange = (value) => updateParam('elig', value, '');
+  const handleEligibilityChange = (value) => updateParam('elig', value, '', { replace: true });
   const handleDifficultyChange = (diff) => updateParam('diff', diff, 'All');
   const handleDepartmentChange = (dept) => updateParam('dept', dept, 'All');
   const handleStateChange = (state) => {
@@ -116,7 +149,7 @@ const Services = () => {
     nextParams.delete('district');
     if (!state || state === 'All') nextParams.delete('state');
     else nextParams.set('state', state);
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace: false });
   };
   const handleDistrictChange = (district) => updateParam('district', district, 'All');
   const handleFeeChange = (fee) => updateParam('fee', fee, 'All');
@@ -132,7 +165,7 @@ const Services = () => {
     Object.entries(preset.filterParams).forEach(([k, v]) => {
       nextParams.set(k, v);
     });
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace: false });
   };
 
   const activePresetId = useMemo(() => {
@@ -144,7 +177,39 @@ const Services = () => {
   }, [searchParams]);
 
   const handleResetFilters = () => {
-    setSearchParams({}, { replace: true });
+    setSearchParams({}, { replace: false });
+    setDirectoryAnnouncement('All directory filters reset.');
+  };
+
+  const [shareCopiedNotice, setShareCopiedNotice] = useState('');
+  const handleCopyShareLink = async () => {
+    const sharePath = buildShareableDirectoryUrl(
+      '/services',
+      {
+        searchQuery,
+        category: activeCategory,
+        department: selectedDepartment,
+        mode: selectedMode,
+        difficulty: selectedDifficulty,
+        fee: selectedFee,
+        speed: selectedSpeed,
+        sortBy,
+        state: selectedState,
+        district: selectedDistrict
+      },
+      { categories, departments }
+    );
+    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : sharePath;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl);
+        setShareCopiedNotice('Copied shareable directory link.');
+        return;
+      }
+    } catch {
+      // Clipboard blocked; fall through to announce URL path
+    }
+    setShareCopiedNotice(`Shareable directory URL ready: ${sharePath}`);
   };
 
   const handleSelectChip = (chip) => {
@@ -294,6 +359,7 @@ const Services = () => {
               Public transport concessions
             </Link>
             <DirectoryKeyboardHelp />
+            <SelectedServicesCsvExportControl services={filteredServices} />
           </div>
         </StandardPageHeader>
 
@@ -351,7 +417,27 @@ const Services = () => {
         />
 
         {/* Quick Filter Presets Chips */}
-        <QuickFilterPresets activePresetId={activePresetId} onSelectPreset={handleSelectPreset} />
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+          <QuickFilterPresets activePresetId={activePresetId} onSelectPreset={handleSelectPreset} />
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            className="btn btn-outline"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+          >
+            <Share2 size={14} aria-hidden="true" />
+            <span>Copy Shareable Link</span>
+          </button>
+        </div>
+        {shareCopiedNotice && (
+          <p className="sr-only" role="status" aria-live="polite">{shareCopiedNotice}</p>
+        )}
+        <noscript>
+          <form method="get" action="/services" style={{ marginBottom: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <input type="text" name="q" defaultValue={searchQuery} aria-label="Search civic services" placeholder="Search services..." />
+            <button type="submit">Apply Directory Filters</button>
+          </form>
+        </noscript>
 
         {/* Multi-Faceted Filter & Search Toolbar */}
         <FilterToolbar
@@ -384,9 +470,22 @@ const Services = () => {
         />
 
         <RegionalDirectoryStatus services={filteredServices} />
+        <CategoryBreadcrumbs
+          category={activeCategory}
+          department={selectedDepartment}
+          searchParams={searchParams}
+        />
 
-        {/* Services Grid or Empty State */}
-        {filteredServices.length > 0 ? (
+        {/* Services Grid or Loading / Error / Empty State */}
+        {directoryState.status === 'loading' || directoryState.status === 'error' ? (
+          <DirectoryStatePanel
+            status={directoryState.status}
+            errorMessage={directoryState.error}
+            hasActiveFilters={hasFilterFacets}
+            onReset={handleResetFilters}
+            onRetry={handleRetryLoad}
+          />
+        ) : filteredServices.length > 0 ? (
           <div
             style={{
               display: 'grid',
@@ -406,7 +505,8 @@ const Services = () => {
             ))}
           </div>
         ) : (
-          <DirectoryEmptyState
+          <DirectoryStatePanel
+            status="empty"
             searchQuery={searchQuery}
             activeCategory={activeCategory}
             hasActiveFilters={hasFilterFacets}
@@ -415,6 +515,7 @@ const Services = () => {
             onClearSearch={() => handleSearchChange('')}
           />
         )}
+        <p className="sr-only" role="status" aria-live="polite">{directoryAnnouncement}</p>
 
         {/* Floating Comparison Tray */}
         <ComparisonFloatingTray

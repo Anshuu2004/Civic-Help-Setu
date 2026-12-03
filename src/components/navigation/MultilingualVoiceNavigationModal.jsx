@@ -44,24 +44,6 @@ export default function MultilingualVoiceNavigationModal({ isOpen, onClose }) {
 
   const recognitionRef = useRef(null);
 
-  // Stop speaking and listening when modal closes
-  useEffect(() => {
-    if (!isOpen) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // Ignore
-        }
-      }
-      stopSpeaking();
-      setIsListening(false);
-      setIsSpeaking(false);
-      setSpeakingServiceId(null);
-      setRecognitionError('');
-    }
-  }, [isOpen]);
-
   useEffect(() => {
     return () => {
       if (recognitionRef.current) {
@@ -306,6 +288,15 @@ export default function MultilingualVoiceNavigationModal({ isOpen, onClose }) {
                 <span>Limits</span>
               </button>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs leading-relaxed text-slate-700">
+            <p className="m-0">
+              Voice navigation turns your speech into a search for civic services and can read key guide details aloud. Supported languages: {SUPPORTED_VOICE_LANGUAGES.map((language) => language.name).join(', ')}.
+            </p>
+            <p className="mb-0 mt-2">
+              You can type instead at any time. Microphone access is only requested after you choose Start and confirm; browser speech recognition may process audio through your browser provider.
+            </p>
           </div>
 
           {showLimitations && (

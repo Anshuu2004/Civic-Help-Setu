@@ -74,8 +74,9 @@ describe('service directory sorting by recently verified (#1950)', () => {
     ]);
   });
 
-  it('handles empty results safely and parses verified sort keys from URL params', () => {
+  it('handles empty and invalid inputs safely and parses verified sort keys from URL params', () => {
     expect(rankAndFilterServices([], { sortBy: 'verified-desc' })).toEqual([]);
+    expect(rankAndFilterServices(null, { sortBy: 'verified-desc' })).toEqual([]);
     expect(parseServiceFilters(new URLSearchParams('sort=verified-desc')).sortBy).toBe('verified-desc');
     expect(parseServiceFilters(new URLSearchParams('sort=verified-asc')).sortBy).toBe('verified-asc');
   });

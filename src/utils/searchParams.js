@@ -92,3 +92,98 @@ export const parseReferenceParam = (value) => normalizeText(value, MAX_ID_LENGTH
 
 /** The assistant's ?q= text: cleaned and cut to a sensible length, '' when nothing is left. */
 export const parseAssistantQuery = (value) => normalizeText(value, MAX_ASSISTANT_QUERY_LENGTH);
+
+export const SHAREABLE_FILTER_KEYS = Object.freeze([
+  'q',
+  'cat',
+  'dept',
+  'mode',
+  'diff',
+  'fee',
+  'speed',
+  'sort',
+  'state',
+  'district'
+]);
+
+const SENSITIVE_SHARE_PATTERNS = [
+  /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/,
+  /\b[A-Z]{5}\d{4}[A-Z]\b/i,
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+  /\b(?:\+91[\s-]?)?[6-9]\d{9}\b/,
+  /\b(?:bearer|token|session|auth|password|otp|aadhaar|pan|case\s*(?:id|no|number)|application\s*(?:id|no|number))\b/i
+];
+
+export const isSensitiveShareText = (value) => {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  return SENSITIVE_SHARE_PATTERNS.some((regex) => regex.test(value));
+};
+
+/**
+ * Encodes only allowlisted, non-default, non-sensitive directory filter and sort
+ * choices into URLSearchParams for sharing. Never serializes personal data,
+ * free-text eligibility/case details (`elig`), or auth tokens.
+ */
+export const buildShareableFilterParams = (filters = {}, { categories = [], departments = [] } = {}) => {
+  const params = new URLSearchParams();
+
+  const rawQuery = normalizeText(filters.searchQuery ?? filters.q ?? '', MAX_SEARCH_LENGTH);
+  if (rawQuery && !isSensitiveShareText(rawQuery)) {
+    params.set('q', rawQuery);
+  }
+
+  const cat = categories.length > 0
+    ? pickAllowed(filters.category ?? filters.cat, categories, 'All')
+    : normalizeText(filters.category ?? filters.cat ?? '', 60);
+  if (cat && cat !== 'All') params.set('cat', cat);
+
+  const dept = departments.length > 0
+    ? pickAllowed(filters.department ?? filters.dept, departments, 'All')
+    : normalizeText(filters.department ?? filters.dept ?? '', 80);
+  if (dept && dept !== 'All') params.set('dept', dept);
+
+  const mode = pickAllowed(filters.mode, FILTER_OPTIONS.mode, 'All');
+  if (mode !== 'All') params.set('mode', mode);
+
+  const diff = pickAllowed(filters.difficulty ?? filters.diff, FILTER_OPTIONS.diff, 'All');
+  if (diff !== 'All') params.set('diff', diff);
+
+  const fee = pickAllowed(filters.fee, FILTER_OPTIONS.fee, 'All');
+  if (fee !== 'All') params.set('fee', fee);
+
+  const speed = pickAllowed(filters.speed, FILTER_OPTIONS.speed, 'All');
+  if (speed !== 'All') params.set('speed', speed);
+
+  const sort = pickAllowed(filters.sortBy ?? filters.sort, SORT_KEYS, 'relevance');
+  if (sort !== 'relevance') params.set('sort', sort);
+
+  const state = normalizeText(filters.state ?? '', 60);
+  if (state && state !== 'All' && !isSensitiveShareText(state)) {
+    params.set('state', state);
+  }
+
+  const district = normalizeText(filters.district ?? '', 60);
+  if (district && district !== 'All' && !isSensitiveShareText(district)) {
+    params.set('district', district);
+  }
+
+  return params;
+};
+
+export const buildShareableDirectoryUrl = (basePath = '/services', filters = {}, known = {}) => {
+  const params = buildShareableFilterParams(filters, known);
+  const query = params.toString();
+  return query ? `${basePath}?${query}` : basePath;
+};
+
+export const decodeShareableDirectoryFilters = (input, known = {}) => {
+  const params = input instanceof URLSearchParams ? input : new URLSearchParams(String(input || ''));
+  const base = parseServiceFilters(params, known);
+  const state = normalizeText(params.get('state') ?? '', 60) || 'All';
+  const district = normalizeText(params.get('district') ?? '', 60) || 'All';
+  return {
+    ...base,
+    state: isSensitiveShareText(state) ? 'All' : state,
+    district: isSensitiveShareText(district) ? 'All' : district
+  };
+};

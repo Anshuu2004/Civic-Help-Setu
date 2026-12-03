@@ -318,9 +318,9 @@ export const rankAndFilterServices = (
     state = 'All',
     district = 'All',
     sortBy = 'relevance',
-  }
+  } = {}
 ) => {
-  let result = [...services];
+  let result = Array.isArray(services) ? [...services].filter(Boolean) : [];
 
   // 1. Category Filter
   if (category && category !== 'All') {
