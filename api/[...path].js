@@ -102,9 +102,6 @@ import officialUrlValidator from "./_lib/handlers/official-url-validator.js";
 import verifiablePresentations from "./_lib/handlers/verifiable-presentations.js";
 import voterRollAssistant from "./_lib/handlers/voter-roll-assistant.js";
 
-
-import temporalPolicy from "./_lib/handlers/temporal-policy.js";
-
 import digitalTwinSimulations from "./_lib/handlers/digital-twin-simulations.js";
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import treePlantationSurvival from "./_lib/handlers/tree-plantation-survival.js";
