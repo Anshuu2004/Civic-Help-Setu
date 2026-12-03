@@ -68,6 +68,7 @@ const ScheduledPublicationWorkspace = lazy(() => import('./pages/ScheduledPublic
 const CatalogDuplicateReviewWorkspace = lazy(() => import('./pages/CatalogDuplicateReviewWorkspace'));
 const ServiceArchiveRestoreWorkspace = lazy(() => import('./pages/ServiceArchiveRestoreWorkspace'));
 const CatalogChangeReasonWorkspace = lazy(() => import('./pages/CatalogChangeReasonWorkspace'));
+const ContentChangeSummaryWorkspace = lazy(() => import('./pages/ContentChangeSummaryWorkspace'));
 const RoleScopedCatalogPermissionsWorkspace = lazy(() => import('./pages/RoleScopedCatalogPermissionsWorkspace'));
 const StaleServiceReviewQueueWorkspace = lazy(() => import('./pages/StaleServiceReviewQueueWorkspace'));
 const Saved = lazy(() => import('./pages/Saved'));
@@ -83,6 +84,7 @@ const SharedDirectoryView = lazy(() => import('./pages/SharedDirectoryView'));
 const PublicApplicationStatusView = lazy(() => import('./pages/PublicApplicationStatusView'));
 const SharedProfileView = lazy(() => import('./pages/SharedProfileView'));
 const EligibilityCompareWorkspacePage = lazy(() => import('./pages/EligibilityCompareWorkspacePage'));
+const JurisdictionRequirementComparisonPage = lazy(() => import('./pages/JurisdictionRequirementComparisonPage'));
 const ApplicationDeadlineRulesPage = lazy(() => import('./pages/ApplicationDeadlineRulesPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
@@ -114,6 +116,9 @@ const WaterTankerTracker = lazy(() => import('./pages/WaterTankerTracker'));
 const SeniorCitizenPathwayPage = lazy(() => import('./pages/SeniorCitizenPathwayPage'));
 const DocumentAuthenticityPage = lazy(() => import('./pages/DocumentAuthenticityPage'));
 const WaterNoticesPage = lazy(() => import('./pages/WaterNoticesPage'));
+const ScamTriagePage = lazy(() => import('./pages/ScamTriagePage'));
+const HealthDirectoryPage = lazy(() => import('./pages/HealthDirectoryPage'));
+const WasteCollectionPage = lazy(() => import('./pages/WasteCollectionPage'));
 const AlgorithmRegistryPage = lazy(() => import('./pages/AlgorithmRegistryPage'));
 const RecordsRequestTrackerPage = lazy(() => import('./pages/RecordsRequestTrackerPage'));
 const AddressChangePlanner = lazy(() => import('./pages/AddressChangePlanner'));
@@ -196,6 +201,9 @@ const PolicySimulationWorkspace = lazy(() => import('./pages/PolicySimulationWor
 const ChaosResilienceWorkspace = lazy(() => import('./pages/ChaosResilienceWorkspace'));
 const ComplaintQualityCoachWorkspace = lazy(() => import('./pages/ComplaintQualityCoachWorkspace'));
 const ServiceChangeSandboxWorkspace = lazy(() => import('./pages/ServiceChangeSandboxWorkspace'));
+const PrivacySafeServiceFeedbackPage = lazy(() => import('./pages/PrivacySafeServiceFeedbackPage'));
+const DocumentChecklistPrintView = lazy(() => import('./pages/DocumentChecklistPrintView'));
+const CivicTechIntegrationSandboxWorkspace = lazy(() => import('./pages/CivicTechIntegrationSandboxWorkspace'));
 const DigitalEvidenceLockerWorkspace = lazy(() => import('./pages/DigitalEvidenceLockerWorkspace'));
 const RedactedSharingRoomWorkspace = lazy(() => import('./pages/RedactedSharingRoomWorkspace'));
 const CaseCollaborationWorkspace = lazy(() => import('./components/caseCollaboration/CaseCollaborationWorkspace'));
@@ -208,6 +216,11 @@ const AbuseDashboardPage = lazy(() => import('./components/abuse-control-plane/A
 const CostCarbonGovernorWorkspacePage = lazy(() => import('./pages/CostCarbonGovernorWorkspace'));
 const TrafficChallanWorkspace = lazy(() => import('./pages/TrafficChallanWorkspace'));
 const FoodSafetyWorkspace = lazy(() => import('./pages/FoodSafetyWorkspace'));
+const WorkflowCompletionAnalyticsWorkspace = lazy(() => import('./pages/WorkflowCompletionAnalyticsWorkspace'));
+const ContactVerificationCampaignWorkspace = lazy(() => import('./pages/ContactVerificationCampaignWorkspace'));
+const PublicNoticeArchiveWorkspace = lazy(() => import('./pages/PublicNoticeArchiveWorkspace'));
+const UtilityOutageAssistanceWorkspace = lazy(() => import('./pages/UtilityOutageAssistanceWorkspace'));
+const AccessibilityAccommodationDirectoryWorkspace = lazy(() => import('./pages/AccessibilityAccommodationDirectoryWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
 const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueObservatoryWorkspace'));
 const TransportLostAndFoundWorkspace = lazy(() => import('./pages/TransportLostAndFoundWorkspace'));
@@ -326,10 +339,17 @@ function AppRoot() {
 
                             {/* Secure agent sandbox for untrusted civic document processing */}
                             <Route path="/agent-sandbox" element={<AgentSandboxWorkspace />} />
+                            {/* Civic-tech integration sandbox (#1916) */}
+                            <Route path="/civic-tech-sandbox" element={<CivicTechIntegrationSandboxWorkspace />} />
+                            <Route path="/integration-sandbox" element={<CivicTechIntegrationSandboxWorkspace />} />
 
                             {/* Public service journey benchmark and open evaluation dataset */}
                             <Route path="/journey-benchmark" element={<JourneyBenchmarkPage />} />
                             <Route path="/checklist-builder" element={<GuidedChecklistBuilderPage />} />
+                            <Route path="/service-feedback" element={<PrivacySafeServiceFeedbackPage />} />
+                            <Route path="/services/:id/feedback" element={<PrivacySafeServiceFeedbackPage />} />
+                            <Route path="/checklist-print" element={<DocumentChecklistPrintView />} />
+                            <Route path="/services/:id/checklist-print" element={<DocumentChecklistPrintView />} />
                             <Route path="/benchmark" element={<JourneyBenchmarkPage />} />
                             <Route path="/knowledge-graph" element={<KnowledgeGraphQueryWorkspace />} />
                             <Route path="/knowledge-graph-query" element={<KnowledgeGraphQueryWorkspace />} />
@@ -343,6 +363,8 @@ function AppRoot() {
                             <Route path="/ward-budget/:id" element={<WardBudgetWorkspace />} />
                             <Route path="/digital-twin" element={<CivicWorkflowDigitalTwinWorkspace />} />
                             <Route path="/eligibility-compare" element={<EligibilityCompareWorkspacePage />} />
+                            <Route path="/compare-jurisdictions" element={<JurisdictionRequirementComparisonPage />} />
+                            <Route path="/jurisdiction-comparison" element={<JurisdictionRequirementComparisonPage />} />
                             <Route path="/admin/digital-twin" element={<CivicWorkflowDigitalTwinWorkspace />} />
                             <Route path="/services/:id" element={<ServiceDetails />} />
                             <Route path="/acronyms" element={<Acronyms />} />
@@ -373,6 +395,9 @@ function AppRoot() {
                             <Route path="/senior-pathway" element={<SeniorCitizenPathwayPage />} />
                             <Route path="/document-authenticity" element={<DocumentAuthenticityPage />} />
                             <Route path="/water-notices" element={<WaterNoticesPage />} />
+                            <Route path="/scam-reports" element={<ScamTriagePage />} />
+                            <Route path="/health-services" element={<HealthDirectoryPage />} />
+                            <Route path="/waste-collection" element={<WasteCollectionPage />} />
                             <Route path="/algorithm-registry" element={<AlgorithmRegistryPage />} />
                             <Route path="/records-requests" element={<RecordsRequestTrackerPage />} />
                             <Route path="/glossary" element={<MultilingualGlossaryPage />} />
@@ -473,6 +498,15 @@ function AppRoot() {
                             <Route path="/scheme-renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/renewal-calendar" element={<SchemeRenewalCalendarWorkspace />} />
                             <Route path="/language-coverage" element={<LanguageCoveragePage />} />
+                            <Route path="/workflow-completion-analytics" element={<WorkflowCompletionAnalyticsWorkspace />} />
+                            <Route path="/maintainer-analytics" element={<WorkflowCompletionAnalyticsWorkspace />} />
+                            <Route path="/contact-verification-campaign" element={<ContactVerificationCampaignWorkspace />} />
+                            <Route path="/public-notice-archive" element={<PublicNoticeArchiveWorkspace />} />
+                            <Route path="/notice-archive" element={<PublicNoticeArchiveWorkspace />} />
+                            <Route path="/utility-outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
+                            <Route path="/outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
+                            <Route path="/accessibility-accommodation" element={<AccessibilityAccommodationDirectoryWorkspace />} />
+                            <Route path="/accommodation-directory" element={<AccessibilityAccommodationDirectoryWorkspace />} />
                             <Route path="/citizen-drafts" element={<CitizenDraftSyncWorkspace />} />
                             <Route path="/draft-sync" element={<CitizenDraftSyncWorkspace />} />
 
@@ -621,6 +655,8 @@ function AppRoot() {
                             <Route path="/service-archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
                             <Route path="/archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
                             <Route path="/catalog-change-reason" element={<CatalogChangeReasonWorkspace />} />
+                            <Route path="/content-change-summary" element={<ContentChangeSummaryWorkspace />} />
+                            <Route path="/maintainer-change-summary" element={<ContentChangeSummaryWorkspace />} />
                             <Route path="/change-reason" element={<CatalogChangeReasonWorkspace />} />
                             <Route path="/role-scoped-catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />
                             <Route path="/catalog-permissions" element={<RoleScopedCatalogPermissionsWorkspace />} />

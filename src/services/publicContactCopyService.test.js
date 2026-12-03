@@ -39,7 +39,14 @@ describe('publicContactCopyService (#1951)', () => {
     expect(serialized).not.toContain('officer@private.local');
   });
 
-  it('copies only the selected value on success and returns graceful fallback on clipboard denial', async () => {
+  it('handles missing/invalid inputs and clipboard denial gracefully', async () => {
+    expect(extractEligiblePublicContacts(null)).toEqual([]);
+    expect(extractEligiblePublicContacts('invalid')).toEqual([]);
+
+    const emptyCopy = await copyPublicContactValue('   ', { writeText: vi.fn() });
+    expect(emptyCopy.ok).toBe(false);
+    expect(emptyCopy.fallbackRequired).toBe(true);
+
     const writeText = vi.fn().mockResolvedValue(undefined);
     const okRes = await copyPublicContactValue('  1800-111-2222  ', { writeText });
     expect(okRes.ok).toBe(true);

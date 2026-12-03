@@ -1,46 +1,71 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { LANGUAGE_KEY, loadLanguage, saveLanguage, normalizeLanguage } from './languagePreference';
+import {
+  LANGUAGE_KEY,
+  SOURCE_LANGUAGE,
+  loadLanguage,
+  normalizeLanguage,
+  saveLanguage,
+  resetLanguage
+} from './languagePreference.js';
 
-const makeStorage = (initial = {}) => {
-  const data = { ...initial };
-  return {
-    getItem: vi.fn((k) => (k in data ? data[k] : null)),
-    setItem: vi.fn((k, v) => { data[k] = String(v); }),
-    data,
-  };
-};
-
-describe('languagePreference', () => {
+describe('languagePreference (#1948)', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
-    vi.stubGlobal('localStorage', makeStorage());
   });
 
-  it('defaults to English when nothing is saved', () => {
-    expect(loadLanguage()).toBe('en');
-  });
-
-  it('remembers the chosen language', () => {
-    expect(saveLanguage('ta')).toBe('ta');
-    expect(localStorage.data[LANGUAGE_KEY]).toBe('ta');
-    expect(loadLanguage()).toBe('ta');
-  });
-
-  it('ignores unsupported values', () => {
-    expect(normalizeLanguage('fr')).toBe('en');
-    expect(saveLanguage('fr')).toBe('en');
-    vi.stubGlobal('localStorage', makeStorage({ [LANGUAGE_KEY]: 'xx' }));
-    expect(loadLanguage()).toBe('en');
-  });
-
-  it('still applies the choice when storage is blocked', () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('restores supported language preference and falls back safely for unsupported values', () => {
+    const store = new Map();
     vi.stubGlobal('localStorage', {
-      getItem: () => { throw new Error('blocked'); },
-      setItem: () => { throw new Error('blocked'); },
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, v),
+      removeItem: (k) => store.delete(k)
     });
-    expect(loadLanguage()).toBe('en');
+
+    expect(loadLanguage()).toBe(SOURCE_LANGUAGE);
+
     expect(saveLanguage('hi')).toBe('hi');
-    spy.mockRestore();
+    expect(loadLanguage()).toBe('hi');
+
+    // Unsupported saved code falls back to English
+    store.set(LANGUAGE_KEY, 'fr');
+    expect(loadLanguage()).toBe('en');
+
+    // Unsupported save input normalizes to English
+    expect(saveLanguage('xx')).toBe('en');
+    expect(store.get(LANGUAGE_KEY)).toBe('en');
+
+    // Reset clears key and returns English
+    expect(resetLanguage()).toBe('en');
+    expect(store.has(LANGUAGE_KEY)).toBe(false);
+  });
+
+  it('handles storage failures gracefully without throwing', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('SecurityError: storage blocked');
+      },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => {
+        throw new Error('SecurityError');
+      }
+    });
+
+    expect(loadLanguage()).toBe('en');
+    expect(saveLanguage('ta')).toBe('ta');
+    expect(resetLanguage()).toBe('en');
+  });
+
+  it('normalizes null, undefined, and non-string inputs and handles missing localStorage (#1968)', () => {
+    expect(normalizeLanguage(null)).toBe('en');
+    expect(normalizeLanguage(undefined)).toBe('en');
+    expect(normalizeLanguage(123)).toBe('en');
+    expect(normalizeLanguage({ code: 'hi' })).toBe('en');
+
+    vi.stubGlobal('localStorage', undefined);
+    expect(loadLanguage()).toBe('en');
+    expect(saveLanguage('bn')).toBe('bn');
+    expect(resetLanguage()).toBe('en');
   });
 });

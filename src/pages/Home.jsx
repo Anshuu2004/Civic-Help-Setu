@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import SearchBox from '../components/SearchBox';
 import { 
   BookOpen, 
@@ -11,13 +11,31 @@ import {
   ShieldAlert, 
   Compass, 
   Pause, 
-  Play 
+  Play,
+  PhoneCall,
+  Wifi,
+  WifiOff,
+  Mic
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import QuickActionPanel from '../components/QuickActionPanel';
 import DisasterReliefHubModal from '../components/emergency/DisasterReliefHubModal';
+import EmergencyHelplineModal from '../components/emergency/EmergencyHelplineModal';
+import OfflineCacheStatusModal from '../components/common/OfflineCacheStatusModal';
+import MultilingualVoiceNavigationModal from '../components/navigation/MultilingualVoiceNavigationModal';
 import LifeEventNavigatorModal from '../components/journey/LifeEventNavigatorModal';
 import { useAccessibleTypewriter } from '../hooks/useAccessibleTypewriter';
+import { useNetwork } from '../context/NetworkContext';
+import { SUPPORTED_VOICE_LANGUAGES } from '../services/multilingualVoiceNavigationService';
+import './Home.css';
+
+const HOME_ACTIONS = [
+  { id: 'find-service', label: 'Service guides', hint: 'Find clear steps and official links.', to: '/services' },
+  { id: 'check-eligibility', label: 'Check eligibility', hint: 'Explore services that may fit your situation.', to: '/eligibility' },
+  { id: 'locate-office', label: 'Nearby offices', hint: 'Find a service office near you.', to: '/nearby' },
+  { id: 'track-application', label: 'Track an application', hint: 'Review your saved application journey.', to: '/track' },
+  { id: 'civic-assistant', label: 'AI assistant', hint: 'Ask a question in everyday language.', to: '/assistant' },
+];
 
 const Home = () => {
   const typingWords = [
@@ -38,6 +56,10 @@ const Home = () => {
 
   const [isReliefModalOpen, setIsReliefModalOpen] = useState(false);
   const [isLifeEventModalOpen, setIsLifeEventModalOpen] = useState(false);
+  const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState(false);
+  const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
+  const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const { isOnline } = useNetwork();
 
   return (
     <div style={{ position: 'relative', overflow: 'hidden' }}>
@@ -138,8 +160,19 @@ const Home = () => {
               lineHeight: '1.6' 
             }}
           >
-            Civic Help Setu translates bureaucratic processes into clear, actionable steps using verified official sources. No jargon, just answers.
+            Civic Help Setu turns civic processes into clear, actionable steps and links you to official sources. No jargon, just answers.
           </p>
+
+          <div className="home-emergency-slot">
+            <button
+              type="button"
+              onClick={() => setIsEmergencyModalOpen(true)}
+              className="home-emergency-action"
+            >
+              <PhoneCall size={19} aria-hidden="true" />
+              <span>Emergency help — view helplines</span>
+            </button>
+          </div>
           
           {/* Primary Search Interaction */}
           <div 
@@ -152,6 +185,10 @@ const Home = () => {
           >
             <SearchBox size="large" placeholder="What do you need help with? (e.g. Lost Aadhaar card)" />
           </div>
+
+          <p className="home-independence-note">
+            Civic Help Setu is an independent civic assistance platform. We link to official government portals; we do not submit applications for you.
+          </p>
 
           {/* Action CTAs */}
           <div 
@@ -209,8 +246,44 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Quick Actions */}
-      <QuickActionPanel />
+      <QuickActionPanel title="Choose what you need" actions={HOME_ACTIONS} />
+
+      <section className="home-support-section" aria-label="Offline and voice access">
+        <div className="container home-support-grid">
+          <article className="home-support-card">
+            <div className="home-support-heading">
+              {isOnline ? <Wifi size={22} aria-hidden="true" /> : <WifiOff size={22} aria-hidden="true" />}
+              <h2>Offline access</h2>
+            </div>
+            <p className="home-network-state" role="status">
+              {isOnline
+                ? 'You are online. Save or refresh your saved guides before you lose connectivity.'
+                : 'You are offline. Only guides saved on this device are available without a connection.'}
+            </p>
+            <button type="button" className="home-support-button" onClick={() => setIsOfflineModalOpen(true)}>
+              View saved offline guides
+            </button>
+          </article>
+
+          <article className="home-support-card">
+            <div className="home-support-heading">
+              <Mic size={22} aria-hidden="true" />
+              <h2>Voice navigation</h2>
+            </div>
+            <p>Speak a service need to search guides and hear key service details. You can always type or use the links above instead.</p>
+            <ul className="home-language-list" aria-label="Supported voice languages">
+              {SUPPORTED_VOICE_LANGUAGES.map((language) => <li key={language.code}>{language.label}</li>)}
+            </ul>
+            <button type="button" className="home-support-button" onClick={() => setIsVoiceModalOpen(true)}>
+              Choose voice navigation
+            </button>
+            <p className="home-voice-permission-note">Opening voice navigation does not request microphone access. You choose whether to start listening inside it.</p>
+          </article>
+        </div>
+        <p className="container home-privacy-note">
+          Offline guide copies are saved in this browser on this device. Voice speech-to-text uses your browser’s speech service; details appear before you choose to allow microphone access. <Link to="/privacy">Read our privacy information</Link>.
+        </p>
+      </section>
 
       {/* Trust Bar */}
       <section className="section section-bg" style={{ padding: '4rem 0' }}>
@@ -218,8 +291,8 @@ const Home = () => {
           <div className="animate-fade-in" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             <div style={{ padding: '0.75rem', background: 'var(--glass-bg)', borderRadius: '0.75rem', border: '1px solid var(--border-light)' }}><Shield size={24} color="var(--accent-main)" /></div>
             <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.25rem' }}>Verified Sources</h3>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Official gov links only.</p>
+              <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.25rem' }}>Official links</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Links to government portals where available.</p>
             </div>
           </div>
           <div className="animate-fade-in delay-100" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -273,7 +346,7 @@ const Home = () => {
                 <Shield size={28} color="#f472b6" />
               </div>
               <h3 style={{ fontSize: '1.5rem', fontWeight: '700', marginBottom: '1rem' }}>3. Apply Safely</h3>
-              <p style={{ color: 'var(--text-secondary)' }}>We never process applications directly. We point you directly to the verified portal so you can apply securely.</p>
+              <p style={{ color: 'var(--text-secondary)' }}>We do not submit applications. Follow the links to the relevant government portal and check its current instructions.</p>
             </div>
           </div>
         </div>
@@ -317,6 +390,15 @@ const Home = () => {
       {/* Emergency & Life Navigator Modals */}
       {isReliefModalOpen && (
         <DisasterReliefHubModal isOpen={isReliefModalOpen} onClose={() => setIsReliefModalOpen(false)} />
+      )}
+      {isEmergencyModalOpen && (
+        <EmergencyHelplineModal isOpen={isEmergencyModalOpen} onClose={() => setIsEmergencyModalOpen(false)} />
+      )}
+      {isOfflineModalOpen && (
+        <OfflineCacheStatusModal isOpen={isOfflineModalOpen} onClose={() => setIsOfflineModalOpen(false)} />
+      )}
+      {isVoiceModalOpen && (
+        <MultilingualVoiceNavigationModal isOpen={isVoiceModalOpen} onClose={() => setIsVoiceModalOpen(false)} />
       )}
       {isLifeEventModalOpen && (
         <LifeEventNavigatorModal isOpen={isLifeEventModalOpen} onClose={() => setIsLifeEventModalOpen(false)} />
