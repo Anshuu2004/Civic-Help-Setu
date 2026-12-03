@@ -51,7 +51,7 @@ const sampleServices = [
   }
 ];
 
-describe('service directory sorting by review date (#1970)', () => {
+describe('service directory sorting by recently verified (#1950)', () => {
   it('sorts newest verified first with deterministic tie-breaking and undated records last', () => {
     const sorted = rankAndFilterServices(sampleServices, { sortBy: 'verified-desc' });
     expect(sorted.map((s) => s.id)).toEqual([

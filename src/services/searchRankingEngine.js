@@ -289,6 +289,7 @@ export const compareServicesByVerifiedDate = (a, b, direction = 'desc') => {
   const tsA = getServiceVerifiedTimestamp(a);
   const tsB = getServiceVerifiedTimestamp(b);
 
+  // Records without review dates are always ordered last.
   if (tsA === null && tsB === null) {
     return (a?.name || '').localeCompare(b?.name || '') || (a?.id || '').localeCompare(b?.id || '');
   }
@@ -299,6 +300,7 @@ export const compareServicesByVerifiedDate = (a, b, direction = 'desc') => {
     return direction === 'asc' ? tsA - tsB : tsB - tsA;
   }
 
+  // Deterministic tie-breaker for identical review dates
   return (a?.name || '').localeCompare(b?.name || '') || (a?.id || '').localeCompare(b?.id || '');
 };
 
