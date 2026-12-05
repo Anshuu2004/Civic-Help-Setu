@@ -36,6 +36,10 @@ export const OTR_SCHEME = Object.freeze({
   administeredBy: 'National Scholarship Portal, Government of India (Ministry of Electronics and Information Technology; built and run by the National Informatics Centre). Each scholarship scheme is owned by its own Ministry or body, which sets its own eligibility',
   portal: 'National Scholarship Portal (scholarships.gov.in)',
   lastVerifiedOn: '2026-12-05',
+  applyOn: 'the National Scholarship Portal (scholarships.gov.in) or the NSP OTR app',
+  decidedBy: "the National Scholarship Portal for registration, and each scheme's own owner for eligibility, selection and payment",
+  applyStep: 'Register for OTR on scholarships.gov.in or in the NSP OTR app; OTR is free and is only a registration number.',
+  renewStep: 'Link your earlier application to this OTR with "Link Renewal Application" on the portal.',
   status: Object.freeze({
     state: 'current',
     statement: 'OTR is required to apply for scholarships on the National Scholarship Portal from AY 2024-25, and the portal is open for Academic Year 2026-27 from 1 June 2026 onwards (portal announcements). The OTR FAQ says it is mandatory for all services on NSP and that the OTR number serves as the username.',

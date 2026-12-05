@@ -247,3 +247,14 @@ describe('source freshness, fallback and reviewed changes', () => {
     expect(() => applyReviewedChange(OTR_SCHEME, { name: 'x' }, meta)).toThrow(/cannot be changed/);
   });
 });
+
+describe('journey wording', () => {
+  it('names the right portal and decision makers and uses no AICTE or misleading wording', () => {
+    const j = guideNspOtr(READY, { now: new Date('2026-12-05T10:00:00+05:30'), application: { isRenewal: false } });
+    const text = [j.disclaimer, ...j.nextSteps, OTR_SCHEME.applyStep, OTR_SCHEME.renewStep].join(' ');
+    expect(j.disclaimer).toMatch(/Only .+ can decide eligibility, selection and payment/);
+    expect(text).not.toMatch(/AICTE/);
+    expect(text).toMatch(/scholarships.gov.in|National Scholarship Portal/);
+    expect(text).not.toMatch(/ask your institute to verify the application/);
+  });
+});
