@@ -3,6 +3,7 @@ import {
   RULE_STATUS,
   STUDY_MODES,
   approveRule,
+  coversAcademicYear,
   buildMatrix,
   evaluateRule,
   indicativeCheck,
@@ -14,6 +15,7 @@ import {
   schemesFor,
 } from './issue2341StudyModeRulesService.js';
 import { SCHOLARSHIP_DIRECTORY } from '../data/scholarshipDirectoryData.js';
+import { STUDY_MODE_RULES, STUDY_MODE_SCHEMES } from '../data/studyModeScholarshipRulesData.js';
 
 // TEST DATA ONLY. Nothing below is a real rule about a real scheme. example.gov.in is a placeholder host.
 const SCHEME = Object.freeze({ id: 'test_scheme_a', name: 'TEST DATA scheme A' });
@@ -206,5 +208,109 @@ describe('approveRule and printable checklist', () => {
     expect(lines).toHaveLength(1 + STUDY_MODES.length);
     expect(lines.find((l) => l.includes('Distance'))).toMatch(/source https:\/\/example\.gov\.in/);
     expect(lines.find((l) => l.includes('Online'))).toMatch(/not stated/);
+  });
+});
+
+// ---------------------------------------------------------------- researched records (real official sources)
+
+const TODAY = at('2026-12-05');
+const byId = (id) => STUDY_MODE_RULES.find((r) => r.id === id);
+// A second reviewer is simulated only to check how a reviewed record resolves; the stored records stay `pending`.
+const reviewed = (ids) => ids.reduce((acc, id) => approveRule(acc, { rule: byId(id), proposer: 'researcher', reviewer: 'test-reviewer', note: 'test review', now: TODAY }), []);
+const schemeOf = (id) => STUDY_MODE_SCHEMES.find((s) => s.id === id);
+
+describe('researched study-mode records', () => {
+  it('has a record for every non-regular mode of every recorded scheme, with unique ids', () => {
+    expect(STUDY_MODE_RULES.length).toBe(STUDY_MODE_SCHEMES.length * 4);
+    expect(new Set(STUDY_MODE_RULES.map((r) => r.id)).size).toBe(STUDY_MODE_RULES.length);
+    for (const s of STUDY_MODE_SCHEMES) expect(STUDY_MODE_RULES.filter((r) => r.schemeId === s.id).map((r) => r.mode).sort()).toEqual(['distance', 'online', 'open', 'part_time']);
+  });
+
+  it('gives every record an official https source, a clause locator, an academic year and dates', () => {
+    for (const r of STUDY_MODE_RULES) {
+      expect(r.sourceUrl.startsWith('https://'), r.id).toBe(true);
+      expect(isOfficialSource(r.sourceUrl), r.id).toBe(true);
+      expect(r.clause && r.clause.length > 10, r.id).toBe(true);
+      expect(r.academicYear, r.id).toBeTruthy();
+      expect(parseDay(r.lastVerifiedOn), r.id).toBe('2026-12-05');
+      expect(['stated_day', 'stated_month', 'stated_year', 'file_name_date', 'pdf_metadata', 'not_stated'], r.id).toContain(r.publishedOnBasis);
+      if (r.publishedOn !== null) expect(parseDay(r.publishedOn), r.id).not.toBeNull();
+      if (r.treatment === 'not_stated') expect(r.quote, r.id).toBeNull();
+      else expect(r.quote && r.quote.length > 20, r.id).toBe(true);
+      if (r.treatment === 'conditional') expect(r.condition, r.id).toBeTruthy();
+    }
+  });
+
+  it('links directory-based records to real directory schemes', () => {
+    for (const s of STUDY_MODE_SCHEMES.filter((x) => x.directoryId)) expect(SCHOLARSHIP_DIRECTORY.some((d) => d.id === s.directoryId), s.id).toBe(true);
+  });
+
+  it('never shows a record as current without a second-reviewer approval', () => {
+    for (const r of STUDY_MODE_RULES) expect(evaluateRule(r, TODAY).showAsFact, r.id).toBe(false);
+    expect(evaluateRule(byId('csss-distance'), TODAY).status).toBe(RULE_STATUS.UNVERIFIED);
+    expect(resolveMode(schemeOf('central_csss_pm_usp'), 'distance', STUDY_MODE_RULES, TODAY).outcome).toBe('unverified');
+  });
+
+  it('keeps a record with no establishable publication date invalid even when approved', () => {
+    expect(byId('kafee-distance').publishedOn).toBeNull();
+    expect(evaluateRule({ ...byId('kafee-distance'), reviewStatus: 'approved' }, TODAY).status).toBe(RULE_STATUS.INVALID);
+    expect(() => reviewed(['kafee-distance'])).toThrow(/incomplete/);
+  });
+
+  it('goes stale after 180 days even when reviewed', () => {
+    const rules = reviewed(['csss-distance']);
+    expect(resolveMode(schemeOf('central_csss_pm_usp'), 'distance', rules, at('2026-12-05'), { academicYear: '2025-26' }).outcome).toBe('excludes');
+    expect(resolveMode(schemeOf('central_csss_pm_usp'), 'distance', rules, at('2027-06-30'), { academicYear: '2025-26' }).outcome).toBe('stale');
+  });
+
+  it('known answer: PM-USP CSSS 2025-26 excludes distance, and does not guess about part-time', () => {
+    const rules = reviewed(['csss-distance', 'csss-part_time']);
+    const s = schemeOf('central_csss_pm_usp');
+    const d = resolveMode(s, 'distance', rules, TODAY, { academicYear: '2025-26' });
+    expect(d.outcome).toBe('excludes');
+    expect(d.source.url).toBe('https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf');
+    expect(resolveMode(s, 'part_time', rules, TODAY, { academicYear: '2025-26' }).outcome).toBe('not_stated');
+  });
+
+  it('known answer: UGC national PG scholarship excludes open, distance and part-time', () => {
+    const rules = reviewed(['ugcpg-distance', 'ugcpg-open', 'ugcpg-part_time', 'ugcpg-online']);
+    const s = schemeOf('ugc_national_pg_scholarship');
+    for (const mode of ['distance', 'open', 'part_time']) expect(resolveMode(s, mode, rules, TODAY, { academicYear: '2023-24' }).outcome, mode).toBe('excludes');
+    expect(resolveMode(s, 'online', rules, TODAY, { academicYear: '2023-24' }).outcome).toBe('not_stated');
+  });
+
+  it('known answer: SC post-matric covers correspondence and online conditionally, not part-time', () => {
+    const rules = reviewed(['pmsc-distance', 'pmsc-online', 'pmsc-part_time']);
+    const s = schemeOf('sch_post_matric_sc_st');
+    const d = resolveMode(s, 'distance', rules, TODAY, { academicYear: '2025-26' });
+    expect(d.outcome).toBe('conditional');
+    expect(d.condition).toMatch(/Central or State Universities only/);
+    expect(resolveMode(s, 'online', rules, TODAY, { academicYear: '2025-26' }).outcome).toBe('conditional');
+    expect(resolveMode(s, 'part_time', rules, TODAY, { academicYear: '2025-26' }).outcome).toBe('not_stated');
+    expect(schemesFor('distance', [s], rules, TODAY, { academicYear: '2025-26' })).toHaveLength(1);
+  });
+
+  it('does not apply the 2020-21 to 2025-26 SC guideline to 2026-27', () => {
+    const rules = reviewed(['pmsc-distance']);
+    const r = resolveMode(schemeOf('sch_post_matric_sc_st'), 'distance', rules, TODAY, { academicYear: '2026-27' });
+    expect(r.outcome).toBe('other_year_only');
+  });
+
+  it('known answer: UGC single girl child 2018-19 excludes distance', () => {
+    const rules = reviewed(['ugcsgc-distance']);
+    expect(resolveMode(schemeOf('ugc_pg_indira_gandhi_sgc'), 'distance', rules, TODAY, { academicYear: '2018-19' }).outcome).toBe('excludes');
+  });
+
+  it('records that the ST post-matric guideline, INSPIRE SHE, Merit-cum-Means and Pragati do not state a mode', () => {
+    for (const key of ['pmsst', 'inspire', 'mcm', 'pragati']) for (const mode of ['distance', 'open', 'online', 'part_time']) expect(byId(`${key}-${mode}`).treatment, `${key}-${mode}`).toBe('not_stated');
+  });
+
+  it('matches academic-year ranges', () => {
+    expect(coversAcademicYear('2021-22 to 2025-26', '2023-24')).toBe(true);
+    expect(coversAcademicYear('2021-22 to 2025-26', '2026-27')).toBe(false);
+    expect(coversAcademicYear('2022-23 onwards', '2030-31')).toBe(true);
+    expect(coversAcademicYear('2022-23 onwards', '2021-22')).toBe(false);
+    expect(coversAcademicYear('2025-26', '2025-26')).toBe(true);
+    expect(coversAcademicYear('unspecified', '2025-26')).toBe(false);
   });
 });

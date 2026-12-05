@@ -17,7 +17,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const MAX_VERIFICATION_AGE_DAYS = 180;
 
 export const STUDY_MODES = Object.freeze(['regular', 'distance', 'open', 'online', 'part_time']);
-export const TREATMENTS = Object.freeze(['includes', 'excludes', 'conditional']);
+/** `not_stated` records that the official document was read and has no clause about the mode. It is never read as included or excluded. */
+export const TREATMENTS = Object.freeze(['includes', 'excludes', 'conditional', 'not_stated']);
 export const OFFICIAL_DOMAINS = Object.freeze(['gov.in', 'nic.in', 'ac.in', 'edu.in']);
 
 export const RULE_STATUS = Object.freeze({
@@ -75,6 +76,25 @@ export function isOfficialSource(url, domains = OFFICIAL_DOMAINS) {
   return Boolean(host) && domains.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
+// ---------------------------------------------------------------- academic years
+
+const YEAR_RE = /^(\d{4})-(\d{2})$/;
+const RANGE_RE = /^(\d{4})-\d{2}(?: (to) (\d{4})-\d{2}| (onwards))?$/;
+
+/** True when a rule's academic year ("2025-26", "2021-22 to 2025-26" or "2022-23 onwards") includes `year` ("2025-26"). */
+export function coversAcademicYear(ruleYear, year) {
+  if (typeof ruleYear !== 'string' || typeof year !== 'string') return false;
+  if (ruleYear === year) return true;
+  const target = YEAR_RE.exec(year);
+  const m = RANGE_RE.exec(ruleYear);
+  if (!target || !m) return false;
+  const t = Number(target[1]);
+  const from = Number(m[1]);
+  if (m[4]) return t >= from;
+  if (m[2]) return t >= from && t <= Number(m[3]);
+  return t === from;
+}
+
 // ---------------------------------------------------------------- rule evaluation
 
 /**
@@ -116,13 +136,22 @@ export function resolveMode(scheme, mode, rules, now, { academicYear, ...options
   const mine = rules.filter((r) => r.schemeId === scheme.id && r.mode === mode);
   const evaluated = mine.map((rule) => ({ rule, ...evaluateRule(rule, now, options) }));
   const current = evaluated.filter((e) => e.showAsFact);
-  const sameYear = academicYear ? current.filter((e) => e.rule.academicYear === academicYear) : current;
+  const sameYear = academicYear ? current.filter((e) => coversAcademicYear(e.rule.academicYear, academicYear)) : current;
   const base = { schemeId: scheme.id, mode, label: MODE_LABELS[mode] };
   const needsCheck = 'Not verified. Check the scheme guidelines on the official portal or ask your institution.';
   if (sameYear.length) {
     const treatments = new Set(sameYear.map((e) => `${e.rule.treatment}|${e.rule.condition || ''}`));
     if (treatments.size > 1) return { ...base, outcome: 'conflict', message: 'Official sources on file disagree. Check the latest notice.', rules: sameYear.map((e) => e.rule) };
     const { rule } = sameYear[0];
+    if (rule.treatment === 'not_stated') {
+      return {
+        ...base,
+        outcome: 'not_stated',
+        message: `The guideline on file does not address this mode (${rule.clause}). ${needsCheck}`,
+        academicYear: rule.academicYear,
+        source: { url: rule.sourceUrl, publishedOn: rule.publishedOn, lastVerifiedOn: rule.lastVerifiedOn },
+      };
+    }
     return {
       ...base,
       outcome: rule.treatment,
