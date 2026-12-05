@@ -30,6 +30,10 @@ export const INSPIRE_SHE_SCHEME = Object.freeze({
   version: 1,
   administeredBy: 'Department of Science and Technology (DST), Ministry of Science and Technology, under the INSPIRE programme',
   portal: 'INSPIRE web portal (online-inspire.gov.in). Not the National Scholarship Portal',
+  applyOn: 'the INSPIRE portal (online-inspire.gov.in)',
+  decidedBy: 'the Department of Science and Technology on the INSPIRE portal',
+  applyStep: 'Apply on the INSPIRE portal (online-inspire.gov.in) and have the endorsement certificate signed by your college or university.',
+  renewStep: 'Continuation is not a yearly application: upload the Performance Report and mark sheet for the completed year together on the INSPIRE portal.',
   lastVerifiedOn: '2026-12-05',
   guidelineVersion: 'SHE FAQs and Post-Offer Implementation Guidelines (the files named 2024 on the INSPIRE portal; the FAQ has a copy uploaded to dst.gov.in in December 2025)',
   guidelineIsCurrent: true,
@@ -188,22 +192,10 @@ export const INSPIRE_SHE_SCHEME = Object.freeze({
   history: Object.freeze([]),
 });
 
-/** The shared core words its closing text for the National Scholarship Portal; INSPIRE-SHE is on its own portal. */
-function adapt(journey) {
-  return {
-    ...journey,
-    disclaimer: journey.disclaimer.replace('the National Scholarship Portal and AICTE', 'the Department of Science and Technology on the INSPIRE portal'),
-    nextSteps: journey.nextSteps.map((s) => s
-      .replace('Renew on the National Scholarship Portal with the promotion certificate and the bonafide letter from your institute.', 'Continuation is not a yearly application: upload the Performance Report and mark sheet for the completed year together on the INSPIRE portal.')
-      .replace('Apply on the National Scholarship Portal, then ask your institute to verify the application.', 'Apply on the INSPIRE portal and have the endorsement certificate signed by your college or university.')
-      .replace('New student applications are closed. Only the steps still open can be done:', 'New student applications are closed. These steps are still open:')),
-  };
-}
-
 export function guideInspireShe(profile, options = {}) {
   const stage = profile?.stage;
   const criteria = INSPIRE_SHE_SCHEME.criteria.filter((c) => (stage === 'applying' ? c.applies !== 'continuing' : stage === 'continuing' ? c.applies !== 'fresh' : true));
-  return adapt(guideJourney({ ...INSPIRE_SHE_SCHEME, criteria }, profile, options));
+  return guideJourney({ ...INSPIRE_SHE_SCHEME, criteria }, profile, options);
 }
 
 export { portalFallback, printableChecklist };

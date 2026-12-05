@@ -216,3 +216,17 @@ describe('privacy, warnings and maintenance', () => {
     expect(f.officialPages.every((u) => /^https:\/\/(www\.)?(online-inspire|dst)\.gov\.in\//.test(u))).toBe(true);
   });
 });
+
+describe('journey wording', () => {
+  it('names the INSPIRE portal and the Department of Science and Technology, and never the National Scholarship Portal or AICTE', () => {
+    const open = guideInspireShe(FRESH, { now: NOW });
+    const renew = guideInspireShe(CONTINUING, { now: NOW, application: { isRenewal: true, hasPriorAward: true } });
+    for (const j of [open, renew, guideInspireShe(FRESH, { now: new Date('2026-12-09T10:00:00+05:30') })]) {
+      const text = `${j.disclaimer} ${j.nextSteps.join(' ')}`;
+      expect(text).not.toMatch(/AICTE|National Scholarship Portal/);
+    }
+    expect(open.disclaimer).toMatch(/Only the Department of Science and Technology on the INSPIRE portal can decide/);
+    expect(open.nextSteps.join(' ')).toMatch(/Apply on the INSPIRE portal/);
+    expect(renew.nextSteps.join(' ')).toMatch(/Continuation is not a yearly application/);
+  });
+});

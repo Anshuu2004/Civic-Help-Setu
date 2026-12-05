@@ -19,7 +19,7 @@ Every rule and every document has a `source`, and every source is an `https://ww
 ## What the guide does
 - `guideInspireShe(profile, { now, application, haveDocuments })` returns each condition as met, not met or unknown, the phase of the call, the documents to have ready, the award, warnings and next steps. It never says a student will get the scholarship.
 - Set `profile.stage` to `applying` for a new applicant, or `continuing` for a scholar who is continuing. Without a stage all conditions are listed. Pass `application: { isRenewal: true, hasPriorAward: true }` to get the continuation documents (Performance Report, yearly mark sheet, M.Sc. enrolment form, mentorship project report).
-- For continuation INSPIRE-SHE has no yearly application: the scholar uploads the Performance Report and mark sheet for the finished year. The shared core words its next steps for the National Scholarship Portal, so `guideInspireShe` rewrites those few sentences for the INSPIRE portal.
+- For continuation INSPIRE-SHE has no yearly application: the scholar uploads the Performance Report and mark sheet for the finished year. The scheme record sets `applyOn`, `decidedBy`, `applyStep` and `renewStep`, which the shared core uses for the disclaimer and the next steps, so the text names the INSPIRE portal and the Department of Science and Technology.
 - The Board's "top 1%" and the rank in JEE or NEET are asked only as a choice of group. The guide never asks for marks, ranks or a date of birth (age is a yes/no for 17 to 22).
 - `transitionApplication`, `printableChecklist`, `portalFallback` and `sourceFreshness` from the core are available as in the other guides.
 
