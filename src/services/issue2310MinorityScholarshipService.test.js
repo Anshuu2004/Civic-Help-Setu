@@ -3,7 +3,7 @@ import {
   MINORITY_SCHEME, LEGACY_MINORITY_SCHEMES, LISTED_MINORITY_SCHEMES,
   guideMinority, explainMinorityScholarships, legacyFor, portalFallback, printableChecklist,
 } from './issue2310MinorityScholarshipService.js';
-import { CRITERION_STATUS, CYCLE_PHASES, OVERALL, applyReviewedChange } from './aicteScholarshipJourneyCore.js';
+import { CRITERION_STATUS, CYCLE_PHASES, OVERALL, applyReviewedChange, guideJourney } from './aicteScholarshipJourneyCore.js';
 
 const TODAY = new Date('2026-12-05T10:00:00+05:30');
 const OFFICIAL = /https:\/\/([a-z0-9-]+\.)*(gov|nic|sansad)\.in\//;
@@ -177,5 +177,21 @@ describe('warnings, privacy and fallback', () => {
     const f = portalFallback(MINORITY_SCHEME);
     expect(f.officialPages).toHaveLength(MINORITY_SCHEME.sources.length);
     expect(f.steps.join(' ')).toMatch(/Do not pay an agent/);
+  });
+});
+
+describe('journey wording', () => {
+  it('names the Ministry as the decider and never tells a student to apply for a scheme not confirmed open', () => {
+    const j = run({ route: 'post-matric' });
+    expect(j.disclaimer).toMatch(/Only the Ministry of Minority Affairs/);
+    expect([j.disclaimer, ...j.nextSteps].join(' ')).not.toMatch(/AICTE|National Scholarship Portal/);
+  });
+
+  it('keeps that wording even if a window were open, until a reviewed change says otherwise', () => {
+    const open = { ...MINORITY_SCHEME, cycle: { label: 'test', opensOn: '2026-06-01', studentApplicationUntil: '2026-12-31', defectCorrectionUntil: null, instituteVerificationUntil: null, officerVerificationUntil: null } };
+    const steps = guideJourney(open, { route: 'post-matric' }, { now: TODAY }).nextSteps.join(' ');
+    expect(steps).toMatch(/do not apply anywhere yet/);
+    const renew = guideJourney(open, {}, { now: TODAY, application: { isRenewal: true, hasPriorAward: true } }).nextSteps.join(' ');
+    expect(renew).toMatch(/No current renewal procedure was read/);
   });
 });
