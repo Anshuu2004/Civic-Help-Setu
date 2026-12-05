@@ -29,6 +29,9 @@ export const SGC_SCHEME = Object.freeze({
   statusNote: 'The NSP FAQ for the National Scholarship for Post Graduate Studies (NSPG) says NSPG merges four UGC schemes, the PG Indira Gandhi single girl child scholarship among them. A UGC document says the single girl child scheme "has been integrated with the newly launched National Scholarship for Post Graduate Studies, and only the previous cases are being processed". The portal lists NSPG for Academic Year 2026-27 and not the single girl child scheme. The UGC scheme page for the single girl child scholarship is still online and still shows Rs. 36,200 a year.',
   administeredBy: 'University Grants Commission (UGC), under the Department of Higher Education, Ministry of Education',
   portal: 'National Scholarship Portal (scholarships.gov.in)',
+  applyOn: 'the National Scholarship Portal',
+  decidedBy: 'the National Scholarship Portal and the University Grants Commission',
+  renewStep: 'Apply for Renewal on the National Scholarship Portal. Your institute verifies it and uploads its renewal certificate.',
   lastVerifiedOn: '2026-12-05',
   guidelineVersion: 'National Scholarship for Post Graduate Studies guidelines (2021), with the special note for Academic Year 2026-27 on the types of institution',
   guidelineIsCurrent: true,
@@ -185,23 +188,15 @@ export const SGC_SCHEME = Object.freeze({
   history: Object.freeze([]),
 });
 
-/** The shared core words its closing text for AICTE and for an institute; this puts UGC and the NSPG steps in place. */
-function adapt(journey) {
-  return {
-    ...journey,
-    status: SGC_SCHEME.status,
-    statusNote: SGC_SCHEME.statusNote,
-    legacyRules: SGC_SCHEME.legacyRules,
-    disclaimer: journey.disclaimer.replace('the National Scholarship Portal and AICTE', 'the National Scholarship Portal and the University Grants Commission'),
-    nextSteps: journey.nextSteps.map((s) => s
-      .replace('Renew on the National Scholarship Portal with the promotion certificate and the bonafide letter from your institute.', 'Apply for Renewal on the National Scholarship Portal. Your institute verifies it and uploads its renewal certificate.')),
-  };
+/** The merger status and the old rules travel with the guide, so a caller never shows them as current rules. */
+function withStatus(journey) {
+  return { ...journey, status: SGC_SCHEME.status, statusNote: SGC_SCHEME.statusNote, legacyRules: SGC_SCHEME.legacyRules };
 }
 
 export function guideSingleGirlChild(profile, options = {}) {
   const stage = profile?.stage;
   const criteria = SGC_SCHEME.criteria.filter((c) => (stage === 'applying' ? c.applies !== 'continuing' : stage === 'continuing' ? c.applies !== 'fresh' : true));
-  return adapt(guideJourney({ ...SGC_SCHEME, criteria }, profile, options));
+  return withStatus(guideJourney({ ...SGC_SCHEME, criteria }, profile, options));
 }
 
 export { portalFallback, printableChecklist };

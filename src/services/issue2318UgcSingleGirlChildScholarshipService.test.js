@@ -215,3 +215,17 @@ describe('privacy, warnings and maintenance', () => {
     expect(f.officialPages.slice(0, 6).every((u) => /^https:\/\/(scholarships|www\.ugc)\.gov\.in\//.test(u))).toBe(true);
   });
 });
+
+describe('journey wording', () => {
+  it('names the National Scholarship Portal and the University Grants Commission, and never AICTE', () => {
+    const open = guideSingleGirlChild(FRESH, { now: NOW });
+    const renew = guideSingleGirlChild(CONTINUING, { now: NOW, application: { isRenewal: true, hasPriorAward: true } });
+    for (const j of [open, renew]) {
+      const text = `${j.disclaimer} ${j.nextSteps.join(' ')}`;
+      expect(text).not.toMatch(/AICTE/);
+    }
+    expect(open.disclaimer).toMatch(/Only the National Scholarship Portal and the University Grants Commission can decide/);
+    expect(open.nextSteps.join(' ')).toMatch(/Apply on the National Scholarship Portal/);
+    expect(renew.nextSteps.join(' ')).toMatch(/Apply for Renewal on the National Scholarship Portal. Your institute verifies it/);
+  });
+});
