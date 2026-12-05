@@ -172,3 +172,14 @@ describe('guidePmssCapfPolice privacy and warnings', () => {
     expect(portalFallback(PMSS_CAPF_POLICE_SCHEME).officialPages).toHaveLength(4);
   });
 });
+
+describe('guidePmssCapfPolice wording', () => {
+  it('names WARB and the right portal steps, and not AICTE', () => {
+    const fresh = guidePmssCapfPolice(FRESH, { now: DAY });
+    const renewal = guidePmssCapfPolice(FRESH, { now: DAY, application: RENEWAL_APP });
+    expect(fresh.disclaimer).toMatch(/Only the Welfare and Rehabilitation Board, Ministry of Home Affairs/);
+    expect(fresh.nextSteps.join(' ')).toMatch(/force or State nodal officer/);
+    expect(renewal.nextSteps.join(' ')).toMatch(/attested mark sheet of the previous year/);
+    expect(JSON.stringify([fresh.disclaimer, fresh.nextSteps, renewal.nextSteps])).not.toMatch(/AICTE/);
+  });
+});

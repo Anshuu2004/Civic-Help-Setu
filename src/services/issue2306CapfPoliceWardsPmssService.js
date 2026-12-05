@@ -44,6 +44,10 @@ export const PMSS_CAPF_POLICE_SCHEME = Object.freeze({
   portal: 'National Scholarship Portal (scholarships.gov.in)',
   lastVerifiedOn: '2026-12-05',
   guidelineVersion: 'MHA revised guidelines for Academic Year 2026-27',
+  applyOn: 'the National Scholarship Portal',
+  decidedBy: 'the Welfare and Rehabilitation Board, Ministry of Home Affairs (the Joint Secretary (Police-II) decides admissibility)',
+  applyStep: 'Apply on the National Scholarship Portal and upload the documents; the institute verifies the application, then the force or State nodal officer.',
+  renewStep: 'Renew on the National Scholarship Portal with the bonafide certificate and the attested mark sheet of the previous year (and a service certificate for a ward of serving CAPF or Assam Rifles personnel).',
   guidelineIsCurrent: true,
   schemeClass: 'Merit-based scholarship scheme, as the guideline classes it',
   cycle: Object.freeze({
