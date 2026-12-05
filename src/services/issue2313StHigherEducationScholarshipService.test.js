@@ -188,3 +188,21 @@ describe('guideStHigherEducation privacy and support', () => {
     expect(portalFallback(ST_HIGHER_EDUCATION_SCHEME).officialPages).toHaveLength(8);
   });
 });
+
+describe('scheme wording', () => {
+  const text = (options) => {
+    const j = guide(FRESH, options);
+    return [j.disclaimer, ...j.nextSteps].join(' ');
+  };
+
+  it('names this scheme\'s own portal and decision maker, not the AICTE or default wording', () => {
+    const open = text({ now: new Date('2026-12-05T10:00:00+05:30') });
+    const renewal = text({ now: new Date('2026-12-05T10:00:00+05:30'), application: { isRenewal: true, hasPriorAward: true } });
+    for (const t of [open, renewal]) {
+      expect(t).not.toMatch(/AICTE|promotion certificate/);
+      expect(t).toMatch(/National Scholarship Portal/);
+    }
+    expect(open).toMatch(/Only the Ministry of Tribal Affairs can decide/);
+    expect(renewal).toMatch(/renewal applicant/);
+  });
+});
