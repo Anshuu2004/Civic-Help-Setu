@@ -90,6 +90,10 @@ export const NSP_LIFECYCLE_SCHEME = Object.freeze({
   administeredBy: 'National Scholarship Portal, Government of India (Ministry of Electronics and Information Technology; built and run by the National Informatics Centre). Each scholarship scheme is owned by its own Ministry or body; institutes, and district, state and ministry nodal officers, verify applications',
   portal: 'National Scholarship Portal (scholarships.gov.in)',
   lastVerifiedOn: '2026-12-05',
+  applyOn: 'the National Scholarship Portal (scholarships.gov.in)',
+  decidedBy: "the scheme's owner, the nodal officers on the National Scholarship Portal and PFMS for payment",
+  applyStep: "Final Submit the application on the National Scholarship Portal within your scheme's student window, then follow up with your institute for verification.",
+  renewStep: "Renew on the National Scholarship Portal within your scheme's window, then follow up with your institute for verification.",
   status: Object.freeze({
     state: 'current',
     statement: 'The portal is open for Academic Year 2026-27 from 1 June 2026 onwards, and from AY 2026-27 a student may apply for one merit-based scheme and one or more welfare-based schemes in a year (portal announcements and the application FAQ). Dates are set scheme by scheme.',
