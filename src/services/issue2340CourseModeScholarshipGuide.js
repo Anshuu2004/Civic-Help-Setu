@@ -9,7 +9,9 @@
  * Dates are calendar days (YYYY-MM-DD) in India Standard Time. Nothing is sent anywhere and no user answers are stored here.
  */
 
-export const GUIDE_SCHEMA_VERSION = 1;
+import { COURSE_MODE_SCHOLARSHIP_RULES } from '../data/courseModeScholarshipRules.js';
+
+export const GUIDE_SCHEMA_VERSION = 2;
 const IST_OFFSET = '+05:30';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,6 +31,10 @@ export const GUIDE_STATUS = Object.freeze({
   UNVERIFIED: 'unverified',
   INVALID: 'invalid',
 });
+/** 'stated' = the cited clause addresses the course mode; 'not-stated' = the official text was read and does not address it. */
+export const RULE_STATUS = Object.freeze({ STATED: 'stated', NOT_STATED: 'not-stated' });
+/** How a record's publication date was obtained. 'not-printed' records carry no publishedOn and rely on the document's own academic year. */
+export const PUBLISHED_ON_BASIS = Object.freeze(['printed', 'printed-month-only', 'not-printed']);
 export const DEFAULT_OFFICIAL_DOMAINS = Object.freeze(['gov.in', 'nic.in', 'ac.in', 'edu.in']);
 
 /** Words that must stay distinct so a stipend or loan is never described as a scholarship. */
@@ -109,7 +115,11 @@ export function evaluateRecord(record, now, options = {}) {
   else if (!isOfficialHttpsUrl(p.sourceUrl, domains)) reasons.push('source_not_official_https');
   const published = parseDay(p.publishedOn);
   const verified = parseDay(p.lastVerifiedOn);
-  if (!published) reasons.push('missing_or_bad_published_date');
+  if (record.ruleStatus !== undefined && !Object.values(RULE_STATUS).includes(record.ruleStatus)) reasons.push('unknown_rule_status');
+  if (p.publishedOnBasis !== undefined && !PUBLISHED_ON_BASIS.includes(p.publishedOnBasis)) reasons.push('unknown_published_on_basis');
+  // A missing publication date is accepted only when the record says outright that the document prints none.
+  const dateNotPrinted = p.publishedOnBasis === 'not-printed' && p.publishedOn === undefined;
+  if (!published && !dateNotPrinted) reasons.push('missing_or_bad_published_date');
   if (!verified) reasons.push('missing_or_bad_verified_date');
   if (published && published > today) reasons.push('published_in_future');
   if (verified && verified > today) reasons.push('verified_in_future');
@@ -211,28 +221,32 @@ export function buildGuide(records, answers, now, options = {}) {
     if (findSensitiveIdentifiers(String(v)).length) throw new Error('Answers must not contain identifiers');
   }
   const entry = resolveEntryYear(answers);
-  const shown = []; const history = []; const withheld = [];
+  const shown = []; const notStated = []; const history = []; const withheld = [];
   for (const r of records || []) {
     if (!r || r.courseMode !== answers.courseMode) continue;
     if (r.entryPoint && r.entryPoint !== 'any' && r.entryPoint !== answers.entryPoint) continue;
     const ev = evaluateRecord(r, now, options);
-    const item = { id: r.id, schemeName: r.schemeName, benefitKind: r.benefitKind, statement: r.statement, continuationNote: r.continuationNote,
-      academicYear: r.academicYear, source: r.provenance && r.provenance.sourceUrl, publishedOn: r.provenance && r.provenance.publishedOn,
+    const item = { id: r.id, schemeName: r.schemeName, benefitKind: r.benefitKind, ruleStatus: r.ruleStatus || RULE_STATUS.STATED,
+      statement: r.statement, continuationNote: r.continuationNote, quote: r.quote, limitations: r.limitations,
+      academicYear: r.academicYear, source: r.provenance && r.provenance.sourceUrl, documentTitle: r.provenance && r.provenance.documentTitle,
+      clause: r.provenance && r.provenance.clause, publishedOn: r.provenance && r.provenance.publishedOn,
+      publishedOnBasis: r.provenance && r.provenance.publishedOnBasis,
       lastVerifiedOn: r.provenance && r.provenance.lastVerifiedOn, recordStatus: r.provenance && r.provenance.status, evaluation: ev };
-    if (ev.status === GUIDE_STATUS.CURRENT) shown.push(item);
+    if (ev.status === GUIDE_STATUS.CURRENT && item.ruleStatus === RULE_STATUS.NOT_STATED) notStated.push(item);
+    else if (ev.status === GUIDE_STATUS.CURRENT) shown.push(item);
     else if (ev.status === GUIDE_STATUS.STALE) history.push(item);
     else withheld.push(item);
   }
   const notAnnounced = shown.length === 0
     ? { courseMode: answers.courseMode, entryPoint: answers.entryPoint, message: 'No current verified rule is recorded for this course mode and entry point. Check the scheme\'s official page; nothing is assumed.' }
     : null;
-  return { schemaVersion: GUIDE_SCHEMA_VERSION, asOf: istDay(now), entry, shown, history, withheld, notAnnounced,
+  return { schemaVersion: GUIDE_SCHEMA_VERSION, asOf: istDay(now), entry, shown, notStated, history, withheld, notAnnounced,
     safetyNotice: 'This is information, not an eligibility decision and not a promise of approval. Never share OTPs, passwords, Aadhaar or bank details with anyone offering help.' };
 }
 
 // ---------------------------------------------------------------- change detection
 
-const WATCHED = Object.freeze(['statement', 'continuationNote', 'academicYear', 'entryPoint', 'benefitKind', 'courseMode']);
+const WATCHED = Object.freeze(['ruleStatus', 'statement', 'continuationNote', 'academicYear', 'entryPoint', 'benefitKind', 'courseMode']);
 
 /** Field-level differences between two versions of a record, for the reviewer's audit trail. Provenance changes are included. */
 export function diffRecords(before, after) {
@@ -247,10 +261,23 @@ export function diffRecords(before, after) {
 /** Plain-text checklist for printing. Withheld and stale records are labelled, never presented as current. */
 export function printableGuide(guide) {
   const lines = [`Scholarship guide as of ${guide.asOf} (information only)`];
-  for (const i of guide.shown) lines.push(`[current] ${i.schemeName} (${i.benefitKind}): ${i.statement} Source: ${i.source}, published ${i.publishedOn}, verified ${i.lastVerifiedOn}.`);
+  const published = (i) => (i.publishedOnBasis === 'not-printed' ? `no publication date printed (academic year ${i.academicYear})`
+    : `published ${i.publishedOn}${i.publishedOnBasis === 'printed-month-only' ? ' (month only)' : ''}`);
+  for (const i of guide.shown) lines.push(`[current] ${i.schemeName} (${i.benefitKind}): ${i.statement} Source: ${i.source}${i.clause ? ` (${i.clause})` : ''}, ${published(i)}, verified ${i.lastVerifiedOn}.`);
+  for (const i of guide.notStated || []) lines.push(`[not stated in source] ${i.schemeName}: ${i.statement} Source: ${i.source}${i.clause ? ` (${i.clause})` : ''}, ${published(i)}, verified ${i.lastVerifiedOn}.`);
   for (const i of guide.history) lines.push(`[STALE - re-check] ${i.schemeName}: last verified ${i.lastVerifiedOn}. Source: ${i.source}`);
   for (const i of guide.withheld) lines.push(`[not shown: ${i.evaluation.reasons.join(', ')}] ${i.schemeName || i.id}`);
   if (guide.notAnnounced) lines.push(`[not announced] ${guide.notAnnounced.message}`);
   lines.push(guide.safetyNotice);
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------- researched rules
+
+/** The researched records from src/data/courseModeScholarshipRules.js (official scheme documents read on their verification date). */
+export const RESEARCHED_RULES = COURSE_MODE_SCHOLARSHIP_RULES;
+
+/** Guide for one student's course facts, built from the researched records. */
+export function buildResearchedGuide(answers, now, options = {}) {
+  return buildGuide(RESEARCHED_RULES, answers, now, options);
 }
