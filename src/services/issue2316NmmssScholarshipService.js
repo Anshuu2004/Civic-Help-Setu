@@ -22,6 +22,10 @@ export const NMMSS_SCHEME = Object.freeze({
   version: 1,
   administeredBy: 'Department of School Education and Literacy, Ministry of Education (central sector scheme). Selection tests are held by each State and UT; applications are verified by the State or UT.',
   portal: 'National Scholarship Portal (scholarships.gov.in)',
+  applyOn: 'the National Scholarship Portal',
+  decidedBy: 'the National Scholarship Portal, the State or UT and the Ministry of Education',
+  applyStep: 'Apply on the National Scholarship Portal, then ask your school to verify the application.',
+  renewStep: 'Renew on the National Scholarship Portal. Your school and the State or UT verify the renewal.',
   lastVerifiedOn: '2026-12-05',
   guidelineVersion: 'Revised guidelines of the Department of School Education and Literacy, March 2022 (a scanned letter; the day of the month is not clear in the scan)',
   guidelineIsCurrent: true,
@@ -179,23 +183,10 @@ export const NMMSS_SCHEME = Object.freeze({
   history: Object.freeze([]),
 });
 
-/** The shared core words its closing text for AICTE and for an institute; this puts the right scheme and body in place. */
-function adapt(journey) {
-  return {
-    ...journey,
-    disclaimer: journey.disclaimer.replace('the National Scholarship Portal and AICTE', 'the National Scholarship Portal, the State or UT and the Ministry of Education'),
-    nextSteps: journey.nextSteps.map((s) => s
-      .replace('Renew on the National Scholarship Portal with the promotion certificate and the bonafide letter from your institute.', 'Renew on the National Scholarship Portal. Your school and the State or UT verify the renewal.')
-      .replace('ask your institute to verify the application', 'ask your school to verify the application')
-      .replace(/your institute/g, 'your school')
-      .replace(/the institute/g, 'the school')),
-  };
-}
-
 export function guideNmmss(profile, options = {}) {
   const stage = profile?.stage;
   const criteria = NMMSS_SCHEME.criteria.filter((c) => (stage === 'applying' ? c.applies !== 'continuing' : stage === 'continuing' ? c.applies !== 'fresh' : true));
-  return adapt(guideJourney({ ...NMMSS_SCHEME, criteria }, profile, options));
+  return guideJourney({ ...NMMSS_SCHEME, criteria }, profile, options);
 }
 
 export { portalFallback, printableChecklist };

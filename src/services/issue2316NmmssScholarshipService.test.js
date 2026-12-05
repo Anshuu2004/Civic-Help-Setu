@@ -213,3 +213,17 @@ describe('privacy, warnings and maintenance', () => {
     expect(f.officialPages.every((u) => u.startsWith('https://scholarships.gov.in/'))).toBe(true);
   });
 });
+
+describe('journey wording', () => {
+  it('names the National Scholarship Portal, the State or UT and the Ministry, speaks of the school, and never mentions AICTE', () => {
+    const open = guideNmmss(FRESH, { now: new Date('2026-08-01T10:00:00+05:30') });
+    const renew = guideNmmss(CONTINUING, { now: new Date('2026-08-01T10:00:00+05:30'), application: { isRenewal: true, hasPriorAward: true } });
+    for (const j of [open, renew]) {
+      const text = `${j.disclaimer} ${j.nextSteps.join(' ')}`;
+      expect(text).not.toMatch(/AICTE/);
+      expect(text).toMatch(/the National Scholarship Portal, the State or UT and the Ministry of Education/);
+    }
+    expect(open.nextSteps.join(' ')).toMatch(/ask your school to verify the application/);
+    expect(renew.nextSteps.join(' ')).toMatch(/Your school and the State or UT verify the renewal/);
+  });
+});
