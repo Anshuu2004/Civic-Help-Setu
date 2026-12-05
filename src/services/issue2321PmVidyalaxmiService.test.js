@@ -279,3 +279,16 @@ describe('source freshness and reviewed changes', () => {
     expect(() => applyReviewedChange(PM_VIDYALAXMI_SCHEME, { cycle: { ...patch.cycle, opensOn: '2027-02-30' } }, { ...meta, sourceUrl: 'https://www.pib.gov.in/x' })).toThrow(/real YYYY-MM-DD/);
   });
 });
+
+describe('journey wording', () => {
+  it('names the right portal and decision makers and uses no AICTE or misleading wording', () => {
+    const j = guidePmVidyalaxmi(ELIGIBLE, { now: new Date('2026-12-05T10:00:00+05:30'), application: { isRenewal: false } });
+    const text = [j.disclaimer, ...j.nextSteps, PM_VIDYALAXMI_SCHEME.applyStep, PM_VIDYALAXMI_SCHEME.renewStep].join(' ');
+    expect(j.disclaimer).toMatch(/Only .+ can decide eligibility, selection and payment/);
+    expect(text).not.toMatch(/AICTE/);
+    expect(text).toMatch(/pmvidyalaxmi/);
+    expect(text).not.toMatch(/National Scholarship Portal/);
+    expect(text).not.toMatch(/apply (on|for) (the )?(a )?scholarship/i);
+    expect(j.disclaimer).toMatch(/bank/);
+  });
+});

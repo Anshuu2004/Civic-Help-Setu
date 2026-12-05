@@ -44,6 +44,10 @@ export const PM_VIDYALAXMI_SCHEME = Object.freeze({
   administeredBy: 'Department of Higher Education, Ministry of Education (portal built under the guidance of the Department of Financial Services, Ministry of Finance, and the Indian Banks Association; maintained by Canara Bank on behalf of the Department)',
   portal: 'PM-Vidyalaxmi portal (pmvidyalaxmi.co.in)',
   lastVerifiedOn: '2026-12-05',
+  applyOn: 'the PM-Vidyalaxmi portal (pmvidyalaxmi.co.in)',
+  decidedBy: 'the bank you apply to, which sanctions the loan, and the Department of Higher Education, Ministry of Education, for the interest subvention',
+  applyStep: 'Apply for the education loan on the PM-Vidyalaxmi portal (pmvidyalaxmi.co.in); the bank you choose decides on the loan.',
+  renewStep: 'Ask your loan-financing bank to submit the interest-subvention claim in the notified window; the portal does not release money.',
   status: Object.freeze({
     state: 'current',
     approvedOn: '2024-11-06',
