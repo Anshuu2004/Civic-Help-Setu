@@ -29,6 +29,9 @@ export const URH_SCHEME = Object.freeze({
   statusNote: 'The NSP FAQ for the National Scholarship for Post Graduate Studies (NSPG) says NSPG merges four UGC schemes, the PG scholarship for university rank holders among them. The portal lists NSPG for Academic Year 2026-27 and not the rank holders scheme. The UGC scheme page for rank holders is still online and still shows Rs. 37,200 a year and 3000 slots. The current NSPG guideline has no rank condition.',
   administeredBy: 'University Grants Commission (UGC), under the Department of Higher Education, Ministry of Education',
   portal: 'National Scholarship Portal (scholarships.gov.in)',
+  applyOn: 'the National Scholarship Portal',
+  decidedBy: 'the National Scholarship Portal and the University Grants Commission',
+  renewStep: 'Apply for Renewal on the National Scholarship Portal. Your institute verifies it and uploads its renewal certificate.',
   lastVerifiedOn: '2026-12-05',
   guidelineVersion: 'National Scholarship for Post Graduate Studies guidelines (2021), with the special note for Academic Year 2026-27 on the types of institution',
   guidelineIsCurrent: true,
@@ -196,17 +199,9 @@ export const URH_SCHEME = Object.freeze({
   history: Object.freeze([]),
 });
 
-/** The shared core words its closing text for AICTE and for an institute; this puts UGC and the NSPG steps in place. */
-function adapt(journey) {
-  return {
-    ...journey,
-    status: URH_SCHEME.status,
-    statusNote: URH_SCHEME.statusNote,
-    legacyRules: URH_SCHEME.legacyRules,
-    disclaimer: journey.disclaimer.replace('the National Scholarship Portal and AICTE', 'the National Scholarship Portal and the University Grants Commission'),
-    nextSteps: journey.nextSteps.map((s) => s
-      .replace('Renew on the National Scholarship Portal with the promotion certificate and the bonafide letter from your institute.', 'Apply for Renewal on the National Scholarship Portal. Your institute verifies it and uploads its renewal certificate.')),
-  };
+/** The merger status and the old rules travel with the guide, so a caller never shows them as current rules. */
+function withStatus(journey) {
+  return { ...journey, status: URH_SCHEME.status, statusNote: URH_SCHEME.statusNote, legacyRules: URH_SCHEME.legacyRules };
 }
 
 export function guideRankHolders(profile, options = {}) {
@@ -215,7 +210,7 @@ export function guideRankHolders(profile, options = {}) {
   const criteria = URH_SCHEME.criteria
     .filter((c) => (stage === 'applying' ? c.applies !== 'continuing' : stage === 'continuing' ? c.applies !== 'fresh' : true))
     .filter((c) => !c.routes || route === undefined || c.routes.includes(route));
-  return adapt(guideJourney({ ...URH_SCHEME, criteria }, profile, options));
+  return withStatus(guideJourney({ ...URH_SCHEME, criteria }, profile, options));
 }
 
 export { portalFallback, printableChecklist };

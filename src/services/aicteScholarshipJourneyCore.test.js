@@ -13,6 +13,7 @@ import {
   overallFrom,
   portalFallback,
   printableChecklist,
+  schemeWording,
   sanitizeProfile,
   sourceFreshness,
   transitionApplication,
@@ -400,5 +401,40 @@ describe('portalFallback', () => {
     expect(f.officialPages).toEqual(['https://scholarships.gov.in/x']);
     expect(f.steps.join(' ')).toMatch(/Do not pay an agent/);
     expect(f.steps.join(' ')).not.toMatch(/\d{4}-\d{2}-\d{2}|\+?\d{10}/);
+  });
+});
+
+describe('wording that depends on the scheme', () => {
+  const now = at('2030-07-01T10:00:00+05:30');
+
+  it('keeps the National Scholarship Portal and AICTE wording when the scheme does not say otherwise', () => {
+    const w = schemeWording(SCHEME);
+    expect(w.apply).toBe('Apply on the National Scholarship Portal, then ask your institute to verify the application.');
+    expect(w.renew).toMatch(/^Renew on the National Scholarship Portal with the promotion certificate/);
+    expect(w.disclaimer).toBe('This is guidance from published rules, not a decision. Only the National Scholarship Portal and AICTE can decide eligibility, selection and payment.');
+  });
+
+  it('uses the portal and the deciding body named by the scheme', () => {
+    const scheme = { ...SCHEME, applyOn: 'the Example Board portal', decidedBy: 'the Example Board' };
+    const j = guideJourney(scheme, { a: true, b: true }, { now, haveDocuments: ['income'] });
+    expect(j.nextSteps[0]).toBe('Apply on the Example Board portal, then ask your institute to verify the application.');
+    expect(j.disclaimer).toBe('This is guidance from published rules, not a decision. Only the Example Board can decide eligibility, selection and payment.');
+    expect(JSON.stringify(j)).not.toMatch(/AICTE|National Scholarship Portal/);
+    const renewal = guideJourney(scheme, {}, { now, application: { isRenewal: true, hasPriorAward: true } });
+    expect(renewal.nextSteps[0]).toMatch(/^Renew on the Example Board portal/);
+  });
+
+  it('lets a scheme replace the whole apply and renew sentence', () => {
+    const scheme = { ...SCHEME, applyStep: 'Fill in the paper form and send it to the district office.', renewStep: 'Send the renewal letter.' };
+    expect(guideJourney(scheme, {}, { now }).nextSteps[0]).toBe('Fill in the paper form and send it to the district office.');
+    expect(guideJourney(scheme, {}, { now, application: { isRenewal: true, hasPriorAward: true } }).nextSteps[0]).toBe('Send the renewal letter.');
+  });
+});
+
+describe('document routes', () => {
+  it('does not read a route from Object.prototype', () => {
+    for (const route of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      expect(documentChecklist(SCHEME, { route }).map((d) => d.id)).toEqual(['income']);
+    }
   });
 });
