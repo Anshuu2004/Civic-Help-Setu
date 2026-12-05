@@ -7,6 +7,7 @@ const ELIGIBLE = {
   route: 'beedi', matricStage: 'post-matric', level: 'degree', parentSixMonthsService: true, incomeWithinLimit: true,
   passedFirstAttemptOrPromoted: true, instituteRecognisedGovtOrAided: true, regularMode: true, notRepeatingClass: true, notSameStageOrNewField: true,
 };
+const RENEWAL_APP = { isRenewal: true, hasPriorAward: true };
 const status = (journey, id) => journey.criteria.find((c) => c.id === id).status;
 
 describe('Labour welfare record', () => {
@@ -156,5 +157,16 @@ describe('guideLabourWelfare privacy and warnings', () => {
     expect(text).toMatch(/Documents/);
     expect(text).toMatch(/https:\/\/scholarships\.gov\.in\/All-Scholarships/);
     expect(portalFallback(LABOUR_WELFARE_SCHEME).officialPages).toHaveLength(3);
+  });
+});
+
+describe('guideLabourWelfare wording', () => {
+  it('names the Ministry of Labour and the right portal steps, and not AICTE', () => {
+    const fresh = guideLabourWelfare(ELIGIBLE, { now: DAY });
+    const renewal = guideLabourWelfare(ELIGIBLE, { now: DAY, application: RENEWAL_APP });
+    expect(fresh.disclaimer).toMatch(/Only the Ministry of Labour and Employment \(Directorate General of Labour Welfare\) through the National Scholarship Portal can decide/);
+    expect(fresh.nextSteps.join(' ')).toMatch(/pre-matric or post-matric/);
+    expect(renewal.nextSteps.join(' ')).toMatch(/Link Renewal Application/);
+    expect(JSON.stringify([fresh.disclaimer, fresh.nextSteps, renewal.nextSteps])).not.toMatch(/AICTE/);
   });
 });
