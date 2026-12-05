@@ -177,3 +177,21 @@ describe('guideCsss privacy, warnings and support', () => {
     expect(() => guideCsss(['x'])).toThrow(TypeError);
   });
 });
+
+describe('scheme wording', () => {
+  const text = (options) => {
+    const j = guideCsss(FRESH, options);
+    return [j.disclaimer, ...j.nextSteps].join(' ');
+  };
+
+  it('names this scheme\'s own portal and decision maker, not the AICTE or default wording', () => {
+    const open = text({ now: new Date('2026-12-05T10:00:00+05:30') });
+    const renewal = text({ now: new Date('2026-12-05T10:00:00+05:30'), application: { isRenewal: true, hasPriorAward: true } });
+    for (const t of [open, renewal]) {
+      expect(t).not.toMatch(/AICTE|promotion certificate/);
+      expect(t).toMatch(/National Scholarship Portal/);
+    }
+    expect(open).toMatch(/Only the Department of Higher Education, Ministry of Education can decide/);
+    expect(renewal).toMatch(/previous year mark sheet/);
+  });
+});
