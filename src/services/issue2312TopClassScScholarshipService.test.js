@@ -180,3 +180,17 @@ describe('guideTopClassSc: privacy, warnings and fallback', () => {
     expect(portalFallback(TOP_CLASS_SC_SCHEME).officialPages).toHaveLength(3);
   });
 });
+
+describe('guideTopClassSc: wording', () => {
+  it('names the right portal and authority, not AICTE', () => {
+    const open = run(ELIGIBLE);
+    expect(open.disclaimer).toMatch(/Only the Ministry of Social Justice and Empowerment/);
+    expect(open.disclaimer).not.toMatch(/AICTE/);
+    const text = [open.disclaimer, ...open.nextSteps].join(' ');
+    expect(text).toMatch(/National Scholarship Portal/);
+    expect(text).not.toMatch(/AICTE/);
+    const renewal = run({ ...ELIGIBLE, applyingAs: 'renewal', yearOfStudy: 2 }, { application: { isRenewal: true, hasPriorAward: true } });
+    expect(renewal.nextSteps.join(' ')).toMatch(/Verification by your institution confirms/);
+    expect(renewal.nextSteps.join(' ')).not.toMatch(/bonafide/);
+  });
+});
