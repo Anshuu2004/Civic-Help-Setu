@@ -19,8 +19,8 @@ describe('PMSS ex-servicemen record', () => {
     expect(PMSS_EX_SERVICEMEN_SCHEME.award({}).source).toMatch(/^https:\/\/ksb\.gov\.in\//);
   });
 
-  it('records that the scheme is not on the National Scholarship Portal and marks the page it could not open', () => {
-    expect(PMSS_EX_SERVICEMEN_SCHEME.portal).toMatch(/not the National Scholarship Portal/);
+  it('records the Kendriya Sainik Board portal and marks the page it could not open', () => {
+    expect(PMSS_EX_SERVICEMEN_SCHEME.portal).toMatch(/Kendriya Sainik Board portal/);
     expect(PMSS_EX_SERVICEMEN_SCHEME.sources.filter((s) => s.readOn === null).map((s) => s.url)).toEqual(['https://online.ksb.gov.in']);
     expect(Object.isFrozen(PMSS_EX_SERVICEMEN_SCHEME)).toBe(true);
     expect(Object.keys(PMSS_ESM_ROUTES)).toHaveLength(6);
@@ -127,7 +127,7 @@ describe('guidePmssExServicemen cycle', () => {
 
   it('explains that the dates are the KSB\'s own and that the 2018 FAQ period is out of date', () => {
     const w = guidePmssExServicemen(FRESH, { now: DAY }).warnings.join(' ');
-    expect(w).toMatch(/not on the National Scholarship Portal/);
+    expect(w).toMatch(/applied for on the KSB portal/);
     expect(w).toMatch(/31 Dec 2026/);
     expect(w).toMatch(/15 Aug to 15 Nov/);
     expect(w).toMatch(/within 10 days/);
@@ -158,5 +158,16 @@ describe('guidePmssExServicemen privacy and warnings', () => {
   it('prints a checklist and has a fallback for when the portal is down', () => {
     expect(printableChecklist(guidePmssExServicemen(FRESH, { now: DAY }))).toMatch(/Annexure-1/);
     expect(portalFallback(PMSS_EX_SERVICEMEN_SCHEME).officialPages).toHaveLength(15);
+  });
+});
+
+describe('guidePmssExServicemen wording', () => {
+  it('names the Kendriya Sainik Board and its portal, and mentions neither the National Scholarship Portal nor AICTE anywhere in the journey', () => {
+    const fresh = guidePmssExServicemen(FRESH, { now: DAY });
+    const renewal = guidePmssExServicemen(FRESH, { now: DAY, application: RENEWAL_APP });
+    expect(fresh.disclaimer).toMatch(/Only the Kendriya Sainik Board, Department of Ex-Servicemen Welfare can decide/);
+    expect(fresh.nextSteps.join(' ')).toMatch(/Kendriya Sainik Board portal \(online\.ksb\.gov\.in\)/);
+    expect(renewal.nextSteps.join(' ')).toMatch(/within one year of the result/);
+    expect(JSON.stringify([fresh, renewal])).not.toMatch(/National Scholarship Portal|AICTE/);
   });
 });

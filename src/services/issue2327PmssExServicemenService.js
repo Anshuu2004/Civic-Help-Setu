@@ -57,9 +57,13 @@ export const PMSS_EX_SERVICEMEN_SCHEME = Object.freeze({
   name: 'Prime Minister\'s Scholarship Scheme for wards and widows of ex-servicemen and ex-Coast Guard personnel',
   version: 1,
   administeredBy: 'Kendriya Sainik Board (KSB), Department of Ex-Servicemen Welfare, Ministry of Defence (central-sector scheme under the National Defence Fund; Rajya and Zila Sainik Boards handle local verification)',
-  portal: 'Kendriya Sainik Board portal (online.ksb.gov.in), not the National Scholarship Portal',
+  portal: 'Kendriya Sainik Board portal (online.ksb.gov.in)',
   lastVerifiedOn: '2026-12-05',
   guidelineVersion: 'KSB PMSS web pages (rule pages last updated 22 Aug 2024; document lists 2025; 2026-27 notice dated 1 Aug 2026)',
+  applyOn: 'the Kendriya Sainik Board portal (online.ksb.gov.in)',
+  decidedBy: 'the Kendriya Sainik Board, Department of Ex-Servicemen Welfare',
+  applyStep: 'Apply online on the Kendriya Sainik Board portal (online.ksb.gov.in) and upload the scanned documents; the Zila or Rajya Sainik Board checks the application, and any observation must be put right within 10 days.',
+  renewStep: 'Submit the online renewal application on the Kendriya Sainik Board portal after the result of each academic year, within one year of the result.',
   guidelineIsCurrent: true,
   schemeClass: 'Scholarship for professional degree courses; separate from the Armed Forces Flag Day Fund education grant',
   cycle: Object.freeze({
@@ -164,7 +168,7 @@ export const PMSS_EX_SERVICEMEN_SCHEME = Object.freeze({
     ],
   })),
   warnings: Object.freeze([
-    'This scheme is run by the Kendriya Sainik Board and applied for on the KSB portal, not on the National Scholarship Portal. Its dates are the KSB\'s own; the only one published is the last date for fresh applications, 31 Dec 2026, from a KSB notice dated 1 Aug 2026. No dates are published for correction or verification steps.',
+    'This scheme is run by the Kendriya Sainik Board and applied for on the KSB portal. Its dates are the KSB\'s own; the only one published is the last date for fresh applications, 31 Dec 2026, from a KSB notice dated 1 Aug 2026. No dates are published for correction or verification steps.',
     'Hard-copy or paper applications are not accepted, and one candidate can apply for one course only. A fresh application is only for a student in the first year of the course; a student already selected applies for renewal after each academic year.',
     'The KSB says an observation raised by the Zila or Rajya Sainik Board or the KSB must be put right within 10 days or the system rejects the application automatically. Failure to upload any listed document leads to rejection.',
     'Fresh applications are processed and the merit list prepared from January to May. Renewals are processed through the year, so a status that shows pending can still be in progress. A status of New means the application has not yet been submitted: open it and press Save and Forward.',
