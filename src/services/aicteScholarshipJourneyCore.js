@@ -1,5 +1,5 @@
 /**
- * Shared core for the AICTE scholarship guides (PRAGATI, SAKSHAM, SWANATH).
+ * Shared core for the scholarship and student-aid guides (AICTE, UGC, Ministry and other schemes).
  *
  * A scheme is a plain, versioned record: every rule points at the official document it came from, and
  * anything that was not read from an official document stays `null` (unknown) instead of being guessed.
@@ -184,7 +184,8 @@ export function overallFrom(criteria) {
 /** The documents to have ready, from the scheme's own list for the student's route. */
 export function documentChecklist(scheme, profile, have = [], isRenewal = false) {
   const routes = scheme.documentRoutes ?? {};
-  const route = (isRenewal ? routes.renewal : routes[profile.route]) ?? routes.default ?? [];
+  const own = (key) => (typeof key === 'string' && Object.hasOwn(routes, key) ? routes[key] : undefined);
+  const route = (isRenewal ? own('renewal') : own(profile.route)) ?? own('default') ?? [];
   const owned = new Set((have ?? []).map((d) => String(d)));
   return route.map((doc) => ({ id: doc.id, label: doc.label, issuedBy: doc.issuedBy ?? null, ready: owned.has(doc.id), source: doc.source }));
 }
@@ -196,13 +197,30 @@ function openWindows(windows) {
   return Object.keys(names).filter((k) => windows?.[k]).map((k) => names[k]).join(', ') || 'none';
 }
 
-function nextSteps({ phase, windows, application, documents, overall }) {
+/**
+ * Where to apply and who decides are properties of the scheme, not of this file. A scheme record may set
+ * `applyOn` (for example 'the Kendriya Sainik Board portal'), `decidedBy`, and the whole sentence for `applyStep`
+ * or `renewStep`. Without them the text is the National Scholarship Portal wording the AICTE guides use.
+ */
+export function schemeWording(scheme) {
+  const applyOn = scheme?.applyOn ?? 'the National Scholarship Portal';
+  const decidedBy = scheme?.decidedBy ?? 'the National Scholarship Portal and AICTE';
+  return {
+    apply: scheme?.applyStep ?? `Apply on ${applyOn}, then ask your institute to verify the application.`,
+    renew: scheme?.renewStep ?? `Renew on ${applyOn} with the promotion certificate and the bonafide letter from your institute.`,
+    disclaimer: `This is guidance from published rules, not a decision. Only ${decidedBy} can decide eligibility, selection and payment.`,
+  };
+}
+
+function nextSteps({ phase, windows, application, documents, overall, wording }) {
   const steps = [];
   const missing = documents.filter((d) => !d.ready);
   if (overall === OVERALL.BLOCKED) steps.push('One condition is not met, so do not apply until you have checked it on the official page.');
   if (phase === CYCLE_PHASES.NOT_ANNOUNCED) steps.push('No application dates are published for this cycle. Watch the official notice; do not trust dates from anywhere else.');
   if (phase === CYCLE_PHASES.NOT_YET_OPEN) steps.push('The cycle has not opened yet. Prepare the documents now.');
-  if (phase === CYCLE_PHASES.STUDENT_APPLICATION_OPEN) steps.push(application?.isRenewal ? 'Renew on the National Scholarship Portal with the promotion certificate and the bonafide letter from your institute.' : 'Apply on the National Scholarship Portal, then ask your institute to verify the application.');
+  if (phase === CYCLE_PHASES.STUDENT_APPLICATION_OPEN) {
+    steps.push(application?.isRenewal ? wording.renew : wording.apply);
+  }
   if (phase === CYCLE_PHASES.DEFECT_CORRECTION_ONLY || phase === CYCLE_PHASES.INSTITUTE_VERIFICATION_ONLY || phase === CYCLE_PHASES.OFFICER_VERIFICATION_ONLY) {
     steps.push('New student applications are closed. Only the steps still open can be done: ' + openWindows(windows) + '.');
   }
@@ -222,6 +240,7 @@ export function guideJourney(scheme, input, { now = new Date(), application = nu
   const cycle = cyclePhase(scheme.cycle, now);
   const documents = documentChecklist(scheme, profile, haveDocuments, application?.isRenewal === true);
   const freshness = sourceFreshness(scheme, now);
+  const wording = schemeWording(scheme);
 
   const warnings = [...scheme.warnings];
   if (redacted.length) warnings.push(`These answers were not used and not kept: ${redacted.join(', ')}. This guide never asks for them.`);
@@ -233,7 +252,7 @@ export function guideJourney(scheme, input, { now = new Date(), application = nu
   return {
     scheme: { id: scheme.id, name: scheme.name, version: scheme.version, cycleLabel: scheme.cycle?.label ?? null },
     guarantee: false,
-    disclaimer: 'This is guidance from published rules, not a decision. Only the National Scholarship Portal and AICTE decide eligibility, selection and payment.',
+    disclaimer: wording.disclaimer,
     overall,
     criteria,
     cycle,
@@ -241,7 +260,7 @@ export function guideJourney(scheme, input, { now = new Date(), application = nu
     award: typeof scheme.award === 'function' ? scheme.award(profile) : null,
     documents,
     warnings,
-    nextSteps: nextSteps({ phase: cycle.phase, windows: cycle.windows, application, documents, overall }),
+    nextSteps: nextSteps({ phase: cycle.phase, windows: cycle.windows, application, documents, overall, wording }),
     sources: scheme.sources,
     freshness,
     redactedFields: redacted,

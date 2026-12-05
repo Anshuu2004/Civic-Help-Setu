@@ -35,6 +35,10 @@ export const PMSS_RPF_SCHEME = Object.freeze({
   portal: 'National Scholarship Portal (scholarships.gov.in)',
   lastVerifiedOn: '2026-12-05',
   guidelineVersion: 'Detailed guidelines for 2022-23 and onwards (Security Directorate, Ministry of Railways), the one linked from the portal; no newer one was found',
+  applyOn: 'the National Scholarship Portal',
+  decidedBy: 'the Security Directorate, Railway Board, Ministry of Railways (the Director General RPF decides admissibility)',
+  applyStep: 'Apply on the National Scholarship Portal and upload the documents; the institute verifies the application, then the Zonal Railway or RPSF.',
+  renewStep: 'Renew on the National Scholarship Portal using your application ID, with the previous class mark sheet or proof of promotion and a certificate from the college that you are pursuing the course.',
   guidelineIsCurrent: false,
   schemeClass: 'Merit-based scheme, as the portal lists it',
   cycle: Object.freeze({

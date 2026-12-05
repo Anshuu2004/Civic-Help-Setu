@@ -138,3 +138,14 @@ describe('guidePmssRpf privacy and warnings', () => {
     expect(portalFallback(PMSS_RPF_SCHEME).officialPages).toHaveLength(3);
   });
 });
+
+describe('guidePmssRpf wording', () => {
+  it('names the Security Directorate and the right portal steps, and not AICTE', () => {
+    const fresh = guidePmssRpf(FRESH, { now: DAY });
+    const renewal = guidePmssRpf(FRESH, { now: DAY, application: RENEWAL_APP });
+    expect(fresh.disclaimer).toMatch(/Only the Security Directorate, Railway Board, Ministry of Railways/);
+    expect(fresh.nextSteps.join(' ')).toMatch(/Zonal Railway or RPSF/);
+    expect(renewal.nextSteps.join(' ')).toMatch(/certificate from the college/);
+    expect(JSON.stringify([fresh.disclaimer, fresh.nextSteps, renewal.nextSteps])).not.toMatch(/AICTE/);
+  });
+});
