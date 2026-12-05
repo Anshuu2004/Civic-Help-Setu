@@ -163,3 +163,15 @@ describe('guidePostMatricDisability', () => {
     for (const url of f.officialPages) expect(url).toMatch(OFFICIAL);
   });
 });
+
+describe('journey wording', () => {
+  it('names the right portal and decision maker, and never the wrong one', () => {
+    const fresh = guidePostMatricDisability(ELIGIBLE, { now: IN_CYCLE });
+    const renewal = guidePostMatricDisability(ELIGIBLE, { now: IN_CYCLE, application: { isRenewal: true, hasPriorAward: true } });
+    const text = [fresh.disclaimer, ...fresh.nextSteps, renewal.disclaimer, ...renewal.nextSteps].join(' ');
+    expect(text).toMatch(/Apply on the National Scholarship Portal\. Your institution then verifies/);
+    expect(fresh.disclaimer).toMatch(/Only the Department of Empowerment of Persons with Disabilities, through the National Scholarship Portal can decide/);
+    expect(text).not.toMatch(/AICTE/);
+    expect(text).not.toMatch(/promotion certificate and the bonafide/);
+  });
+});
