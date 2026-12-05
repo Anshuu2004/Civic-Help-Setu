@@ -184,3 +184,15 @@ describe('guideSchoolToCollege', () => {
     expect(guideSchoolToCollege(undefined, { now: during }).currentClass).toBeNull();
   });
 });
+
+describe('journey wording', () => {
+  it('names the right portal and decision maker, and never the wrong one', () => {
+    const fresh = guidePreMatricDisability(ELIGIBLE, { now: IN_CYCLE });
+    const renewal = guidePreMatricDisability(ELIGIBLE, { now: IN_CYCLE, application: { isRenewal: true, hasPriorAward: true } });
+    const text = [fresh.disclaimer, ...fresh.nextSteps, renewal.disclaimer, ...renewal.nextSteps].join(' ');
+    expect(text).toMatch(/Apply on the National Scholarship Portal\. Your school then verifies/);
+    expect(fresh.disclaimer).toMatch(/Only the Department of Empowerment of Persons with Disabilities, through the National Scholarship Portal can decide/);
+    expect(text).not.toMatch(/AICTE/);
+    expect(text).not.toMatch(/promotion certificate and the bonafide/);
+  });
+});
