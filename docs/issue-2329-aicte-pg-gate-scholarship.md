@@ -23,7 +23,6 @@ Every rule, document and source in the record is an `https` page on `aicte.gov.i
 - Conditions: valid GATE or CEED score, valid at admission, listed programme, full time, AICTE approved institute within the approved intake (or an EWS seat above it), first year in 2026-27, not foreign, sponsored or management-quota, no earlier PG scholarship on a re-qualified score.
 - `award` gives Rs. 12,400 a month and the months left from the course length (capped at 24).
 - `transitionApplication` records the stage a student reports (not announced, open, defect pending, institute verification pending, selected, sanctioned, payment pending, closed, grievance) with a trail. `printableChecklist` makes a plain-text checklist. `portalFallback` says what to do when the portal is down. `sourceFreshness` warns when the record was checked more than 180 days ago.
-- The shared core's built-in next-step text mentions the National Scholarship Portal; for this scheme the record's own `portal` field and warnings name the AICTE PG portal.
 
 ## Privacy
 The profile holds yes/no and short-choice answers. Aadhaar, bank account and IFSC, category or caste, religion, contact details, GATE registration details and uploads are removed if passed in, listed as `redactedFields`, and never asked for. Category and the creamy-layer rule appear only as warnings and as a document the portal asks for, never as a question.

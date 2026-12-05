@@ -179,3 +179,15 @@ describe('guideAicteGatePg', () => {
     for (const url of f.officialPages) expect(url).toMatch(/^https:\/\//);
   });
 });
+
+describe('journey wording', () => {
+  it('names the right portal and decision maker, and never the wrong one', () => {
+    const fresh = guideAicteGatePg(ELIGIBLE, { now: OPEN_DAY });
+    const renewal = guideAicteGatePg(ELIGIBLE, { now: OPEN_DAY, application: { isRenewal: true, hasPriorAward: true } });
+    const text = [fresh.disclaimer, ...fresh.nextSteps, renewal.disclaimer, ...renewal.nextSteps].join(' ');
+    expect(text).toMatch(/AICTE PG scholarship portal \(pgscholarship\.aicte\.gov\.in\)/);
+    expect(fresh.disclaimer).toMatch(/Only AICTE can decide eligibility, selection and payment/);
+    expect(text).not.toMatch(/National Scholarship Portal/);
+    expect(text).not.toMatch(/promotion certificate and the bonafide/);
+  });
+});
