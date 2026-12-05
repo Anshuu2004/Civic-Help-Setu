@@ -187,3 +187,21 @@ describe('guideNationalOverseas privacy and support', () => {
     expect(portalFallback(NOS_ST_SCHEME).officialPages).toHaveLength(10);
   });
 });
+
+describe('scheme wording', () => {
+  const text = (options) => {
+    const j = guide(ELIGIBLE, options);
+    return [j.disclaimer, ...j.nextSteps].join(' ');
+  };
+
+  it('names this scheme\'s own portal and decision maker, not the AICTE or default wording', () => {
+    const open = text({ now: new Date('2026-06-01T10:00:00+05:30') });
+    const renewal = text({ now: new Date('2026-06-01T10:00:00+05:30'), application: { isRenewal: true, hasPriorAward: true } });
+    for (const t of [open, renewal]) {
+      expect(t).not.toMatch(/AICTE|promotion certificate/);
+      expect(t).toMatch(/overseas\.tribal\.gov\.in|no renewal application/);
+    }
+    expect(open).toMatch(/Only the Ministry of Tribal Affairs can decide/);
+    expect(open + renewal).not.toMatch(/National Scholarship Portal/); expect(renewal).toMatch(/no renewal application/);
+  });
+});
