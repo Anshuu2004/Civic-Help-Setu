@@ -46,6 +46,10 @@ export const CSIS_SCHEME = Object.freeze({
   administeredBy: 'Department of Higher Education, Ministry of Education (claims are administered through the PM-Vidyalaxmi portal; the financing bank submits them)',
   portal: 'PM-Vidyalaxmi portal (pmvidyalaxmi.co.in) and the CSIS portal named in its notice',
   lastVerifiedOn: '2026-12-05',
+  applyOn: 'the PM-Vidyalaxmi portal (pmvidyalaxmi.co.in), through your loan-financing bank',
+  decidedBy: 'your loan-financing bank and the Department of Higher Education, Ministry of Education',
+  applyStep: 'Opt for interest subvention on the PM-Vidyalaxmi portal after the loan is disbursed; your loan-financing bank submits the claim on the CSIS portal.',
+  renewStep: 'Ask your loan-financing bank to submit the interest-subsidy claim in the notified window.',
   status: Object.freeze({
     state: 'current',
     mergedIntoPmVidyalaxmi: false,

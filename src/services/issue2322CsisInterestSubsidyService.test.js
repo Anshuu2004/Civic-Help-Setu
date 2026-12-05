@@ -249,3 +249,16 @@ describe('source freshness and reviewed changes', () => {
     expect(stale.guidelineIsCurrent).toBe(false);
   });
 });
+
+describe('journey wording', () => {
+  it('names the right portal and decision makers and uses no AICTE or misleading wording', () => {
+    const j = guideCsis(ELIGIBLE, { now: new Date('2026-12-05T10:00:00+05:30'), application: { isRenewal: false } });
+    const text = [j.disclaimer, ...j.nextSteps, CSIS_SCHEME.applyStep, CSIS_SCHEME.renewStep].join(' ');
+    expect(j.disclaimer).toMatch(/Only .+ can decide eligibility, selection and payment/);
+    expect(text).not.toMatch(/AICTE/);
+    expect(text).toMatch(/PM-Vidyalaxmi portal/);
+    expect(text).not.toMatch(/National Scholarship Portal/);
+    expect(text).not.toMatch(/apply (on|for) (the )?(a )?scholarship/i);
+    expect(j.disclaimer).toMatch(/bank/);
+  });
+});
