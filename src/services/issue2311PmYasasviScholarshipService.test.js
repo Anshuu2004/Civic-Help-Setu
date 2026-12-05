@@ -244,3 +244,22 @@ describe('privacy, freshness and fallback', () => {
     expect(portalFallbackFor('pre-matric').steps.join(' ')).toMatch(/Do not pay an agent/);
   });
 });
+
+describe('journey wording', () => {
+  it('names the right portal and authority for each component, never AICTE', () => {
+    const text = (component, profile, opts) => { const j = run(component, profile, opts); return [j.disclaimer, ...j.nextSteps].join(' '); };
+    for (const c of ['top-class-school', 'top-class-college', 'pre-matric']) expect(text(c, {})).not.toMatch(/AICTE/);
+    expect(text('top-class-school', {}, { now: new Date('2026-11-01T10:00:00+05:30') })).toMatch(/school nodal officer verifies the application and the State Government confirms it/);
+    expect(text('top-class-college', {}, { now: new Date('2026-12-01T10:00:00+05:30') })).toMatch(/National Scholarship Portal/);
+    expect(run('top-class-college', {}).disclaimer).toMatch(/Only the Ministry of Social Justice and Empowerment/);
+    const pre = run('pre-matric', {});
+    expect(pre.disclaimer).toMatch(/Only the State or Union Territory government that awards the scholarship/);
+    expect(pre.disclaimer).not.toMatch(/National Scholarship Portal/);
+  });
+
+  it('gives the renewal sentence of each guideline', () => {
+    const steps = (c, now) => run(c, {}, { now: new Date(now), application: { isRenewal: true, hasPriorAward: true } }).nextSteps.join(' ');
+    expect(steps('top-class-college', '2026-12-01T10:00:00+05:30')).toMatch(/application every year/);
+    expect(steps('top-class-school', '2026-11-01T10:00:00+05:30')).toMatch(/says nothing about renewal/);
+  });
+});
