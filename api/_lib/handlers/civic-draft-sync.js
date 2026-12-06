@@ -21,7 +21,7 @@
 
 import { createRateLimiter, clientKey } from '../abuseGuard.js';
 import { getProductionCivicDraftSyncStore } from '../civicDraftSyncStore.js';
-import { inspectStringForPII } from '../../src/services/piiLeakageGuardService.js';
+import { inspectStringForPII } from '../../../src/services/piiLeakageGuardService.js';
 
 // Re-use the shared idempotency layer already imported in [...path].js (applied at gateway level).
 // Here we also do local key-based short-circuit for the POST route.
@@ -58,8 +58,8 @@ function screenPayloadForPII(payload) {
   const payloadStr = JSON.stringify(payload || {});
   try {
     const result = inspectStringForPII(payloadStr);
-    if (result && result.hasPII) {
-      return result.detectedFields || ['unknown'];
+    if (result && result.clean === false) {
+      return result.violations.map(v => v.type);
     }
   } catch {
     // Fall back to basic regex check
@@ -79,8 +79,10 @@ function screenPayloadForPII(payload) {
 
 function validateUpsertPayload(body) {
   const errors = [];
-  if (!body || typeof body !== 'object') return ['Request body must be a JSON object'];
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return ['Request body must be a JSON object'];
 
+  if (!Number.isSafeInteger(body.baseRevision) || body.baseRevision < 0) errors.push('baseRevision must be a nonnegative safe integer');
+  if (typeof body.idempotencyKey !== 'string' || !body.idempotencyKey.trim() || body.idempotencyKey.length > 128) errors.push('idempotencyKey is required (maximum 128 characters)');
   if (!body.draftId || typeof body.draftId !== 'string' || !/^[\w-]{1,128}$/.test(body.draftId)) {
     errors.push('draftId must be a 1-128 character alphanumeric/hyphen/underscore string');
   }
@@ -90,6 +92,7 @@ function validateUpsertPayload(body) {
   if (body.schemaVersion !== undefined && !SCHEMA_VERSION_SUPPORTED.includes(Number(body.schemaVersion))) {
     errors.push(`schemaVersion ${body.schemaVersion} is not supported; supported: ${SCHEMA_VERSION_SUPPORTED.join(', ')}`);
   }
+  if (body.payload !== undefined && (!body.payload || typeof body.payload !== 'object' || Array.isArray(body.payload))) errors.push('payload must be an object');
   if (body.payload !== undefined) {
     const payloadStr = JSON.stringify(body.payload);
     if (new Blob([payloadStr]).size > MAX_PAYLOAD_BYTES) {
@@ -108,15 +111,19 @@ function validateUpsertPayload(body) {
 
 function validateResolvePayload(body) {
   const errors = [];
-  if (!body || typeof body !== 'object') return ['Request body must be a JSON object'];
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return ['Request body must be a JSON object'];
+  if (!Number.isSafeInteger(body.baseRevision) || body.baseRevision < 0) errors.push('baseRevision must be a nonnegative safe integer');
+  if (typeof body.idempotencyKey !== 'string' || !body.idempotencyKey.trim() || body.idempotencyKey.length > 128) errors.push('idempotencyKey is required (maximum 128 characters)');
   if (!body.draftId || typeof body.draftId !== 'string') errors.push('draftId is required');
+  if (typeof body.conflictId !== 'string' || !body.conflictId) errors.push('conflictId is required');
   const VALID_STRATEGIES = ['KEEP_LOCAL', 'KEEP_REMOTE', 'MANUAL_MERGE'];
   if (!VALID_STRATEGIES.includes(body.strategy)) {
     errors.push(`strategy must be one of: ${VALID_STRATEGIES.join(', ')}`);
   }
-  if (body.strategy === 'MANUAL_MERGE' && (!body.resolvedPayload || typeof body.resolvedPayload !== 'object')) {
+  if (body.strategy === 'MANUAL_MERGE' && (!body.resolvedPayload || typeof body.resolvedPayload !== 'object' || Array.isArray(body.resolvedPayload))) {
     errors.push('resolvedPayload is required when strategy is MANUAL_MERGE');
   }
+  if (body.resolvedPayload && new Blob([JSON.stringify(body.resolvedPayload)]).size > MAX_PAYLOAD_BYTES) errors.push('resolvedPayload exceeds 500 KiB limit');
   if (body.resolvedPayload) {
     const piiFields = screenPayloadForPII(body.resolvedPayload);
     if (piiFields) {
@@ -170,7 +177,8 @@ async function handlePost(req, res, store, userId) {
 
   const { draftId, entityType, schemaVersion, payload, idempotencyKey, jurisdictionId } = body;
 
-  const result = store.upsertDraft({
+  let result;
+  try { result = store.upsertDraft({
     draftId,
     userId,
     entityType,
@@ -178,7 +186,8 @@ async function handlePost(req, res, store, userId) {
     payload,
     idempotencyKey,
     jurisdictionId: jurisdictionId || 'all',
-  });
+    baseRevision: body.baseRevision,
+  }); } catch (error) { return json(res, error.status || 500, { error: error.message }); }
 
   if (result._conflict) {
     return json(res, 409, {
@@ -186,6 +195,7 @@ async function handlePost(req, res, store, userId) {
       code: 'ERR_CONFLICT_DETECTED',
       conflict: {
         draftId,
+        conflictId: result._conflict.conflictId,
         serverRevision: result._conflict.serverRevision,
         clientRevision: result._conflict.clientRevision,
         conflictAt: result._conflict.conflictAt,
@@ -207,24 +217,14 @@ async function handleResolve(req, res, store, userId) {
 
   const { draftId, strategy, resolvedPayload } = body;
 
-  // Verify ownership
-  const existing = store.getDraft(draftId, userId);
-  if (!existing) {
-    return json(res, 404, { error: 'Draft not found or access denied', draftId });
-  }
-  if (existing.syncStatus !== 'CONFLICTED') {
-    return json(res, 409, { error: 'Draft is not in CONFLICTED state', currentStatus: existing.syncStatus });
-  }
-
-  const resolved = store.resolveConflict(draftId, userId, {
-    resolvedPayload: strategy === 'KEEP_LOCAL'
-      ? existing._conflict?.clientPayload
-      : strategy === 'KEEP_REMOTE'
-        ? existing._conflict?.serverPayload
-        : resolvedPayload,
-    strategy,
-    resolvedBy: userId,
-  });
+  let resolved;
+  try {
+    resolved = store.resolveConflict(draftId, userId, {
+      resolvedPayload, strategy, resolvedBy: userId, baseRevision: body.baseRevision,
+      conflictId: body.conflictId, idempotencyKey: body.idempotencyKey,
+    });
+  } catch (error) { return json(res, error.status || 500, { error: error.message }); }
+  if (!resolved) return json(res, 404, { error: 'Draft not found' });
 
   return json(res, 200, {
     draftId: resolved.draftId,
