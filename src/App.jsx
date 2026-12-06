@@ -203,6 +203,7 @@ const ComplaintQualityCoachWorkspace = lazy(() => import('./pages/ComplaintQuali
 const ServiceChangeSandboxWorkspace = lazy(() => import('./pages/ServiceChangeSandboxWorkspace'));
 const PrivacySafeServiceFeedbackPage = lazy(() => import('./pages/PrivacySafeServiceFeedbackPage'));
 const DocumentChecklistPrintView = lazy(() => import('./pages/DocumentChecklistPrintView'));
+const WbKanyashreePathwaysPage = lazy(() => import('./pages/WbKanyashreePathwaysPage'));
 const MpBirthCorrectionGuidePage = lazy(() => import('./pages/MpBirthCorrectionGuidePage'));
 const CivicTechIntegrationSandboxWorkspace = lazy(() => import('./pages/CivicTechIntegrationSandboxWorkspace'));
 const DigitalEvidenceLockerWorkspace = lazy(() => import('./pages/DigitalEvidenceLockerWorkspace'));
@@ -326,6 +327,8 @@ function AppRoot() {
                             <Route path="/services/transgender-certificate-welfare" element={<TransgenderCertificateWelfarePage />} />
                             <Route path="/transgender-certificate-welfare" element={<TransgenderCertificateWelfarePage />} />
                             <Route path="/services/tree-permission-guide" element={<TreePermissionGuidePage />} />
+                            <Route path="/west-bengal-kanyashree" element={<WbKanyashreePathwaysPage />} />
+                            <Route path="/kanyashree-pathways" element={<WbKanyashreePathwaysPage />} />
                             <Route path="/madhya-pradesh-birth-correction" element={<MpBirthCorrectionGuidePage />} />
                             <Route path="/mp-birth-correction" element={<MpBirthCorrectionGuidePage />} />
                             <Route path="/tree-permission-guide" element={<TreePermissionGuidePage />} />
