@@ -7,7 +7,7 @@ Source-grounded records and a pure, dependency-free engine for the Goa "Laptop-e
 - Engine: `src/services/issue2450GoaLaptopEService.js`
 - Tests: `src/services/issue2450GoaLaptopEService.test.js` (`npx vitest run src/services/issue2450GoaLaptopEService.test.js`)
 
-## What the research found (read on 2026-12-07, last verified 2026-12-08)
+## What the research found (read on 2026-12-07, last verified 2026-12-07)
 No official Goa document describing a Class XI Laptop-e scheme could be fetched. So the guide does not state Laptop-e eligibility, device, benefit, documents, dates or an application link. It states that none is verified, and shows no window as open.
 
 | Record | Official source | What it holds |

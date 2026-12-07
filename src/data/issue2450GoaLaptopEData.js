@@ -2,7 +2,7 @@
  * @file issue2450GoaLaptopEData.js
  * @description Source-grounded records for the Goa "Laptop-e Scheme for Class XI students" (#2450).
  *
- * Honest status of the research (read on 2026-12-07, last verified 2026-12-08): no official Goa page that describes a "Laptop-e"
+ * Honest status of the research (read on 2026-12-07, last verified 2026-12-07): no official Goa page that describes a "Laptop-e"
  * scheme for Class XI could be fetched. The Goa CM Scholarship portal page named in the issue lists only the SC/ST Class X laptop
  * scheme; the Directorate of Education Citizen's Charter 2025 lists no laptop scheme; the Directorate of Education home page does
  * not mention one. Pages that do describe a Class XI "Laptop-e" scheme are aggregator sites, which are not official and are not
@@ -16,7 +16,7 @@
  * No record carries an opening or closing date for a Laptop-e window; none is printed in any official source read.
  */
 
-export const LAST_VERIFIED = '2026-12-08';
+export const LAST_VERIFIED = '2026-12-07';
 export const READ_ON = '2026-12-07';
 
 const CM_PORTAL = 'https://cmscholarship.goa.gov.in/SchemesDetails.aspx';

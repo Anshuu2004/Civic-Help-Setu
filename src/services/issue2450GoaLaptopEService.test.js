@@ -5,7 +5,7 @@ import {
 } from './issue2450GoaLaptopEService.js';
 import { GOA_LAPTOP_E_RECORDS, LAST_VERIFIED } from '../data/issue2450GoaLaptopEData.js';
 
-const NOW = new Date('2026-12-08T10:00:00+05:30');
+const NOW = new Date('2026-12-07T10:00:00+05:30');
 const byId = (id) => GOA_LAPTOP_E_RECORDS.find((r) => r.id === id);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -54,7 +54,7 @@ describe('evaluateFact', () => {
     expect(evaluateFact({ ...fact, sourceUrl: 'https://example.com/x' }, NOW).shown).toBe(false);
   });
   it('withholds a fact verified in the future', () => {
-    expect(evaluateFact(fact, new Date('2026-12-07T10:00:00+05:30')).shown).toBe(false);
+    expect(evaluateFact(fact, new Date('2026-12-06T10:00:00+05:30')).shown).toBe(false);
   });
 });
 
