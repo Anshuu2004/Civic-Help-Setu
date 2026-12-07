@@ -158,7 +158,7 @@ describe('application journey', () => {
     expect(j.steps[0].chartStatus).toBe(ROUTE_STATUS.OLD);
     expect(j.steps[4].detail).toMatch(/demand draft/);
     expect(j.windowStatus).toBe('not_announced');
-    expect(JSON.stringify(j)).not.toMatch(/now open|accepting applications today/i);
+    expect(JSON.stringify(j)).not.toMatch(/now open|window is open|applications are open/i);
   });
   it('uses the general farmer-share step where the State chart has none', () => {
     const j = applicationJourney(ROUTE_RECORDS, TODAY, 'Ladakh');
