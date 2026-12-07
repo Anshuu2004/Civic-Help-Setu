@@ -39,7 +39,7 @@ const SOURCES = Object.freeze({
   },
 });
 
-const make = (src, value, quote, locator) => ({
+const make = (src, value, quote, locator, extra = {}) => ({
   value,
   quote,
   locator,
@@ -47,11 +47,12 @@ const make = (src, value, quote, locator) => ({
   publishedOn: src.publishedOn,
   publicationBasis: src.basis,
   lastVerifiedOn: VERIFIED_ON,
+  ...extra,
 });
 /** Guideline fact; printed page = PDF page - 14. */
 const G = (value, quote, para, pdfPage) => make(SOURCES.guidelines, value, quote, `${para}, printed p. ${pdfPage - 14} (PDF p. ${pdfPage})`);
 const F = (value, quote, where) => make(SOURCES.faq, value, quote, where);
-const M = (value, quote, where, pdfPage) => make(SOURCES.manual, value, quote, `${where}, PDF p. ${pdfPage}`);
+const M = (value, quote, where, pdfPage, extra) => make(SOURCES.manual, value, quote, `${where}, PDF p. ${pdfPage}`, extra);
 
 const APPLICATION = Object.freeze({
   status: 'not_announced',
@@ -426,6 +427,7 @@ export const PMAY_U2_BLC_RECORDS = [
         'Income certificate (pdf file less than 200 kb)',
         'User manual, Step 6 (vii)',
         23,
+        { caveat: 'The newer MoHUA AHP SOP (April 2026) gives 100 kb for the income certificate upload on the AHP form; this undated manual gives 200 kb. The size the portal shows on screen decides.' },
       ),
       landUpload: M(
         'For BLC the land document for the construction site must be uploaded as a PDF under 5 MB.',
