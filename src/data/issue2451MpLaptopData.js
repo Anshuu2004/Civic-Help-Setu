@@ -5,7 +5,7 @@
  * The issue calls it the "Laptop Supply Scheme" with an 80 per cent threshold; the official sources read say 75 per cent in the first
  * attempt, so the 80 per cent figure is kept as an unverified claim, not as a rule.
  *
- * Sources, all read on 2026-12-07 (last verified 2026-12-08):
+ * Sources, all read on 2026-12-07 (last verified 2026-12-07):
  * - the MP CM Helpline "Know Your Entitlement" scheme detail page (Hindi; prints a scheme update date of 15-05-2025);
  * - three All India Radio (Prasar Bharati, newsonair.gov.in) items on the payout events of 2025 and 2026.
  * The MP Jansampark (mpinfo.org) release pages load their text by script and returned none; the myScheme page is script-rendered and
@@ -18,7 +18,7 @@
  * are `pending_review`. No record carries an application window: the CM Helpline page says no student application is needed.
  */
 
-export const LAST_VERIFIED = '2026-12-08';
+export const LAST_VERIFIED = '2026-12-07';
 export const READ_ON = '2026-12-07';
 
 const CMH_DETAIL = 'https://www.cmhelpline.mp.gov.in/KnowYourEntitleDetail.aspx?status=BySchemeFor&pointvalue=2&Schemeid=384';

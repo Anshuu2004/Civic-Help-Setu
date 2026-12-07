@@ -5,7 +5,7 @@ import {
 } from './issue2451MpLaptopService.js';
 import { MP_LAPTOP_RECORDS, LAST_VERIFIED } from '../data/issue2451MpLaptopData.js';
 
-const NOW = new Date('2026-12-08T10:00:00+05:30');
+const NOW = new Date('2026-12-07T10:00:00+05:30');
 const STALE_NOW = new Date('2027-06-01T10:00:00+05:30');
 const main = () => MP_LAPTOP_RECORDS.find((r) => r.id === 'mp-pvpy-cmhelpline-scheme-detail');
 
@@ -52,7 +52,7 @@ describe('evaluateFact', () => {
   const fact = main().facts.threshold;
   it('shows a verified fact', () => expect(evaluateFact(fact, NOW).shown).toBe(true));
   it('withholds a stale fact', () => expect(evaluateFact(fact, STALE_NOW).state).toBe('stale'));
-  it('withholds a fact verified in the future', () => expect(evaluateFact(fact, new Date('2026-12-07T10:00:00+05:30')).shown).toBe(false));
+  it('withholds a fact verified in the future', () => expect(evaluateFact(fact, new Date('2026-12-06T10:00:00+05:30')).shown).toBe(false));
   it('withholds a missing quote, a long quote, an unchecked basis and an unofficial source', () => {
     expect(evaluateFact({ ...fact, quote: '' }, NOW).shown).toBe(false);
     expect(evaluateFact({ ...fact, quote: Array(26).fill('w').join(' ') }, NOW).notes).toContain('quote_over_25_words');
@@ -143,7 +143,7 @@ describe('paymentTimeline', () => {
   it('reports a future event as negative days', () => {
     const recs = JSON.parse(JSON.stringify(MP_LAPTOP_RECORDS));
     recs.find((r) => r.id === 'mp-pvpy-newsonair-2026-08').eventDate = '2026-12-10';
-    expect(paymentTimeline(recs, NOW).latestEvent.daysSinceEvent).toBe(-2);
+    expect(paymentTimeline(recs, NOW).latestEvent.daysSinceEvent).toBe(-3);
   });
   it('withholds events whose facts are stale', () => {
     const t = paymentTimeline(MP_LAPTOP_RECORDS, STALE_NOW);

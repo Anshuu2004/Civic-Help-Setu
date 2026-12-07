@@ -7,7 +7,7 @@ Source-grounded records and a pure, dependency-free engine for the MP scheme the
 - Engine: `src/services/issue2451MpLaptopService.js`
 - Tests: `src/services/issue2451MpLaptopService.test.js` (`npx vitest run src/services/issue2451MpLaptopService.test.js`)
 
-## Records (read on 2026-12-07, last verified 2026-12-08)
+## Records (read on 2026-12-07, last verified 2026-12-07)
 6 records, 21 quoted facts (Hindi and English quotes, machine-matched against the fetched text), all `pending_review`.
 
 | Record | Source | What it holds |
