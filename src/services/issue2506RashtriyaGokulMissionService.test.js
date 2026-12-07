@@ -33,7 +33,7 @@ describe('researched records', () => {
       expect(f.quote.split(/\s+/).length).toBeLessThanOrEqual(25);
       expect(f.publishedOn !== null || f.dateBasis.length > 10).toBe(true);
     }
-    expect(n).toBe(35);
+    expect(n).toBe(36);
   });
   it('all records are pending review, use allowed benefit types and show no open window', () => {
     for (const r of RGM_RECORDS) {
@@ -42,6 +42,10 @@ describe('researched records', () => {
       expect(r.application.status).toBe('not_announced');
       expect(r.application.selfRegistration).toBe('not_found');
     }
+  });
+  it('notes the assured-pregnancy wording of the sex-sorted semen assistance', () => {
+    expect(byId('rgm-sex-sorted-semen').facts.assuredPregnancyBasis.value).toMatch(/may depend on a confirmed pregnancy/);
+    expect(byId('rgm-sex-sorted-semen').facts.assuredPregnancyBasis.publishedOn).toBe('2025-08-19');
   });
   it('labels the loan as repayable and the services/infrastructure by the right type', () => {
     expect(byId('rgm-interest-subvention-ivf-heifers').benefitType).toBe('loan');

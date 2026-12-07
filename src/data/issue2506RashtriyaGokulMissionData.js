@@ -21,10 +21,15 @@ const VERIFIED = '2026-12-07';
 const RGM_GUIDE = 'https://www.dahd.gov.in/static/uploads/2025/07/6b5e830df4595ed73dc9f287bf2d5221.pdf';
 const RGM_BASIS = 'No publication date printed on the document. It carries the title "Operational Guidelines for Implementation of Revised Rashtriya Gokul Mission" and sits in a 2025/07 upload folder; it describes the 2021-22 to 2025-26 period.';
 const LS_2579 = 'https://sansad.in/getFile/lsapps/loksabhaquestions/annex/188/AU2579_owNrz4.pdf';
+const PIB_AUG_2025 = 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2157899';
 
 const rgm = (value, locator, quote) => ({ value, sourceUrl: RGM_GUIDE, publishedOn: null, dateBasis: RGM_BASIS, locator, quote, lastVerifiedOn: VERIFIED });
 const ls = (value, locator, quote) => ({
   value, sourceUrl: LS_2579, publishedOn: '2026-08-04', dateBasis: 'Printed: "ANSWERED ON 4TH AUGUST, 2026" (Lok Sabha Unstarred Question No. 2579).', locator, quote, lastVerifiedOn: VERIFIED,
+});
+
+const pib2025 = (value, locator, quote) => ({
+  value, sourceUrl: PIB_AUG_2025, publishedOn: '2025-08-19', dateBasis: 'Printed on the page: "Posted On: 19 AUG 2025 3:30PM by PIB Delhi" (release "Cattle Breed under Rashtriya Gokul Mission").', locator, quote, lastVerifiedOn: VERIFIED,
 });
 
 /** The one official statement read about 2026. It says RGM is being implemented; it does not give a new approval period. */
@@ -134,6 +139,11 @@ export const RGM_RECORDS = [
         'Assistance of up to 50% of the cost of sex-sorted semen is available to participating farmers. "Up to" means the share can be lower; the guideline read does not state the price per dose or the farmer\'s rupee amount.',
         'Section 3 Funding Pattern, item i',
         'assistance upto 50% of the cost of sex sorted semen will be made available to participating farmers',
+      ),
+      assuredPregnancyBasis: pib2025(
+        'A PIB release of 19 August 2025 describes the incentive as up to 50% of the cost of sex-sorted semen of indigenous breeds "on assured pregnancy". So the assistance may depend on a confirmed pregnancy, not on buying a dose; the exact rule was not read in the guideline. Ask the implementing agency.',
+        'Paragraph "Accelerated Breed Improvement Programme using sex sorted semen"',
+        'incentive upto 50% of the cost of sex sorted semen on assured pregnancy is made available to farmers',
       ),
       whoMayJoin: rgm(
         'The scheme is open to all farmers who want to take up AI with sex-sorted semen.',
