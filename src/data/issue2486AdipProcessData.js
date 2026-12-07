@@ -137,7 +137,7 @@ export const ADIP_PROCESS_RECORDS = [
       ),
       boardingLodging: fact(
         'Boarding and lodging at Rs 100 per day is admissible for the beneficiary and one escort only where total income is up to Rs 22,500 per month: up to 15 days for corrective or reconstructive surgery, 5 days for fitting a prosthesis or orthosis, and 5 days for an ear mould.',
-        'Boarding and lodging expenses at the rate of Rs.100/- per day',
+        'boarding and lodging expenses at the rate of Rs.100/- per day',
         'Scheme text, para 7.03, page 7 of 17', REVISED_SCHEME_PDF, OM_DATE,
       ),
       surgeryNorms: fact(
