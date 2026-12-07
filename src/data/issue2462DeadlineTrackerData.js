@@ -1,0 +1,118 @@
+/**
+ * @file issue2462DeadlineTrackerData.js
+ * @description Source-grounded window records for the deadline tracker (#2462).
+ *
+ * Read from the official National Scholarship Portal home page (https://scholarships.gov.in/) and the ICSSR doctoral fellowship
+ * page (https://icssr.org/doctoral-fellowship) on 2026-12-07. The dates below are quoted from the NSP home page announcements.
+ * That page shows no issue date for its announcements (only "Last update on November 2026"), so `noticeIssuedOn` is null and the
+ * tracker will never show these as open. A closing day that has passed is shown as closed. Nothing here is invented: anything the
+ * page does not state is null. Every record is `pending_review`: a maintainer must approve it against the live notice first.
+ */
+
+const NSP = 'https://scholarships.gov.in/';
+const VERIFIED = '2026-12-07';
+
+export const DEADLINE_TRACKER_RECORDS = Object.freeze([
+  {
+    id: 'nsp-pm-usp-csss-fresh-2026-27',
+    schemeName: 'PM-USP Central Sector Scheme of Scholarship (fresh applications)',
+    department: 'National Scholarship Portal (scholarships.gov.in)',
+    yearLabel: 'Academic year 2026-27',
+    windowKind: 'student_application',
+    opensOn: '2026-06-01',
+    closesOn: '2026-11-30',
+    noticeUrl: NSP,
+    noticeTitle: 'NSP home page announcements',
+    noticeIssuedOn: null,
+    lastVerifiedOn: VERIFIED,
+    reviewStatus: 'pending_review',
+    version: 1,
+    note: 'Page text: "The Portal is open for Academic year 2026-27 from 1st June 2026 onwards" and "Last date to submit applications by student is 30-11-2026". The opening day is the portal opening, not a scheme-specific notice. No extension was seen.',
+    history: [],
+  },
+  {
+    id: 'nsp-pm-usp-renewal-student-2026-27',
+    schemeName: 'PM-USP renewal (CSSS and J&K/Ladakh special scheme): student application',
+    department: 'National Scholarship Portal (scholarships.gov.in)',
+    yearLabel: 'Academic year 2026-27',
+    windowKind: 'renewal',
+    opensOn: null,
+    closesOn: '2026-10-31',
+    noticeUrl: NSP,
+    noticeTitle: 'NSP home page announcements',
+    noticeIssuedOn: null,
+    lastVerifiedOn: VERIFIED,
+    reviewStatus: 'pending_review',
+    version: 1,
+    note: 'Page text: student application for renewals closes 31-10-2026. No opening day is stated.',
+    history: [],
+  },
+  {
+    id: 'nsp-pm-usp-renewal-institute-2026-27',
+    schemeName: 'PM-USP renewal: institute verification',
+    department: 'National Scholarship Portal (scholarships.gov.in)',
+    yearLabel: 'Academic year 2026-27',
+    windowKind: 'institution_verification',
+    opensOn: null,
+    closesOn: '2026-11-15',
+    noticeUrl: NSP,
+    noticeTitle: 'NSP home page announcements',
+    noticeIssuedOn: null,
+    lastVerifiedOn: VERIFIED,
+    reviewStatus: 'pending_review',
+    version: 1,
+    note: 'Page text: institute verification for renewals closes 15-11-2026. No opening day is stated.',
+    history: [],
+  },
+  {
+    id: 'nsp-pm-usp-renewal-l2-2026-27',
+    schemeName: 'PM-USP renewal: L2 verification',
+    department: 'National Scholarship Portal (scholarships.gov.in)',
+    yearLabel: 'Academic year 2026-27',
+    windowKind: 'level_verification',
+    opensOn: null,
+    closesOn: '2026-11-30',
+    noticeUrl: NSP,
+    noticeTitle: 'NSP home page announcements',
+    noticeIssuedOn: null,
+    lastVerifiedOn: VERIFIED,
+    reviewStatus: 'pending_review',
+    version: 1,
+    note: 'Page text: L2 verification for renewals closes 30/11/2026. No opening day is stated.',
+    history: [],
+  },
+  {
+    id: 'nsp-pm-yasasvi-fresh-2026-27',
+    schemeName: 'PM YASASVI (fresh applications)',
+    department: 'National Scholarship Portal (scholarships.gov.in)',
+    yearLabel: 'Academic year 2026-27',
+    windowKind: 'student_application',
+    opensOn: null,
+    closesOn: null,
+    noticeUrl: NSP,
+    noticeTitle: 'NSP home page announcements',
+    noticeIssuedOn: null,
+    lastVerifiedOn: VERIFIED,
+    reviewStatus: 'pending_review',
+    version: 1,
+    note: 'Page text says fresh applications are open and gives no closing day. It also says students from three states must wait. Treated as "end not announced", never as a confirmed open window.',
+    history: [],
+  },
+  {
+    id: 'icssr-doctoral-fellowship-2025-26',
+    schemeName: 'ICSSR Doctoral Fellowship',
+    department: 'Indian Council of Social Science Research',
+    yearLabel: '2025-26',
+    windowKind: 'student_application',
+    opensOn: null,
+    closesOn: null,
+    noticeUrl: null,
+    noticeTitle: null,
+    noticeIssuedOn: null,
+    lastVerifiedOn: VERIFIED,
+    reviewStatus: 'pending_review',
+    version: 1,
+    note: 'The page states no application dates; it says calls are announced every year and links the 2025-26 guidelines. Not announced.',
+    history: [],
+  },
+]);
