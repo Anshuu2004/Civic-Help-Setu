@@ -18,10 +18,10 @@
  * `quote` is a short verbatim fragment (25 words or fewer) machine-matched, case-sensitively and after whitespace normalisation,
  * against text extracted on 2026-12-07 (pdftotext for PDFs, tag-stripped HTML for pages). Where a PDF extraction drops the letters
  * "fl" or "fi" (for example "ats" for "flats"), no quote is taken across those words. All records are `pending_review`.
- * Read on 2026-12-07; last verified 2026-12-08. No record shows an open application window or an available home.
+ * Read on 2026-12-07; last verified 2026-12-07. No record shows an open application window or an available home.
  */
 
-export const LAST_VERIFIED = '2026-12-08';
+export const LAST_VERIFIED = '2026-12-07';
 export const READ_ON = '2026-12-07';
 
 const DECK = 'https://pmaymis.gov.in/pmaymis2_2024/Pmay_2.0_new.pdf';

@@ -7,7 +7,7 @@ Source-grounded city records and a pure, dependency-free engine for a locator of
 - Engine: `src/services/issue2452ArhProjectLocatorService.js`
 - Tests: `src/services/issue2452ArhProjectLocatorService.test.js` (`npx vitest run src/services/issue2452ArhProjectLocatorService.test.js`)
 
-## Records (read on 2026-12-07, last verified 2026-12-08)
+## Records (read on 2026-12-07, last verified 2026-12-07)
 17 records, 32 quoted facts plus 4 quoted rule and total checks (36 quotes, all machine-matched), all `pending_review`.
 
 | Group | Places | Status wording |

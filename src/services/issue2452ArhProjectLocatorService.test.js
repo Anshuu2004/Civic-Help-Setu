@@ -5,7 +5,7 @@ import {
 } from './issue2452ArhProjectLocatorService.js';
 import { ARH_RECORDS, LAST_VERIFIED, NOT_ARH } from '../data/issue2452ArhProjectLocatorData.js';
 
-const NOW = new Date('2026-12-08T10:00:00+05:30');
+const NOW = new Date('2026-12-07T10:00:00+05:30');
 const STALE_NOW = new Date('2027-06-01T10:00:00+05:30');
 const rec = (id) => ARH_RECORDS.find((r) => r.id === id);
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -61,7 +61,7 @@ describe('evaluateFact', () => {
   const fact = rec('arh-chandigarh-maloya').facts.rent;
   it('shows a verified fact', () => expect(evaluateFact(fact, NOW).shown).toBe(true));
   it('withholds a stale fact', () => expect(evaluateFact(fact, STALE_NOW).state).toBe('stale'));
-  it('withholds a fact verified in the future', () => expect(evaluateFact(fact, new Date('2026-12-07T10:00:00+05:30')).shown).toBe(false));
+  it('withholds a fact verified in the future', () => expect(evaluateFact(fact, new Date('2026-12-06T10:00:00+05:30')).shown).toBe(false));
   it('withholds a missing quote, a long quote, an unchecked basis and an unofficial source', () => {
     expect(evaluateFact({ ...fact, quote: '' }, NOW).shown).toBe(false);
     expect(evaluateFact({ ...fact, quote: Array(26).fill('w').join(' ') }, NOW).notes).toContain('quote_over_25_words');
