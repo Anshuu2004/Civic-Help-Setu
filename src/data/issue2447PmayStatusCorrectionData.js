@@ -57,7 +57,7 @@ export const STATUS_RECORDS = [
       'FAQ, ISS question "Can I check my application status/subsidy release after applying"',
       'registration, due-diligence, approval of claim and subsidy release date and amount'),
     applicationIdGenerated: um(
-      'On final submission the portal generates an Application ID Number and an acknowledgment form saying the application was forwarded to the Primary Lending Institution for verification.',
+      'On final submission the portal generates an Application ID Number and an acknowledgment form. For an Interest Subsidy application it says the application was forwarded to the Primary Lending Institution; for the other verticals the manual says the Urban Local Body (pages 25 and 29).',
       'User Manual, "Submitting the Survey Form", PDF page 35 (same text on pages 25 and 29)', 'The system will generate an Application ID Number'),
     iss: g2(
       'In the ISS flow, a unique Application ID is generated after validation and de-duplication, and the application is then forwarded to the concerned PLIs.',
