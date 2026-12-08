@@ -68,6 +68,7 @@ npm test -- --run src/pages/TenantAdministrationWorkspace.test.jsx # tenant admi
 npm test -- --run tests/tenant-administration.test.js          # tenant administration API tests (#779)
 npm test -- --run src/services/continuityPlannerService.test.js # continuity planner service & state machine tests (#780)
 npm test -- --run src/services/dependencyGraphEngine.test.js  # graph analysis, cycle detection & SPOF tests (#780)
+npm test -- --run src/services/serviceReferralGraphService.test.js # service dependency graph and referral handoff tests (#2831)
 npm test -- --run src/pages/ContinuityPlannerWorkspace.test.jsx # incident response drill workspace & runbook tests (#780)
 npm test -- --run src/services/counterDemandForecastingService.test.js # counter demand forecasting tests (#764)
 npm test -- --run src/pages/CounterDemandForecastingWorkspace.test.jsx # counter demand workspace UI tests (#764)
