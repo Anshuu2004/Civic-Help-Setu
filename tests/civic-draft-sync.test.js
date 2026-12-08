@@ -31,7 +31,7 @@ describe('InMemoryCivicDraftSyncStore (#1424)', () => {
   });
 
   it('inserts a new draft and returns revision 1', () => {
-    const result = store.upsertDraft({
+    const result = store.upsertDraft({ baseRevision: 0,
       draftId: 'draft-001',
       userId: 'user-A',
       entityType: 'checklist',
@@ -48,32 +48,32 @@ describe('InMemoryCivicDraftSyncStore (#1424)', () => {
   });
 
   it('updates an existing draft and increments revision', () => {
-    store.upsertDraft({ draftId: 'd1', userId: 'u1', entityType: 'checklist', payload: { title: 'v1' }, idempotencyKey: 'k1' });
-    const updated = store.upsertDraft({ draftId: 'd1', userId: 'u1', entityType: 'checklist', payload: { title: 'v2', revision: 1 }, idempotencyKey: 'k2' });
+    store.upsertDraft({ baseRevision: 0, draftId: 'd1', userId: 'u1', entityType: 'checklist', payload: { title: 'v1' }, idempotencyKey: 'k1' });
+    const updated = store.upsertDraft({ baseRevision: 1, draftId: 'd1', userId: 'u1', entityType: 'checklist', payload: { title: 'v2', revision: 1 }, idempotencyKey: 'k2' });
     expect(updated.revision).toBe(2);
     expect(updated.payload.title).toBe('v2');
   });
 
   it('detects stale-revision conflict (409 scenario)', () => {
     // Insert at revision 1
-    store.upsertDraft({ draftId: 'd2', userId: 'u2', entityType: 'application_draft', payload: { title: 'v1', revision: 1 }, idempotencyKey: 'k1' });
+    store.upsertDraft({ baseRevision: 0, draftId: 'd2', userId: 'u2', entityType: 'application_draft', payload: { title: 'v1', revision: 1 }, idempotencyKey: 'k1' });
     // Server advances to revision 2
-    store.upsertDraft({ draftId: 'd2', userId: 'u2', entityType: 'application_draft', payload: { title: 'v2', revision: 1 }, idempotencyKey: 'k2' });
+    store.upsertDraft({ baseRevision: 1, draftId: 'd2', userId: 'u2', entityType: 'application_draft', payload: { title: 'v2', revision: 1 }, idempotencyKey: 'k2' });
     // Client sends a stale update at revision 0
-    const result = store.upsertDraft({ draftId: 'd2', userId: 'u2', entityType: 'application_draft', payload: { title: 'stale', revision: 0 }, idempotencyKey: 'k3' });
+    const result = store.upsertDraft({ baseRevision: 0, draftId: 'd2', userId: 'u2', entityType: 'application_draft', payload: { title: 'stale', revision: 0 }, idempotencyKey: 'k3' });
     expect(result._conflict).not.toBeNull();
     expect(result._conflict.clientRevision).toBeLessThan(result._conflict.serverRevision);
   });
 
   it('enforces data scoping: getDraft returns null for wrong userId', () => {
-    store.upsertDraft({ draftId: 'd3', userId: 'user-A', entityType: 'saved_note', payload: {}, idempotencyKey: 'k1' });
+    store.upsertDraft({ baseRevision: 0, draftId: 'd3', userId: 'user-A', entityType: 'saved_note', payload: {}, idempotencyKey: 'k1' });
     expect(store.getDraft('d3', 'user-B')).toBeNull();
     expect(store.getDraft('d3', 'user-A')).not.toBeNull();
   });
 
   it('listUserDrafts only returns drafts for the authenticated user', () => {
-    store.upsertDraft({ draftId: 'd4', userId: 'u-owner', entityType: 'checklist', payload: {}, idempotencyKey: 'k1' });
-    store.upsertDraft({ draftId: 'd5', userId: 'u-other', entityType: 'checklist', payload: {}, idempotencyKey: 'k2' });
+    store.upsertDraft({ baseRevision: 0, draftId: 'd4', userId: 'u-owner', entityType: 'checklist', payload: {}, idempotencyKey: 'k1' });
+    store.upsertDraft({ baseRevision: 0, draftId: 'd5', userId: 'u-other', entityType: 'checklist', payload: {}, idempotencyKey: 'k2' });
     const result = store.listUserDrafts('u-owner');
     expect(result.items).toHaveLength(1);
     expect(result.items[0].draftId).toBe('d4');
@@ -81,11 +81,13 @@ describe('InMemoryCivicDraftSyncStore (#1424)', () => {
 
   it('resolves a CONFLICTED draft successfully', () => {
     // Set up a conflicted draft manually
-    store.upsertDraft({ draftId: 'dc', userId: 'u1', entityType: 'checklist', payload: { title: 'v1', revision: 1 }, idempotencyKey: 'k1' });
-    store.upsertDraft({ draftId: 'dc', userId: 'u1', entityType: 'checklist', payload: { title: 'v2', revision: 1 }, idempotencyKey: 'k2' });
-    store.markConflict('dc', 'u1', { serverPayload: { title: 'v2' }, clientPayload: { title: 'local' } });
+    store.upsertDraft({ baseRevision: 0, draftId: 'dc', userId: 'u1', entityType: 'checklist', payload: { title: 'v1', revision: 1 }, idempotencyKey: 'k1' });
+    store.upsertDraft({ baseRevision: 1, draftId: 'dc', userId: 'u1', entityType: 'checklist', payload: { title: 'v2', revision: 1 }, idempotencyKey: 'k2' });
+    store.markConflict('dc', 'u1', { conflictId: 'test-conflict', serverPayload: { title: 'v2' }, clientPayload: { title: 'local' } });
 
     const resolved = store.resolveConflict('dc', 'u1', {
+      baseRevision: 2,
+      conflictId: store.getDraft('dc', 'u1')._conflict.conflictId,
       resolvedPayload: { title: 'merged' },
       strategy: 'MANUAL_MERGE',
       resolvedBy: 'u1',
@@ -99,7 +101,7 @@ describe('InMemoryCivicDraftSyncStore (#1424)', () => {
   it('bounds audit log at MAX_AUDIT_LOG entries (eviction)', () => {
     // Trigger 2001 audit events
     for (let i = 0; i < 2001; i++) {
-      store.upsertDraft({ draftId: `d-${i}`, userId: 'u-flood', entityType: 'checklist', payload: { i }, idempotencyKey: `k-${i}` });
+      store.upsertDraft({ baseRevision: 0, draftId: `d-${i}`, userId: 'u-flood', entityType: 'checklist', payload: { i }, idempotencyKey: `k-${i}` });
     }
     // Audit log should be capped (we can't read MAX_AUDIT_LOG directly but we can verify no throw)
     const log = store.getAuditLog({ limit: 500 });
@@ -110,11 +112,11 @@ describe('InMemoryCivicDraftSyncStore (#1424)', () => {
   it('evicts oldest draft when store reaches capacity', () => {
     // Fill the store with 500 drafts
     for (let i = 0; i < 500; i++) {
-      store.upsertDraft({ draftId: `d-cap-${i}`, userId: 'u1', entityType: 'checklist', payload: { i }, idempotencyKey: `k${i}` });
+      store.upsertDraft({ baseRevision: 0, draftId: `d-cap-${i}`, userId: 'u1', entityType: 'checklist', payload: { i }, idempotencyKey: `k${i}` });
     }
     expect(store.size).toBe(500);
     // Add one more — should evict the oldest
-    store.upsertDraft({ draftId: 'overflow-draft', userId: 'u1', entityType: 'checklist', payload: {}, idempotencyKey: 'koverflow' });
+    store.upsertDraft({ baseRevision: 0, draftId: 'overflow-draft', userId: 'u1', entityType: 'checklist', payload: {}, idempotencyKey: 'koverflow' });
     expect(store.size).toBe(500);
   });
 });

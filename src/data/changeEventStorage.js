@@ -58,7 +58,8 @@ export function resetChangeFeedStorage() {
 // Load all change feed data from storage
 export function loadChangeFeed() {
   try {
-    if (typeof localStorage === 'undefined') {
+    const ls = typeof globalThis !== 'undefined' ? globalThis.localStorage : null;
+    if (!ls) {
       return {
         schemaVersion: CHANGE_EVENT_SCHEMA_VERSION,
         changeEvents: [],
@@ -68,7 +69,7 @@ export function loadChangeFeed() {
         reviewApprovals: [],
       };
     }
-    const raw = localStorage.getItem(CHANGE_EVENTS_KEY);
+    const raw = ls.getItem(CHANGE_EVENTS_KEY);
     if (!raw) return initChangeFeedStorage();
     const parsed = JSON.parse(raw);
     if (!parsed.schemaVersion) {
@@ -92,8 +93,9 @@ export function loadChangeFeed() {
 // Save change feed data to storage
 export function saveChangeFeed(data) {
   try {
-    if (typeof localStorage === 'undefined') return true;
-    localStorage.setItem(CHANGE_EVENTS_KEY, JSON.stringify(data));
+    const ls = typeof globalThis !== 'undefined' ? globalThis.localStorage : null;
+    if (!ls) return true;
+    ls.setItem(CHANGE_EVENTS_KEY, JSON.stringify(data));
     return true;
   } catch (err) {
     console.error('Failed to save change feed storage', err);

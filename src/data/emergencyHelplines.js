@@ -1,4 +1,4 @@
-export const EMERGENCY_HELPLINES = [
+const HELPLINE_RECORDS = [
   {
     id: 'national-emergency-112',
     name: 'National Emergency Response Support System (ERSS)',
@@ -100,6 +100,14 @@ export const EMERGENCY_HELPLINES = [
     badgeColor: '#6366f1'
   }
 ];
+
+export const EMERGENCY_HELPLINES = HELPLINE_RECORDS.map((helpline) => ({
+  ...helpline,
+  sourceUrl: null,
+  sourceLabel: 'No official source recorded',
+  lastVerifiedAt: null,
+  verificationStatus: 'needs-review'
+}));
 
 export const HELPLINE_CATEGORIES = [
   'All',

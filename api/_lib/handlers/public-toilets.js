@@ -62,13 +62,37 @@ export function validateToiletSubmissionPayload(body) {
   }
 
   const reportType = sanitizeText(body.reportType, 50);
-  if (!['maintenance_issue', 'citizen_feedback', 'cleaning_log'].includes(reportType)) {
-    errors.push('Invalid reportType: must be maintenance_issue, citizen_feedback, or cleaning_log.');
+  if (!['maintenance_issue', 'citizen_feedback', 'cleaning_log', 'correction', 'closure_report'].includes(reportType)) {
+    errors.push('Invalid reportType: must be maintenance_issue, citizen_feedback, cleaning_log, correction, or closure_report.');
   }
 
   const description = sanitizeText(body.description || body.comment || '', 1000);
   if (reportType !== 'cleaning_log' && description.length < 5) {
     errors.push('Description/comment must be at least 5 characters long.');
+  }
+
+  const correctionFields = ['name', 'address', 'operating_hours', 'accessibility', 'facilities', 'status', 'duplicate', 'closure'];
+  const field = sanitizeText(body.field || '', 50);
+  const proposedValue = sanitizeText(body.proposedValue || '', 500);
+  if (reportType === 'correction') {
+    if (!correctionFields.includes(field) || field === 'closure') {
+      errors.push('A valid correction field is required.');
+    }
+    if (proposedValue.length < 2) {
+      errors.push('proposedValue must describe the corrected information.');
+    }
+  }
+  if (reportType === 'closure_report' && field !== 'closure') {
+    errors.push('Closure reports must use field=closure.');
+  }
+  if (reportType === 'correction' || reportType === 'closure_report') {
+    if (AADHAAR_REGEX.test(proposedValue) || PAN_REGEX.test(proposedValue) || PHONE_REGEX.test(proposedValue)) {
+      errors.push('Correction content contains prohibited personal identifiers.');
+    }
+    const identityFields = ['reporterName', 'reporterEmail', 'reporterPhone', 'reporterId', 'reporterUserId', 'reporterIp', 'reporterIdentity', 'userLocationHistory', 'reporterLocationHistory'];
+    if (identityFields.some((key) => body[key] !== undefined)) {
+      errors.push('Correction and closure reports must not include reporter identity or user location history.');
+    }
   }
 
   // Zero-PII validations
@@ -190,6 +214,12 @@ return async function handler(req, res) {
       if (payload.cleanlinessLevel !== undefined && !['spotless', 'clean', 'moderate', 'dirty', 'unusable'].includes(payload.cleanlinessLevel)) {
         return res.status(400).json({ error: 'invalid_cleanliness_level' });
       }
+      const observedKeys = ['observedWater', 'observedHandwashing', 'observedLighting', 'observedAccessibleStall', 'observedMaintenanceOk'];
+      for (const key of observedKeys) {
+        if (payload[key] !== undefined && typeof payload[key] !== 'boolean') {
+          return res.status(400).json({ error: 'invalid_observation' });
+        }
+      }
       const facilityId = sanitizeText(payload.facilityId, 100);
 
       const submissionEntry = {
@@ -200,6 +230,14 @@ return async function handler(req, res) {
         ...(payload.rating !== undefined ? { rating: payload.rating } : {}),
         ...(payload.severity !== undefined ? { severity: payload.severity } : {}),
         ...(payload.cleanlinessLevel !== undefined ? { cleanlinessLevel: payload.cleanlinessLevel } : {}),
+        ...(payload.observedWater !== undefined ? { observedWater: payload.observedWater } : {}),
+        ...(payload.observedHandwashing !== undefined ? { observedHandwashing: payload.observedHandwashing } : {}),
+        ...(payload.observedLighting !== undefined ? { observedLighting: payload.observedLighting } : {}),
+        ...(payload.observedAccessibleStall !== undefined ? { observedAccessibleStall: payload.observedAccessibleStall } : {}),
+        ...(payload.observedMaintenanceOk !== undefined ? { observedMaintenanceOk: payload.observedMaintenanceOk } : {}),
+        ...(payload.field !== undefined ? { field: sanitizeText(payload.field, 50) } : {}),
+        ...(payload.proposedValue !== undefined ? { proposedValue: sanitizeText(payload.proposedValue, 500) } : {}),
+        ...(payload.observedClosedAt !== undefined ? { observedClosedAt: sanitizeText(payload.observedClosedAt, 40) } : {}),
       };
       const record = await (await getStore()).create(submissionEntry, key);
 

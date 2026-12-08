@@ -71,4 +71,26 @@ describe('service-catalog-export API handler', () => {
     expect(publicCsv.body.format).toBe('csv');
     expect(publicCsv.body.recordCount).toBeGreaterThan(0);
   });
+
+  it('exports only the selected records, reports unknown ids, and refuses an empty selection', async () => {
+    const send = (body) =>
+      handler(
+        { method: 'POST', url: '/export', headers: { 'x-user-id': 'citizen-1', 'x-user-role': 'citizen' }, body },
+        mockRes()
+      );
+
+    const picked = await send({ selectedFields: ['id', 'name'], selectedIds: ['pan-card', 'no-such-service'] });
+    expect(picked.statusCode).toBe(200);
+    expect(picked.body.records.map((r) => r.id)).toEqual(['pan-card']);
+    expect(picked.body.missingIds).toEqual(['no-such-service']);
+    expect(picked.body.selectedFields).toEqual(['id', 'name', 'officialUrl', 'lastVerifiedAt']);
+    expect(picked.body.records[0].officialUrl).toMatch(/^https?:\/\//);
+    expect(picked.body.notice).toMatch(/out of date/i);
+
+    const empty = await send({ selectedFields: ['id'], selectedIds: [] });
+    expect(empty.statusCode).toBe(400);
+
+    const none = await send({ selectedFields: ['id'], selectedIds: ['no-such-service'] });
+    expect(none.statusCode).toBe(404);
+  });
 });

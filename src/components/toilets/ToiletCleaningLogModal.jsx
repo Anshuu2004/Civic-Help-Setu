@@ -6,6 +6,10 @@ import { useToast } from '../../context/ToastContext';
 export default function ToiletCleaningLogModal({ facility, onClose, onSuccess }) {
   const { toast } = useToast();
   const [waterSupplyVerified, setWaterSupplyVerified] = useState(true);
+  const [handwashingVerified, setHandwashingVerified] = useState(true);
+  const [lightingVerified, setLightingVerified] = useState(true);
+  const [accessibleStallVerified, setAccessibleStallVerified] = useState(true);
+  const [maintenanceOk, setMaintenanceOk] = useState(true);
   const [floorSanitized, setFloorSanitized] = useState(true);
   const [suppliesRestocked, setSuppliesRestocked] = useState(true);
   const [odorLevelOk, setOdorLevelOk] = useState(true);
@@ -37,6 +41,10 @@ export default function ToiletCleaningLogModal({ facility, onClose, onSuccess })
           cleanerBadge,
           checklist: {
             waterSupplyVerified,
+            handwashingVerified,
+            lightingVerified,
+            accessibleStallVerified,
+            maintenanceOk,
             floorSanitized,
             suppliesRestocked,
             odorLevelOk,
@@ -150,6 +158,42 @@ export default function ToiletCleaningLogModal({ facility, onClose, onSuccess })
                   onChange={(e) => setWaterSupplyVerified(e.target.checked)}
                 />
                 <span>Water supply & overhead cistern level verified</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={handwashingVerified}
+                  onChange={(e) => setHandwashingVerified(e.target.checked)}
+                />
+                <span>Handwashing station and soap available</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={lightingVerified}
+                  onChange={(e) => setLightingVerified(e.target.checked)}
+                />
+                <span>Interior and entrance lighting working</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={accessibleStallVerified}
+                  onChange={(e) => setAccessibleStallVerified(e.target.checked)}
+                />
+                <span>Accessible stall unlocked, clean and usable</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={maintenanceOk}
+                  onChange={(e) => setMaintenanceOk(e.target.checked)}
+                />
+                <span>No outstanding maintenance defects observed</span>
               </label>
 
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>

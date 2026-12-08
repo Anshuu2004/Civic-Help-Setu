@@ -20,6 +20,8 @@ export class InMemoryCivicDraftSyncStore {
     this._drafts = new Map();
     /** @type {Array<object>} chronological audit entries */
     this._auditLog = [];
+    this._receipts = new Map();
+    this._conflictSequence = 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -60,63 +62,60 @@ export class InMemoryCivicDraftSyncStore {
    * @param {object} opts
    * @returns {object} The stored draft record
    */
-  upsertDraft({ draftId, userId, entityType, schemaVersion, payload, idempotencyKey, jurisdictionId = 'all' }) {
-    const existing = this._drafts.get(draftId);
-    const now = new Date().toISOString();
-
-    if (existing) {
-      // Conflict detection: if server has a newer revision, record conflict
-      const incomingRev = Number(payload?.revision ?? 0);
-      const serverRev = Number(existing.revision ?? 0);
-      if (incomingRev < serverRev) {
-        // Stale update — flag conflict without overwriting
-        const conflictRecord = {
-          draftId,
-          userId,
-          serverRevision: serverRev,
-          clientRevision: incomingRev,
-          serverPayload: existing.payload,
-          clientPayload: payload,
-          conflictAt: now,
-        };
-        this._appendAudit({ action: 'CONFLICT_DETECTED', draftId, userId, ...conflictRecord });
-        return { ...existing, _conflict: conflictRecord };
-      }
-
-      const updated = {
-        ...existing,
-        payload: { ...(existing.payload || {}), ...(payload || {}) },
-        revision: Math.max(serverRev, incomingRev) + 1,
-        updatedAt: now,
-        idempotencyKey,
-        schemaVersion: schemaVersion || existing.schemaVersion,
-        syncStatus: 'SYNCED',
-        _conflict: null,
-      };
-      this._drafts.set(draftId, updated);
-      this._appendAudit({ action: 'UPSERT_UPDATE', draftId, userId, revision: updated.revision });
-      return updated;
+  _precondition(baseRevision) {
+    if (!Number.isSafeInteger(baseRevision) || baseRevision < 0) {
+      throw Object.assign(new Error('baseRevision must be a nonnegative safe integer'), { status: 400 });
     }
+  }
 
-    // New draft
-    this._evictIfFull();
+  _replay(draftId, userId, key, input) {
+    if (!key) return null;
+    const receipt = this._receipts.get(JSON.stringify([draftId, userId, key]));
+    if (!receipt) return null;
+    if (receipt.input !== JSON.stringify(input)) throw Object.assign(new Error('Idempotency key reused with different input'), { status: 409 });
+    return structuredClone(receipt.result);
+  }
+
+  _receipt(draftId, userId, key, input, result) {
+    if (key) {
+      if (this._receipts.size >= MAX_AUDIT_LOG) this._receipts.delete(this._receipts.keys().next().value);
+      this._receipts.set(JSON.stringify([draftId, userId, key]), { input: JSON.stringify(input), result: structuredClone(result) });
+    }
+    return structuredClone(result);
+  }
+
+  upsertDraft({ draftId, userId, entityType, schemaVersion = 1, payload = {}, idempotencyKey, jurisdictionId = 'all', baseRevision }) {
+    this._precondition(baseRevision);
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Object.assign(new Error('payload must be an object'), { status: 400 });
+    const existing = this._drafts.get(draftId);
+    if (existing && existing.userId !== userId) throw Object.assign(new Error('Draft not found'), { status: 404 });
+    const input = { operation: 'upsert', baseRevision, entityType, schemaVersion, payload, jurisdictionId };
+    const replay = this._replay(draftId, userId, idempotencyKey, input);
+    if (replay) return replay;
+    const now = new Date().toISOString();
+    if (baseRevision !== (existing?.revision ?? 0)) {
+      if (!existing) throw Object.assign(new Error('Draft does not exist at the requested revision'), { status: 409 });
+      const conflict = {
+        conflictId: `${draftId}:${existing.revision}:${++this._conflictSequence}`,
+        draftId, userId, serverRevision: existing.revision, clientRevision: baseRevision,
+        serverPayload: structuredClone(existing.payload), clientPayload: structuredClone(payload), conflictAt: now,
+      };
+      const conflicted = { ...existing, syncStatus: 'CONFLICTED', _conflict: conflict };
+      this._drafts.set(draftId, conflicted);
+      this._appendAudit({ action: 'CONFLICT_DETECTED', draftId, userId, serverRevision: existing.revision });
+      // Rejected requests do not consume an idempotency key; the caller may refresh.
+      return structuredClone(conflicted);
+    }
+    if (!existing) this._evictIfFull();
     const record = {
-      draftId,
-      userId,
-      entityType,
-      schemaVersion: schemaVersion || 1,
-      jurisdictionId,
-      payload: payload || {},
-      revision: 1,
-      idempotencyKey,
-      syncStatus: 'SYNCED',
-      createdAt: now,
-      updatedAt: now,
-      _conflict: null,
+      ...(existing || {}), draftId, userId, entityType, schemaVersion, jurisdictionId,
+      payload: { ...(existing?.payload || {}), ...structuredClone(payload) },
+      revision: baseRevision + 1, idempotencyKey, syncStatus: 'SYNCED', _conflict: null,
+      createdAt: existing?.createdAt || now, updatedAt: now,
     };
     this._drafts.set(draftId, record);
-    this._appendAudit({ action: 'UPSERT_INSERT', draftId, userId, revision: 1 });
-    return record;
+    this._appendAudit({ action: existing ? 'UPSERT_UPDATE' : 'UPSERT_INSERT', draftId, userId, revision: record.revision });
+    return this._receipt(draftId, userId, idempotencyKey, input, record);
   }
 
   /**
@@ -128,7 +127,7 @@ export class InMemoryCivicDraftSyncStore {
     const d = this._drafts.get(draftId);
     if (!d) return null;
     if (d.userId !== userId) return null; // Scoped by actor
-    return d;
+    return structuredClone(d);
   }
 
   /**
@@ -165,28 +164,25 @@ export class InMemoryCivicDraftSyncStore {
   /**
    * Resolve a conflict: apply the chosen payload and clear conflict state.
    */
-  resolveConflict(draftId, userId, { resolvedPayload, strategy, resolvedBy }) {
+  resolveConflict(draftId, userId, { resolvedPayload, strategy, resolvedBy, baseRevision, conflictId, idempotencyKey }) {
+    this._precondition(baseRevision);
     const d = this._drafts.get(draftId);
     if (!d || d.userId !== userId) return null;
-    const now = new Date().toISOString();
-    const updated = {
-      ...d,
-      payload: resolvedPayload || d.payload,
-      syncStatus: 'SYNCED',
-      _conflict: null,
-      revision: (d.revision || 0) + 1,
-      updatedAt: now,
-    };
+    const input = { operation: 'resolve', baseRevision, conflictId, strategy, resolvedPayload };
+    const replay = this._replay(draftId, userId, idempotencyKey, input);
+    if (replay) return replay;
+    if (d.revision !== baseRevision || d.syncStatus !== 'CONFLICTED' || d._conflict?.conflictId !== conflictId) {
+      throw Object.assign(new Error('Conflict changed; retrieve the current draft before resolving'), { status: 409 });
+    }
+    if (!['KEEP_LOCAL', 'KEEP_REMOTE', 'MANUAL_MERGE'].includes(strategy)) throw Object.assign(new Error('Invalid resolution strategy'), { status: 400 });
+    const payload = strategy === 'KEEP_LOCAL' ? d._conflict.clientPayload
+      : strategy === 'KEEP_REMOTE' ? d.payload : resolvedPayload;
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Object.assign(new Error('Resolved payload must be an object'), { status: 400 });
+    const updated = { ...d, payload: structuredClone(payload), syncStatus: 'SYNCED', _conflict: null,
+      revision: d.revision + 1, updatedAt: new Date().toISOString(), idempotencyKey };
     this._drafts.set(draftId, updated);
-    this._appendAudit({
-      action: 'CONFLICT_RESOLVED',
-      draftId,
-      userId,
-      strategy,
-      resolvedBy,
-      revision: updated.revision,
-    });
-    return updated;
+    this._appendAudit({ action: 'CONFLICT_RESOLVED', draftId, userId, strategy, resolvedBy, revision: updated.revision });
+    return this._receipt(draftId, userId, idempotencyKey, input, updated);
   }
 
   /**
@@ -205,6 +201,7 @@ export class InMemoryCivicDraftSyncStore {
   clear() {
     this._drafts.clear();
     this._auditLog.length = 0;
+    this._receipts.clear();
   }
 }
 

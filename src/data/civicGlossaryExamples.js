@@ -68,4 +68,12 @@ export const CIVIC_GLOSSARY_EXAMPLES = {
     en: 'The family showed its BPL ration card to ask for the fee exemption.',
     hi: 'परिवार ने शुल्क छूट माँगने के लिए अपना बीपीएल राशन कार्ड दिखाया।',
   },
+  right_to_information: {
+    en: 'After waiting two months for a status update, she filed an RTI to the Public Information Officer.',
+    hi: 'दो महीने तक स्थिति न मिलने पर उसने जन सूचना अधिकारी को आरटीआई आवेदन भेजा।',
+  },
+  parivar_register: {
+    en: 'The panchayat secretary issued a certified copy of the Parivar Register to verify household members.',
+    hi: 'परिवार के सदस्यों की पुष्टि के लिए पंचायत सचिव ने परिवार रजिस्टर की प्रमाणित नकल जारी की।',
+  },
 };

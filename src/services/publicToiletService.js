@@ -21,8 +21,12 @@ import {
   validateCleaningEvent,
   validateMaintenanceTicket,
   validateFeedbackReport,
+  validateCorrectionReport,
   maskPublicFacility,
   sanitizeText,
+  getVerificationStatus,
+  CORRECTION_FIELDS,
+  SOURCE_STATUS,
 } from '../data/publicToiletContract.js';
 
 import {
@@ -35,10 +39,46 @@ import {
   loadFeedbackReports,
   saveFeedbackReport,
   saveAllFeedbackReports,
+  loadCorrectionReports,
+  saveCorrectionReport,
+  saveAllCorrectionReports,
   recordAuditEvent,
 } from './publicToiletStorage.js';
 
 const clean = (val) => (typeof val === 'string' ? val.trim().toLowerCase() : '');
+
+const EARTH_RADIUS_M = 6371000;
+
+const distanceInMetres = (a, b) => {
+  if (!a || !b) return Number.POSITIVE_INFINITY;
+  const lat1 = Number(a.latitude);
+  const lon1 = Number(a.longitude);
+  const lat2 = Number(b.latitude);
+  const lon2 = Number(b.longitude);
+  if ([lat1, lon1, lat2, lon2].some((value) => !Number.isFinite(value))) return Number.POSITIVE_INFINITY;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const originLat = toRad((lat1 + lat2) / 2);
+  const latDistance = dLat * EARTH_RADIUS_M;
+  const lonDistance = dLon * EARTH_RADIUS_M * Math.cos(originLat);
+  return Math.round(Math.sqrt(latDistance * latDistance + lonDistance * lonDistance));
+};
+
+const normalizeName = (value) => clean(value)
+  .replace(/[^a-z0-9\s]/g, ' ')
+  .replace(/\b(public|toilet|toilets|complex|restroom|restrooms|washroom|washrooms|convenience|facility)\b/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const nameSimilarity = (left, right) => {
+  const a = new Set(normalizeName(left).split(' ').filter(Boolean));
+  const b = new Set(normalizeName(right).split(' ').filter(Boolean));
+  if (a.size === 0 || b.size === 0) return 0;
+  let intersection = 0;
+  a.forEach((token) => { if (b.has(token)) intersection += 1; });
+  return intersection / (a.size + b.size - intersection);
+};
 
 /**
  * Lists public toilets with multi-facet filtering and pagination.
@@ -55,6 +95,12 @@ export const listToilets = ({
   babyCareOnly = false,
   sanitaryNapkinOnly = false,
   runningWaterOnly = false,
+  handwashingOnly = false,
+  lightingOnly = false,
+  accessibleStallOnly = false,
+  maintenanceOkOnly = false,
+  stepFreeOnly = false,
+  sourceStatus = 'all',
   openNowOnly = false,
   searchQuery = '',
   page = 1,
@@ -71,6 +117,7 @@ export const listToilets = ({
   const targetCategory = clean(category);
   const targetFee = clean(feeType);
   const targetSearch = clean(searchQuery);
+  const targetSourceStatus = clean(sourceStatus);
 
   const filtered = allFacilities.filter((facility) => {
     // Jurisdiction filters
@@ -99,6 +146,17 @@ export const listToilets = ({
     if (babyCareOnly && facility.features?.babyCareStation !== true) return false;
     if (sanitaryNapkinOnly && facility.features?.sanitaryNapkinDispenser !== true) return false;
     if (runningWaterOnly && facility.features?.runningWater !== true) return false;
+    if (handwashingOnly && facility.features?.handwashingStation !== true) return false;
+    if (lightingOnly && facility.features?.lighting !== true) return false;
+    if (accessibleStallOnly && facility.features?.accessibleStall !== true) return false;
+    if (maintenanceOkOnly && facility.features?.maintenanceCondition !== 'good') return false;
+    if (stepFreeOnly && facility.accessibilityRoute?.stepFree !== true) return false;
+
+    // Authority-confirmed vs community-reported source status
+    if (targetSourceStatus && targetSourceStatus !== 'all') {
+      const verification = getVerificationStatus(facility, referenceDate);
+      if (verification.status !== targetSourceStatus) return false;
+    }
 
     // Open now filter
     if (openNowOnly) {
@@ -446,5 +504,235 @@ export const moderateCitizenFeedback = (feedbackId, targetStatus, reviewerContex
   });
 
   return report;
+};
+
+/**
+ * Submits an anonymous correction report for moderation. No reporter identity,
+ * contact information, IP address, or user location history is stored.
+ */
+export const submitCorrectionReport = (payload = {}) => {
+  const now = new Date().toISOString();
+  const report = {
+    id: payload.id || `corr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    facilityId: sanitizeText(payload.facilityId, 100),
+    reportType: payload.field === CORRECTION_FIELDS.CLOSURE ? 'closure_report' : 'correction',
+    field: payload.field,
+    proposedValue: sanitizeText(payload.proposedValue || '', 500),
+    reason: sanitizeText(payload.reason || '', 500),
+    observedClosedAt: payload.observedClosedAt || null,
+    moderationStatus: 'pending',
+    sourceStatus: SOURCE_STATUS.COMMUNITY_REPORTED,
+    createdAt: now,
+    ...(payload.idempotencyKey ? { idempotencyKey: payload.idempotencyKey } : {}),
+  };
+
+  const validation = validateCorrectionReport(report);
+  if (!validation.valid) {
+    throw new Error(`Invalid Correction Report: ${validation.errors.join('; ')}`);
+  }
+
+  const saved = saveCorrectionReport(report);
+
+  recordAuditEvent({
+    facilityId: report.facilityId,
+    action: 'SUBMIT_CORRECTION_REPORT',
+    correctionId: saved.id,
+    field: report.field,
+  });
+
+  return saved;
+};
+
+/**
+ * Reports that a facility is closed. The closure is queued for moderation and
+ * only becomes a temporary closure after a reviewer approves it.
+ */
+export const reportFacilityClosure = (payload = {}) => {
+  const facility = getFacilityById(payload.facilityId);
+  if (!facility) {
+    throw new Error(`Facility not found: ${payload.facilityId}`);
+  }
+
+  return submitCorrectionReport({
+    ...payload,
+    field: CORRECTION_FIELDS.CLOSURE,
+    proposedValue: payload.proposedValue || 'Facility observed closed',
+    reason: payload.reason || 'Community member reported the facility as closed.',
+    observedClosedAt: payload.observedClosedAt || new Date().toISOString(),
+  });
+};
+
+/**
+ * Moderates an anonymous correction or closure report.
+ * RBAC: Reviewer or Admin only. Approving a closure queues a temporary closure
+ * with a community-report source; it does not rewrite other authority data.
+ */
+export const moderateCorrectionReport = (reportId, targetStatus, reviewerContext = { role: 'citizen' }) => {
+  if (!['reviewer', 'admin'].includes(reviewerContext.role)) {
+    throw new Error('Unauthorized: Only reviewers or administrators can moderate correction reports.');
+  }
+
+  if (!['approved', 'rejected'].includes(targetStatus)) {
+    throw new Error('Target moderation status must be either approved or rejected.');
+  }
+
+  const reports = loadCorrectionReports();
+  const report = reports.find((r) => r.id === reportId);
+  if (!report) {
+    throw new Error(`Correction report not found: ${reportId}`);
+  }
+
+  if (report.moderationStatus !== 'pending') {
+    throw new Error(`Correction report ${reportId} has already been reviewed.`);
+  }
+
+  report.moderationStatus = targetStatus;
+  report.moderatedAt = new Date().toISOString();
+  report.moderatedByRole = reviewerContext.role;
+
+  if (targetStatus === 'approved' && report.field === CORRECTION_FIELDS.CLOSURE) {
+    setTemporaryClosure(
+      report.facilityId,
+      {
+        isClosed: true,
+        reason: `Community closure report (reviewed): ${report.reason}`,
+        reopenExpectedAt: null,
+      },
+      { role: 'admin' }
+    );
+    report.appliedToFacility = true;
+  }
+
+  saveAllCorrectionReports(reports);
+
+  recordAuditEvent({
+    facilityId: report.facilityId,
+    action: 'MODERATE_CORRECTION_REPORT',
+    correctionId: report.id,
+    targetStatus,
+    actorRole: reviewerContext.role,
+  });
+
+  return report;
+};
+
+/**
+ * Finds likely duplicate facility records using name similarity and physical
+ * proximity within the same district. Only public facility data is compared.
+ */
+export const findPotentialDuplicates = ({ maxDistanceM = 250, minNameSimilarity = 0.55 } = {}) => {
+  const facilities = loadFacilities().filter(
+    (f) => f.status !== FACILITY_STATUS.DECOMMISSIONED && !f.mergedIntoId
+  );
+  const pairs = [];
+
+  for (let i = 0; i < facilities.length; i += 1) {
+    for (let j = i + 1; j < facilities.length; j += 1) {
+      const first = facilities[i];
+      const second = facilities[j];
+      if (clean(first.jurisdiction?.district) !== clean(second.jurisdiction?.district)) continue;
+      if (clean(first.jurisdiction?.state) !== clean(second.jurisdiction?.state)) continue;
+
+      const distanceM = distanceInMetres(first.location, second.location);
+      const similarity = nameSimilarity(first.name, second.name);
+      if (distanceM <= maxDistanceM || similarity >= minNameSimilarity) {
+        pairs.push({
+          primary: first,
+          duplicate: second,
+          distanceM,
+          nameSimilarity: Number(similarity.toFixed(2)),
+          reasons: [
+            distanceM <= maxDistanceM ? `Within ${distanceM} m` : null,
+            similarity >= minNameSimilarity ? `${Math.round(similarity * 100)}% name similarity` : null,
+          ].filter(Boolean),
+        });
+      }
+    }
+  }
+
+  return pairs;
+};
+
+const mergeFeatures = (primaryFeatures = {}, duplicateFeatures = {}) => {
+  const merged = { ...duplicateFeatures, ...primaryFeatures };
+  const keys = new Set([...Object.keys(primaryFeatures), ...Object.keys(duplicateFeatures)]);
+  keys.forEach((key) => {
+    if (typeof primaryFeatures[key] === 'boolean' || typeof duplicateFeatures[key] === 'boolean') {
+      merged[key] = Boolean(primaryFeatures[key] || duplicateFeatures[key]);
+    }
+  });
+  return merged;
+};
+
+const mergeCapacity = (primaryCapacity = {}, duplicateCapacity = {}) => {
+  const merged = { ...duplicateCapacity, ...primaryCapacity };
+  Object.keys(merged).forEach((key) => {
+    if (typeof primaryCapacity[key] === 'number' || typeof duplicateCapacity[key] === 'number') {
+      merged[key] = Math.max(Number(primaryCapacity[key]) || 0, Number(duplicateCapacity[key]) || 0);
+    }
+  });
+  return merged;
+};
+
+/**
+ * Merges a duplicate facility into a primary record. The duplicate is retained
+ * as a decommissioned, auditable tombstone pointing at the primary record.
+ * RBAC: Reviewer or Admin only.
+ */
+export const mergeDuplicateFacilities = (primaryId, duplicateId, reviewerContext = { role: 'citizen' }) => {
+  if (!['reviewer', 'admin'].includes(reviewerContext.role)) {
+    throw new Error('Unauthorized: Only reviewers or administrators can merge duplicate facilities.');
+  }
+  if (!primaryId || !duplicateId || primaryId === duplicateId) {
+    throw new Error('A distinct primary and duplicate facility id are required.');
+  }
+
+  const primary = getFacilityById(primaryId);
+  const duplicate = getFacilityById(duplicateId);
+  if (!primary || !duplicate) {
+    throw new Error('Both primary and duplicate facilities must exist.');
+  }
+  if (duplicate.status === FACILITY_STATUS.DECOMMISSIONED || duplicate.mergedIntoId) {
+    throw new Error('The duplicate facility has already been merged or decommissioned.');
+  }
+
+  const merged = {
+    ...duplicate,
+    ...primary,
+    id: primary.id,
+    features: mergeFeatures(primary.features, duplicate.features),
+    capacity: mergeCapacity(primary.capacity, duplicate.capacity),
+    accessibilityRoute: primary.accessibilityRoute || duplicate.accessibilityRoute || null,
+    verificationSource: primary.verificationSource || duplicate.verificationSource || null,
+    mergedFacilityIds: Array.from(new Set([
+      ...(primary.mergedFacilityIds || []),
+      duplicate.id,
+      ...(duplicate.mergedFacilityIds || []),
+    ])),
+    lastCleanedAt: [primary.lastCleanedAt, duplicate.lastCleanedAt]
+      .filter(Boolean)
+      .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] || primary.lastCleanedAt || null,
+  };
+
+  const savedPrimary = saveFacility(merged);
+
+  const tombstone = {
+    ...duplicate,
+    status: FACILITY_STATUS.DECOMMISSIONED,
+    mergedIntoId: primary.id,
+    mergedAt: new Date().toISOString(),
+    mergedByRole: reviewerContext.role,
+    temporaryClosure: null,
+  };
+  saveFacility(tombstone);
+
+  recordAuditEvent({
+    facilityId: primary.id,
+    action: 'MERGE_DUPLICATE_FACILITY',
+    duplicateId: duplicate.id,
+    actorRole: reviewerContext.role,
+  });
+
+  return { primary: savedPrimary, merged: tombstone };
 };
 

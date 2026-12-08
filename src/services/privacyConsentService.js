@@ -57,7 +57,9 @@ export const USER_DATA_STORES = [
   { key: 'civicbridge_office_tokens', category: 'tracking', exportAs: 'officeAppointments', empty: [] }, // locationService.js
   { key: 'civic_service_reviews', category: 'activity', exportAs: 'serviceReviews', empty: [] }, // reviewStorage.js
   { key: 'civicbridge_reminders', category: 'tracking', exportAs: 'activeReminders', empty: [] }, // reminderNotificationService.js
+  { key: 'civic_appointment_prep_reminders_v1', category: 'tracking', exportAs: null, empty: [] }, // appointmentPrepReminderService.js (#1941)
   { key: 'civicbridge_notification_settings', category: 'tracking', exportAs: 'notificationSettings', empty: {} }, // reminderNotificationService.js
+  { key: 'civic_records_requests_v1', category: 'tracking', exportAs: 'recordsRequests', empty: [] }, // recordsRequestService.js (#1907)
   { key: 'civicbridge_chat_history', category: 'assistant', exportAs: 'chatHistorySummary', empty: [], transform: (msgs) => ({ totalMessages: msgs.length }) }, // chatStorage.js
   { key: 'civicbridge_eligibility_assessments', category: 'drafts', exportAs: 'eligibilityAssessments', empty: [] }, // assessmentStorage.js
   { key: 'civic_grievance_tickets', category: 'tracking', exportAs: 'grievanceTickets', empty: [] }, // grievanceService.js
@@ -237,12 +239,14 @@ export const RETAINED_STORAGE_KEYS = [
   'civicbridge_a11y_prefs',
   'civicbridge_focus_mode',
   'civicbridge_reader_preferences',
+  'civicbridge_directory_keyboard_help_v1',
   'civicbridge_active_applicant_profile_id_v1',
   'civicbridge_comparison_stale_dismissed',
   // Demo sign-in session, signing out is its own action
   'civicbridge_demo_user',
   // Admin portal data and the shared review queue for outdated-info reports
   'civicbridge_custom_services',
+  'civicbridge_custom_glossary_v1',
   'civicbridge_error_reports',
   'civicbridge_audit_logs',
   'civicbridge_rbac_users',
@@ -252,6 +256,7 @@ export const RETAINED_STORAGE_KEYS = [
   'civicbridge_link_health_v1',
   'civicbridge_service_drafts_v1',
   'civicbridge_catalogue_snapshots_v1',
+  'civicbridge_catalog_bulk_edits_v1',
   'civicbridge_eligibility_test_cases_v1',
   'civicbridge_service_ownership_v1',
   'civicbridge_dismissed_recommendations',

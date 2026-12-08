@@ -79,6 +79,8 @@ export const DEVICE_ONLY_STORES = [
   { key: 'civicbridge_tombstones_v1', reason: 'Deletion tombstones stay on the device.' },
 
   { key: 'civicbridge_notice_deadline_state_v1', reason: 'Citizen deadline confirmations, edits and notes stay on this device until a cloud collection exists.' },
+  { key: 'civic_records_requests_v1', reason: 'Records (RTI) request dates and reference numbers are private by default and stay on this device (#1907).' },
+  { key: 'civic_appointment_prep_reminders_v1', reason: 'Appointment preparation reminders, times, and personal notes stay locally in this browser only (#1941).' },
 
   { key: 'civicbridge_hazard_reports_v1', reason: 'Citizen road hazard reports are local submissions kept on device before moderation.' },
   { key: 'civicbridge_road_safety_rate_limit_v1', reason: 'Road safety rate-limiting timestamps are local bookkeeping and are never cloud-synced.' },

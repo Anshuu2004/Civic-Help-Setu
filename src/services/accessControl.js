@@ -39,6 +39,7 @@ export const PERMISSIONS = {
   'services.delete': { roles: ['admin'], resource: 'civicbridge_custom_services', description: 'Remove a service guide' },
   'services.archive': { roles: ['admin'], resource: 'civicbridge_custom_services', description: 'Archive or restore service guides' },
   'services.review': { roles: ['admin'], resource: 'civicbridge_service_drafts_v1', description: 'Approve or return a high-impact service change sent for second review' },
+  'services.bulkEdit': { roles: ['admin'], resource: 'civicbridge_custom_services', description: 'Preview, propose, apply, roll back or discard a bulk edit of service guides' },
   'catalogue.migrate': { roles: ['admin'], resource: 'civicbridge_custom_services', description: 'Preview, apply or roll back a catalogue data migration' },
   'reports.read': { roles: ['admin'], resource: 'civicbridge_error_reports', description: 'Read the error report queue (holds reporter emails)' },
   'reports.resolve': { roles: ['admin'], resource: 'civicbridge_error_reports', description: 'Resolve an error report' },
@@ -100,10 +101,7 @@ export const PERMISSIONS = {
   'flood.admin': { roles: ['admin'], resource: 'civicbridge_flood_forecast_runs_v1', description: 'Configure flood intelligence parameters, trigger runs, and archive data' },
   'legalSources.manage': { roles: ['admin'], resource: 'civicbridge_legal_sources_v1', description: 'Create, edit, or supersede legal sources' },
   'legalSources.review': { roles: ['admin'], resource: 'civicbridge_legal_sources_v1', description: 'Review, approve, publish or roll back legal source versions' },
-
-
-
-
+  'glossary.write': { roles: ['admin'], resource: 'civicbridge_custom_glossary_v1', description: 'Add, edit, verify, or review plain-language glossary terminology entries' },
 };
 
 export class PermissionDeniedError extends Error {

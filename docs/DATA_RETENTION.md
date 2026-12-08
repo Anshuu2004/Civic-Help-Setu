@@ -85,7 +85,9 @@ Retention for all of these: until deleted by the person (no automatic expiry).
 | `civicbridge_office_tokens` | `locationService.js` | Office visit tokens and appointments | Tracking records |
 | `civic_grievance_tickets` | `grievanceService.js` | Grievance tickets raised from the app | Tracking records |
 | `civicbridge_reminders` | `reminderNotificationService.js` | Renewal, submission and document expiry reminders | Tracking records |
+| `civic_appointment_prep_reminders_v1` | `appointmentPrepReminderService.js` | Local appointment preparation reminders (date, optional time, timezone, preparation notes) saved on this device only (#1941) | Tracking records |
 | `civicbridge_notification_settings` | `reminderNotificationService.js` | Reminder lead time settings | Tracking records |
+| `civic_records_requests_v1` | `recordsRequestService.js` | Records (RTI) requests: authority, reference number, optional short label, filing, reply and appeal dates, and the reminder lead time if one is on. Not the text of the request (#1907) | Tracking records |
 | `civicbridge_email_verification_pending` | `emailVerificationService.js` | Pending email verification tokens (single-use, 24h expiry) | Account security |
 | `civicbridge_verified_emails` | `emailVerificationService.js` | List of verified email addresses | Account security |
 | `civicbridge_email_resend_attempts` | `emailVerificationService.js` | Rate limiting state for resend attempts | Account security |
@@ -198,7 +200,7 @@ After clearing, the sample reviews, sample audit reports and the sample vault do
 
 | Key | What it holds | Why it stays |
 |---|---|---|
-| `civicbridge_theme`, `civicbridge_lang`, `civicbridge_plain_lang`, `civicbridge_a11y_prefs`, `civicbridge_focus_mode`, `civicbridge_reader_preferences`, `civicbridge_active_applicant_profile_id_v1` | Theme, language, plain language, accessibility, and active applicant profile selection settings | Display preferences, not records. Removing them would reset the page the person is looking at |
+| `civicbridge_theme`, `civicbridge_lang`, `civicbridge_plain_lang`, `civicbridge_a11y_prefs`, `civicbridge_focus_mode`, `civicbridge_reader_preferences`, `civicbridge_directory_keyboard_help_v1`, `civicbridge_active_applicant_profile_id_v1` | Theme, language, plain language, accessibility (including whether the ? key opens the service directory keyboard help), and active applicant profile selection settings | Display preferences, not records. Removing them would reset the page the person is looking at |
 | `civicbridge_demo_user` | Demo sign-in session (only when Clerk is not configured) | Signing out is its own action |
 | `civicbridge_consent_preferences` | Privacy choices | Reset by the Full Account Purge only |
 | `civicbridge_privacy_audit_log` | Last 100 privacy events (consent change, export, clear). It holds ids, category names and counts, never record contents | Receipt that a deletion happened |
@@ -206,10 +208,11 @@ After clearing, the sample reviews, sample audit reports and the sample vault do
 | `civicbridge_eligibility_test_cases_v1` | Fictional test cases a maintainer saved in the admin eligibility test bench. Holds made-up answers only, never a citizen's | Admin portal data |
 | `civicbridge_service_drafts_v1` | Unpublished drafts of service guide edits, private to the admin's browser. Hold guide content only, never a citizen's data | Admin portal data |
 | `civicbridge_catalogue_snapshots_v1` | The last 5 backups of the saved service catalogue, taken before a data migration or rollback. Guide content only, never a citizen's data | Admin portal data |
+| `civicbridge_catalog_bulk_edits_v1` | The newest 20 bulk edits of service guides: the edit, before and after per guide, saved copies for rollback, reasons and admin display names. Guide content only, never a citizen's data | Admin portal data |
 | `civicbridge_reader_preferences` | User reading mode preferences (font size, contrast, spacing) | Display preference |
 | `civicbridge_catalogue_enrichment_queue_v1` | Proposed AI service enrichments pending admin review | Admin review queue |
 | `civicbridge_dismissed_recommendations`, `civicbridge_catalogue_completeness_dismissals` | Dismissed recommendation IDs and admin catalogue completeness quality check dismissals | UI dismissals and admin review state |
-| `civicbridge_custom_services`, `civicbridge_audit_logs`, `civicbridge_rbac_users`, `civicbridge_service_submissions`, `civicbridge_change_events`, `civicbridge_review_approvals` | Admin portal data and versioned civic service change events | Not citizen data |
+| `civicbridge_custom_services`, `civicbridge_custom_glossary_v1`, `civicbridge_audit_logs`, `civicbridge_rbac_users`, `civicbridge_service_submissions`, `civicbridge_change_events`, `civicbridge_review_approvals` | Admin portal data, maintainer-published glossary terms, and versioned civic service change events | Not citizen data |
 | `civicbridge_barrier_audit_logs`, `civicbridge_freshness_trust_reviews_v1`, `civicbridge_link_health_v1`, `civicbridge_public_notices_digest_v1`, `civicbridge_source_conflicts`, `civicbridge_conflict_audit_logs`, `civicbridge_duplicate_review_states` | Admin barrier moderation, freshness reviews, official link check results, public gazette digest cache, and source conflict audit queues | Admin portal moderation and public digest cache |
 | `civicbridge_barrier_audit_logs`, `civicbridge_freshness_trust_reviews_v1`, `civicbridge_public_notices_digest_v1`, `civicbridge_service_availability_notices_v1`, `civicbridge_source_conflicts`, `civicbridge_conflict_audit_logs` | Admin barrier moderation, freshness reviews, public gazette digest cache, and source conflict audit queues | Admin portal moderation and public digest cache |
 | `civicbridge_barrier_audit_logs`, `civicbridge_freshness_trust_reviews_v1`, `civicbridge_service_ownership_v1`, `civicbridge_public_notices_digest_v1`, `civicbridge_source_conflicts`, `civicbridge_conflict_audit_logs` | Admin barrier moderation, freshness reviews, service reviewer assignments, public gazette digest cache, and source conflict audit queues | Admin portal moderation and public digest cache |

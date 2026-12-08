@@ -9,6 +9,16 @@
 - **UI Workspace** (`src/pages/ServiceCatalogExportWorkspace.jsx`, routes `/catalog-export` & `/service-catalog-export`):
   - Accessible field-level checkboxes, format selector, and loading/empty/error/offline/retry states.
 
+## Exporting selected records (#1955)
+- Pass `selectedIds` (an array of service ids) to `exportServiceCatalog`, or in the `POST /export` body, to export only those records. The UI workspace offers this as "Only the records I choose".
+- Without `selectedIds` the export behaves as before and covers every record that matches the filters.
+- An empty or malformed `selectedIds`, or one with more than `MAX_SELECTED_IDS` (1000) entries, is refused (`400`). Ids that cannot be exported, for example because they do not exist or the record is archived and the caller is not a maintainer, are listed in `missingIds`. If none can be exported the response is `404`.
+- Records come back in catalog order, each once. The audit log stores only how many were selected, never the ids.
+- Selected-records exports always include `officialUrl` and `lastVerifiedAt`. The built-in catalogue keeps these in `officialSources[].url` and `lastVerified`, and the export reads them from there.
+- Every export returns `exportedAt` and a `notice` that the data may be out of date. The notice is not written into the CSV body, so the file stays a plain table.
+- The page has a **Download** button that saves the generated export. The CSV file starts with a byte-order mark so spreadsheets read non-English text correctly, and the JSON file includes `exportedAt` and the notice. The on-page JSON preview shows only the first 5 records, and the page says so.
+- In CSV, lists are joined with `; `, `jurisdiction` is written as readable text, and nested items use their `title` or `name`.
+
 ## Data Handling & Limitations
 - **Provenance**: Catalog entries carry `official_record` provenance and `VERIFIED` / `UNVERIFIED` status based on `officialUrl` and `lastVerifiedAt`.
 - **CSV Safety**: Leading `=`, `+`, `-`, `@`, `\t`, `\r` characters are prefixed with `'` to prevent spreadsheet formula injection.

@@ -107,20 +107,22 @@ const Footer = () => {
         <nav
           aria-label="Footer navigation"
           style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: '2.5rem',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+            alignItems: 'start',
+            gap: '2rem 2.5rem',
             width: '100%',
+            maxWidth: '960px',
+            textAlign: 'left',
           }}
         >
           {/* Services group */}
-          <div style={{ minWidth: '140px' }}>
+          <div style={{ minWidth: 0 }}>
             <p style={groupHeadingStyle}>
               {t('footer.servicesHeading', 'Services')}
             </p>
             <ul
-              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}
+              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}
             >
               <li>
                 <Link
@@ -165,14 +167,24 @@ const Footer = () => {
               <li>
                 <Link
                   to="/stray-animal-workspace"
-                  to="/noise-pollution-workspace"
                   style={linkBaseStyle}
                   onFocus={(e) => Object.assign(e.currentTarget.style, focusRingStyle)}
                   onBlur={(e) => { e.currentTarget.style.outline = ''; e.currentTarget.style.outlineOffset = ''; }}
                 >
                   Stray Animals &amp; Rabies PEP
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/noise-pollution-workspace"
+                  style={linkBaseStyle}
+                  onFocus={(e) => Object.assign(e.currentTarget.style, focusRingStyle)}
+                  onBlur={(e) => { e.currentTarget.style.outline = ''; e.currentTarget.style.outlineOffset = ''; }}
+                >
                   Noise Pollution &amp; Curfew
                 </Link>
+              </li>
+              <li>
                 <Link
                   to="/solid-waste-workspace"
                   style={linkBaseStyle}
@@ -204,7 +216,7 @@ const Footer = () => {
               </li>
 <li><Link to="/accessibility-audit-workspace" style={linkBaseStyle}>Universal Accessibility Audit</Link></li>
 <li><Link to="/accessibility-tracker" style={linkBaseStyle}>Accessibility Complaint Tracker</Link></li>
-<li><Link to="/dark-patterns-workspace">Dark Patterns &amp; Consumer Redressal</Link></li>
+<li><Link to="/dark-patterns-workspace" style={linkBaseStyle}>Dark Patterns &amp; Consumer Redressal</Link></li>
 <li>
   <Link
     to="/street-vendor-workspace"
@@ -258,14 +270,30 @@ const Footer = () => {
 <li>
   <Link
     to="/rbi-banking-workspace"
-    to="/traffic-echallan-workspace"
-    to="/food-safety-workspace"
     style={linkBaseStyle}
     onFocus={(e) => Object.assign(e.currentTarget.style, focusRingStyle)}
     onBlur={(e) => { e.currentTarget.style.outline = ''; e.currentTarget.style.outlineOffset = ''; }}
   >
     RBI Banking Ombudsman Redressal
+  </Link>
+</li>
+<li>
+  <Link
+    to="/traffic-echallan-workspace"
+    style={linkBaseStyle}
+    onFocus={(e) => Object.assign(e.currentTarget.style, focusRingStyle)}
+    onBlur={(e) => { e.currentTarget.style.outline = ''; e.currentTarget.style.outlineOffset = ''; }}
+  >
     Traffic E-Challan Dispute (Rule 167A)
+  </Link>
+</li>
+<li>
+  <Link
+    to="/food-safety-workspace"
+    style={linkBaseStyle}
+    onFocus={(e) => Object.assign(e.currentTarget.style, focusRingStyle)}
+    onBlur={(e) => { e.currentTarget.style.outline = ''; e.currentTarget.style.outlineOffset = ''; }}
+  >
     Food Safety (FSSAI) Redressal
   </Link>
 </li>
@@ -285,12 +313,12 @@ const Footer = () => {
           </div>
 
           {/* Open Source / Contributors group */}
-          <div style={{ minWidth: '140px' }}>
+          <div style={{ minWidth: 0 }}>
             <p style={groupHeadingStyle}>
               {t('footer.communityHeading', 'Community')}
             </p>
             <ul
-              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}
+              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}
             >
               <li>
                 <Link
@@ -316,12 +344,12 @@ const Footer = () => {
           </div>
 
           {/* Privacy group */}
-          <div style={{ minWidth: '140px' }}>
+          <div style={{ minWidth: 0 }}>
             <p style={groupHeadingStyle}>
               {t('footer.legalHeading', 'Legal')}
             </p>
             <ul
-              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}
+              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}
             >
               <li>
                 <Link

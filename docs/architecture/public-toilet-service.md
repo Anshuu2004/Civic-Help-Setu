@@ -1,5 +1,11 @@
 # Public Toilet Availability, Accessibility, and Maintenance Status Service (#758)
 
+> **Status board extension (#1107):** see
+> [Public Toilet Cleanliness and Essential Facility Status Board](../public-toilet-cleanliness-status-board.md)
+> for map/list search, essential-facility fields, verification/source confidence,
+> anonymous moderated corrections, duplicate merging, closure reporting, and the
+> no-location-history privacy boundary.
+
 ## Overview
 Civic Help Setu provides a dedicated, production-grade **Public Toilet Availability, Accessibility, and Maintenance Status Service**. The service provides a searchable, verified municipal sanitation facility directory with operating hours, accessibility fixtures, sanitary amenities, cleaning event ledgers, maintenance work orders, bounded explainable intelligence, and moderated citizen feedback.
 

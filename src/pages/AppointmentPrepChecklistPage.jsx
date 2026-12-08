@@ -8,6 +8,8 @@ import {
   savePrep,
 } from '../services/appointmentPrepChecklistService.js';
 import { safeHttpUrl } from '../utils/safeContent.js';
+import { suggestDocumentFilename, validateDocumentUpload } from '../services/documentNamingHelperService.js';
+import AppointmentPrepReminder from '../components/services/AppointmentPrepReminder.jsx';
 
 const SERVICES = prepServices();
 
@@ -15,6 +17,8 @@ export default function AppointmentPrepChecklistPage() {
   const [serviceId, setServiceId] = useState(SERVICES[0]?.id || '');
   const [saved, setSaved] = useState(() => loadPrep(SERVICES[0]?.id));
   const [error, setError] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  const [uploads, setUploads] = useState([]);
 
   const plan = buildPrepPlan(serviceId, saved);
   const progress = prepProgress(plan, saved.packed);
@@ -23,6 +27,8 @@ export default function AppointmentPrepChecklistPage() {
     setServiceId(id);
     setSaved(loadPrep(id));
     setError('');
+    setUploads([]);
+    setUploadError('');
   };
 
   const change = (patch) => {
@@ -107,6 +113,84 @@ export default function AppointmentPrepChecklistPage() {
             <button type="button" className="btn" onClick={() => window.print()}>
               Print
             </button>
+            <AppointmentPrepReminder
+              key={plan.serviceId}
+              serviceId={plan.serviceId}
+              serviceName={plan.serviceName}
+              checklistItems={plan.items.map((item) => item.label)}
+            />
+            <section aria-labelledby="document-upload-title" style={{ marginTop: '1.5rem' }}>
+              <h2 id="document-upload-title">Name a document file</h2>
+              <p>Choose a checklist item and a file to get a clear filename. Files are read only in this browser, never uploaded or saved here.</p>
+              <label htmlFor="document-upload">Choose a PDF, JPG or PNG (10 MB max)</label>{' '}
+              <input
+                id="document-upload"
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
+                onChange={(event) => {
+                  const selected = Array.from(event.target.files || []);
+                  const invalid = selected.map((file) => ({ file, result: validateDocumentUpload(file) })).find((entry) => !entry.result.ok);
+                  if (invalid) {
+                    setUploadError(`${invalid.file.name}: ${invalid.result.error}`);
+                    setUploads([]);
+                    event.target.value = '';
+                    return;
+                  }
+                  const names = selected.map((file) => suggestDocumentFilename(plan.serviceName, plan.items.find((item) => item.type !== 'PHOTOCOPY')?.label || 'supporting_document', file.name));
+                  setUploads(selected.map((file, index) => ({ file, filename: names[index].filename })));
+                  setUploadError('');
+                }}
+              />
+              {uploadError && (
+                <div role="alert">
+                  <p>{uploadError}</p>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setUploadError('');
+                      document.getElementById('document-upload')?.click();
+                    }}
+                  >Choose another file</button>
+                </div>
+              )}
+              {uploads.length > 0 && (
+                <ul aria-live="polite">
+                  {uploads.map(({ file, filename }, index) => (
+                    <li key={`${file.name}-${index}`}>
+                      <label>
+                        Match to checklist item
+                        <select
+                          aria-label={`Checklist item for ${file.name}`}
+                          value={uploads[index].itemId || plan.items.find((item) => item.type !== 'PHOTOCOPY')?.id || ''}
+                          onChange={(event) => {
+                            const item = plan.items.find((entry) => entry.id === event.target.value);
+                            const suggestion = suggestDocumentFilename(plan.serviceName, item?.label, file.name);
+                            setUploads((current) => current.map((entry, i) => i === index ? { ...entry, itemId: item?.id, filename: suggestion.filename } : entry));
+                          }}
+                        >
+                          {plan.items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                        </select>
+                      </label>{' '}
+                      <span>{file.name} → {filename}</span>{' '}
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => {
+                          const url = URL.createObjectURL(file);
+                          const link = document.createElement('a');
+                          link.href = url;
+                          link.download = filename;
+                          link.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                      >Download renamed copy</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p>Suggested names use the service and document type only. Check the service portal’s file type, size and naming rules before uploading there; those rules are unknown unless the official source publishes them.</p>
+            </section>
             <p>
               Document names are from{' '}
               {plan.source ? (

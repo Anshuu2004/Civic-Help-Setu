@@ -1,7 +1,7 @@
 import { EMERGENCY_HELPLINES, HELPLINE_CATEGORIES } from '../data/emergencyHelplines';
 
 /**
- * Returns all verified civic emergency helplines, optionally filtered by domain
+ * Returns all listed civic emergency helplines, optionally filtered by category
  *
  * @param {string} category
  * @returns {Object[]}

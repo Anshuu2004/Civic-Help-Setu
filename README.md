@@ -70,6 +70,8 @@ Understand service eligibility, requirements, application steps, and other relev
 
 Use **Copy instructions** under **How to apply** for a plain-text summary of the service's steps, document requirements, jurisdiction (when verified), and official sources. If automatic copying is unavailable, the page selects a read-only text area so you can copy manually. This summary uses public service details only; saved notes, assessment answers, and vault data are not included. Always verify current requirements with the official source.
 
+On **Appointment preparation** (`/appointment-prep`), use the service checklist and local document naming helper to prepare clearly named PDF/JPG/PNG copies. Files remain in the browser and are not uploaded to Civic Help Setu; government portal requirements must be checked at the linked official source. See [the document naming helper guide](docs/appointment-document-naming-helper.md).
+
 ### ❤️ 4. Saved Services
 
 Save useful services for convenient access and revisit important information when needed.
@@ -158,6 +160,10 @@ deployment documentation](docs/civic-case-collaboration.md).
 ### 🧪 20. Civic Service Change Sandbox with Shadow Traffic Evaluation
 
 A maintainer workspace for comparing a proposed service workflow against current behavior before publishing. Creates versioned staging snapshots, replays synthetic journeys, compares completion / validation / accessibility outcomes, blocks writes to production during shadow runs, and supports rollback and deterministic replay. Results are illustrative and untrusted. Available at `/service-change-sandbox`. See [architecture, data-flow, threat model and deployment documentation](docs/civic-service-change-sandbox.md).
+### 🚻 19. Public Toilet Cleanliness & Essential Facility Status Board
+
+A public directory with map and list search, facility-type and accessibility filters, accessible route details, and timestamped water, handwashing, lighting, accessible-stall and maintenance status. Authority-confirmed facility data is kept separate from moderated community observations; last verification date, confidence and source status are shown, correction/closure reports are anonymous and moderated, and duplicate facilities can be merged with an auditable tombstone. The board never requests or exposes visitor location history. See [the status-board guide](docs/public-toilet-cleanliness-status-board.md) and [architecture notes](docs/architecture/public-toilet-service.md).
+
 ### 🧪 19. Public Service Journey Benchmark & Open Evaluation Dataset
 
 A standardized evaluation benchmark and open synthetic dataset for evaluating public service navigation, multilingual understanding (Hindi, Urdu, English), statutory citation grounding, and abstention safety against unverified claims or tout recommendations. Keeps deterministic rules outside LLM prompts and provides anti-contamination canary tokens. Available at `/journey-benchmark`. See [architecture, threat-model, and evaluation documentation](docs/public-service-journey-benchmark.md).
@@ -219,6 +225,7 @@ The platform includes the following major application areas:
 | Case Collaboration Space | Item-level, time-bound, revocable sharing of selected case documents with a trusted helper; view/download scopes, passcode gating, audit log and watermarking (`/case-collaboration`) |
 | Service Change Sandbox | Versioned staging snapshots and synthetic shadow-traffic comparison of completion, validation and accessibility outcomes (`/service-change-sandbox`) |
 | Journey Benchmark & Dataset | Standardized synthetic benchmark & evaluation dataset for civic navigation, vernacular comprehension and citation grounding (`/journey-benchmark`) |
+| Public Toilet Status Board | Map/list search, essential-facility status, verification source, anonymous corrections and duplicate merging (`/toilet-status-board`) |
 
 
 The availability of individual features depends on the application's current implementation and configuration.
