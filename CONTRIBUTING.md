@@ -67,6 +67,7 @@ npm test -- --run src/services/tenantIsolationService.test.js # tenant isolation
 npm test -- --run src/pages/TenantAdministrationWorkspace.test.jsx # tenant administration workspace tests (#779)
 npm test -- --run tests/tenant-administration.test.js          # tenant administration API tests (#779)
 npm test -- --run src/services/continuityPlannerService.test.js # continuity planner service & state machine tests (#780)
+npm test -- --run src/services/municipalCertificateIssuanceService.test.js # municipal certificate issuance, QR verification & revocation tests (#2758)
 npm test -- --run src/services/dependencyGraphEngine.test.js  # graph analysis, cycle detection & SPOF tests (#780)
 npm test -- --run src/services/serviceReferralGraphService.test.js # service dependency graph and referral handoff tests (#2831)
 npm test -- --run src/pages/ContinuityPlannerWorkspace.test.jsx # incident response drill workspace & runbook tests (#780)
