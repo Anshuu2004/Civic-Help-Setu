@@ -80,6 +80,7 @@ npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page publi
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
 npx vitest run src/services/evidenceVaultService.test.js        # secure evidence vault, grants and derivatives tests (#2830)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
+npx vitest run src/services/potholeDetectionService.test.js        # pothole and road-surface triage pipeline tests (#2738)
 npx vitest run src/services/womenSafetyInfrastructureReportService.test.js # women-safety infrastructure reporting tests (#2814)
 npx vitest run src/services/streetlightOutageService.test.js    # streetlight outage detection tests (#2724)
 npx vitest run src/services/roadSignInventoryService.test.js    # road-sign readability and missing-sign inventory tests (#2730)
