@@ -81,6 +81,7 @@ npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree comp
 npx vitest run src/services/evidenceVaultService.test.js        # secure evidence vault, grants and derivatives tests (#2830)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
 npx vitest run src/services/biometricGovernanceRegistryService.test.js # biometric governance and consent registry tests (#2764)
+npx vitest run src/services/wardResidencyAttestationService.test.js # selective-disclosure ward residency attestation tests (#2761)
 npx vitest run src/services/roadDefectTriageService.test.js    # road-surface defect triage tests (#2718)
 npx vitest run src/services/potholeDetectionService.test.js        # pothole and road-surface triage pipeline tests (#2738)
 npx vitest run src/services/womenSafetyInfrastructureReportService.test.js # women-safety infrastructure reporting tests (#2814)
