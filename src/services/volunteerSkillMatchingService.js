@@ -641,7 +641,7 @@ export function createVolunteerDesk(options = {}) {
       need(actor, 'wallet:read');
       if (actor.id !== volunteerId) throw new VolunteerMatchError('A wallet can only be read by its owner.', 'forbidden');
       const ref = pseudonym(volunteerId, salt);
-      return [...credentials.values()].filter((c) => c.payload.volunteerRef === ref);
+      return JSON.parse(JSON.stringify([...credentials.values()].filter((c) => c.payload.volunteerRef === ref)));
     },
 
     /* appeal and review */
@@ -669,7 +669,7 @@ export function createVolunteerDesk(options = {}) {
     /* audit */
     exportAudit(actor) {
       need(actor, 'audit:read');
-      return audit.map((e) => ({ ...e }));
+      return audit.map((e) => JSON.parse(JSON.stringify(e)));
     },
     /** Counts by action, with cells below k suppressed (small-count re-identification guard). */
     exportAggregate(actor, k = 5) {
