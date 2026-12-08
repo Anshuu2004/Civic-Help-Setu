@@ -78,6 +78,7 @@ npx vitest run src/services/treeInventoryMigrations.test.js    # tree schema mig
 npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page public-projection tests (#749)
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
+npx vitest run src/services/drainHazardDetectionService.test.js   # drain blockage and sanitation hazard pipeline tests (#2741)
 npx vitest run src/services/waterLeakTriageService.test.js    # water-leak and pipeline-break visual triage tests (#2720)
 npx vitest run src/services/handwrittenCounterIntakeService.test.js # handwritten counter intake tests (#2736)
 npx vitest run src/services/damageAssessmentTriageService.test.js    # damage assessment triage tests (#2837)
