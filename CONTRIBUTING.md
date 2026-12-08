@@ -85,6 +85,7 @@ npx vitest run src/services/documentTransparencyLogService.test.js # document tr
 npx vitest run src/services/treeHealthReportingService.test.js    # tree-health and dangerous-branch reporting tests (#2727)
 npx vitest run src/services/reliefDuplicateClaimReviewService.test.js # relief duplicate-claim review tests (#2817)
 npx vitest run src/services/pedestrianBarrierService.test.js       # pedestrian barrier graph & service tests (#757)
+npx vitest run src/services/assetMaintenancePassportService.test.js # asset QR/NFC maintenance passport (#2822)
 npx vitest run src/services/pedestrianBarrierMigrations.test.js    # pedestrian schema migration/rollback tests (#757)
 npx vitest run tests/pedestrian-barriers.test.js                   # pedestrian barrier API validation tests (#757)
 npx vitest run tests/pedestrian-barriers-security.test.js          # pedestrian security, injection & replay tests (#757)
