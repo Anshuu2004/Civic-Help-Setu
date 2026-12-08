@@ -80,6 +80,7 @@ npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page publi
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
 npx vitest run src/services/evidenceVaultService.test.js        # secure evidence vault, grants and derivatives tests (#2830)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
+npx vitest run src/services/grievanceReviewerBalancingService.test.js # grievance reviewer workload balancing (#2820)
 npx vitest run src/services/citizenSensorTrustService.test.js    # citizen sensor calibration and trust scoring tests (#2835)
 npx vitest run src/services/versionedEligibilityPolicyService.test.js # versioned eligibility rules engine tests (#2734)
 npx vitest run src/services/sourceReliabilityService.test.js    # source reliability scoring and contradiction resolver tests (#2824)
