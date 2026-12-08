@@ -70,6 +70,7 @@ npm test -- --run src/services/continuityPlannerService.test.js # continuity pla
 npm test -- --run src/services/dependencyGraphEngine.test.js  # graph analysis, cycle detection & SPOF tests (#780)
 npm test -- --run src/pages/ContinuityPlannerWorkspace.test.jsx # incident response drill workspace & runbook tests (#780)
 npm test -- --run src/services/counterDemandForecastingService.test.js # counter demand forecasting tests (#764)
+npm test -- --run src/services/serviceOutageForecastService.test.js # outage forecast and verified fallback recommender tests (#2832)
 npm test -- --run src/pages/CounterDemandForecastingWorkspace.test.jsx # counter demand workspace UI tests (#764)
 npx vitest run src/services/treeInventoryService.test.js       # tree inventory domain/security tests (#749)
 npx vitest run src/services/treeInventoryMigrations.test.js    # tree schema migration/rollback tests (#749)
