@@ -44,6 +44,7 @@ export const DOMAIN = Object.freeze({
 });
 
 export const OFFLINE_LIMITS = Object.freeze({ maxItems: 50, maxAgeHours: 48, maxAttempts: 5 });
+
 /* ====================================================================
  * Shared triage core (identical in each vision-triage module; the domain
  * section above and below it is what differs).
