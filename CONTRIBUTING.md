@@ -172,6 +172,7 @@ moderation, reopen, deterministic explainable suggestions, retention and audit:
 npx vitest run src/data/microVolunteerContract.test.js       # states, validation, deterministic matching
 npx vitest run src/services/microVolunteerService.test.js    # lifecycle, claim races, RBAC, privacy, abuse
 npx vitest run src/services/microVolunteerMigrations.test.js # empty/legacy migration, indexes, retention, rollback
+npx vitest run src/services/volunteerSkillMatchingService.test.js # volunteer skill matching and credential wallet (#2818)
 npx vitest run src/pages/MicroVolunteerTaskBoard.test.jsx    # page roles, states and accessibility semantics
 npx vitest run tests/micro-volunteer-api.test.js             # API auth, idempotency, injection, rate limits
 ```
