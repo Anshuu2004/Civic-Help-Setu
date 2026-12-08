@@ -22,6 +22,8 @@ import {
   SCHEMA_VERSION,
 } from '../services/resourceExchangeService.js';
 
+const EMPTY_OPTIONS = Object.freeze({});
+
 // ----------------------
 // Listing operations
 // ----------------------
@@ -36,7 +38,7 @@ import {
  * @param {string} options.state - Filter by state
  * @param {string} options.availabilityWindow - Filter by availability window
  * @returns {{ data, loading, error, refetch, hasMore, loadMore }} */
-export function useResourceExchange(type = 'listings', options = {}) {
+export function useResourceExchange(type = 'listings', options = EMPTY_OPTIONS) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -75,11 +77,11 @@ export function useResourceExchange(type = 'listings', options = {}) {
     } finally {
       setLoading(false);
     }
-  }, [type, options]);
+  }, [type, options, page]);
 
-  const refetch = useCallback(() => {
+  const refetch = useCallback((overrides = {}) => {
     setPage(1);
-    load({ page: 1 });
+    load({ ...overrides, page: 1 });
   }, [load]);
 
   // Initial load
