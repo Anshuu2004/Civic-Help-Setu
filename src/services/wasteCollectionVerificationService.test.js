@@ -1,1069 +1,772 @@
-import { describe, expect, it } from 'vitest';
-import {
-  ESCALATION_LADDER,
-  LABELS,
-  MESSAGES,
-  PipelineError,
-  TASK_STATES,
-  appendAudit,
-  applyReviewAction,
-  assessQuality,
-  calibrateConfidence,
-  can,
-  checkSla,
-  checkSliceRobustness,
-  clusterReports,
-  createAuditChain,
-  describeForScreenReader,
-  evaluateDetections,
-  expectedCalibrationError,
-  fitCalibrationTable,
-  processSubmission,
-  haversineMeters,
-  hashHex,
-  isMediaReviewable,
-  meetsTargets,
-  normalizeModelOutput,
-  projectTask,
-  runInference,
-  sanitizeNote,
-  severityFor,
-  sweepEscalations,
-  sweepRetention,
-  translate,
-  validateCalibrationTable,
-  validateSubmission,
-  verifyAuditChain,
-  analysePersistence,
-  penaltyReferralEligibility,
-  routeInspection,
-  verifyMissedCollection,
-} from './wasteCollectionVerificationService';
+// All data in this file is synthetic and seeded. Nothing here is real ownership, location or model data.
+import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import * as M from './wasteCollectionVerificationService.js';
 
-const DOMAIN_NON_DEFECT = ['clean'];
-const SAFETY = [];
-const DOMAIN_STEP_MS = 24 * 3600000;
+const NOW = '2026-12-08T10:00:00.000Z';
+const hash = (n) => M.sha256Hex(`evidence-${n}`);
+const CLS = 'overflow';
+const OTHER_CLS = 'scattered_waste';
+const CARD = { modelId: 'synthetic-detector', version: '0.0.1-synthetic', evaluated: true, evaluationRef: 'synthetic-fixture-eval', calibration: { default: { a: 1, b: 0 } } };
+const GOOD_Q = { width: 1280, height: 960, laplacianVariance: 180, meanLuma: 120, overExposedFraction: 0.02, rainStreakScore: 0 };
+const CTX = {
+  wards: [
+    { wardId: 'ward-07', ulbDesk: 'desk-ulb-07', bbox: { minLat: 12.96, maxLat: 12.99, minLng: 77.58, maxLng: 77.61 } },
+    { wardId: 'ward-08', ulbDesk: 'desk-ulb-08', bbox: { minLat: 12.99, maxLat: 13.02, minLng: 77.58, maxLng: 77.61 } },
+  ],
+  collectionPoints: [
+    { pointId: 'cp-0001', wardId: 'ward-07', lat: 12.97, lng: 77.5925, contractorDesk: 'desk-contractor-a' },
+    { pointId: 'cp-0002', wardId: 'ward-07', lat: 12.98, lng: 77.6, contractorDesk: 'desk-contractor-b' },
+  ],
+};
+const REVIEWER = { id: 'staff-rev-01', role: 'reviewer' };
+const REVIEWER2 = { id: 'staff-rev-02', role: 'reviewer' };
+const SUP = { id: 'staff-sup-01', role: 'supervisor' };
+const CITIZEN = { id: 'rep-citizen-01', role: 'citizen' };
+const LATER = '2026-12-09T10:00:00.000Z';
+const BASE_LOC = { lat: 12.97001, lng: 77.5925, accuracyM: 8 };
+const FAR_LOC = { lat: 20, lng: 70, accuracyM: 5 };
+const UNROUTED = { location: FAR_LOC }; // override that leaves routing unresolved
 
-// ---------------------------------------------------------------------------
-// Shared pipeline tests. All data below is synthetic and seeded: no real reports,
-// images, model weights or registries are used.
-// ---------------------------------------------------------------------------
-
-const NOW = Date.parse('2026-12-08T10:00:00Z');
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+function sub(over = {}) {
+  return {
+    submissionId: 'sub-0001',
+    reporterRef: 'rep-citizen-01',
+    capturedAt: '2026-12-08T09:55:00.000Z',
+    location: BASE_LOC,
+    media: { evidenceSha256: hash(1), mime: 'image/jpeg', redaction: { faces: 'done', plates: 'none_detected' } },
+    quality: GOOD_Q,
+    capture: { speedMps: 0 },
+    note: 'Large hole near the bus stop',
+    locale: 'en',
+    ...over,
   };
 }
-
-const goodMetrics = (over = {}) => ({
-  blurVariance: 180,
-  meanLuma: 120,
-  underexposedFraction: 0.05,
-  overexposedFraction: 0.03,
-  widthPx: 1600,
-  heightPx: 1200,
-  ...over,
-});
-
-const rawSubmission = (over = {}) => ({
-  submissionId: 'sub-000001',
-  reporterRef: 'rep-00000001',
-  redactedMediaRef: 'red-000001',
-  mimeType: 'image/jpeg',
-  byteSize: 2_000_000,
-  widthPx: 1600,
-  heightPx: 1200,
-  capturedAt: '2026-12-08T09:30:00Z',
-  location: { lat: 12.97161, lng: 77.59461, accuracyM: 8 },
-  locale: 'en',
-  note: 'Seen on the way to work',
-  redaction: { status: 'complete', facesDetected: 1, platesDetected: 2 },
-  consent: true,
-  ...over,
-});
-
-const fakeAdapter = (detections, extra = {}) => ({
-  isAvailable: () => true,
-  classify: async () => ({
-    modelId: 'synthetic-test-model',
-    modelVersion: '0.0.1-test',
-    detections,
-    limitations: ['synthetic test adapter, not a trained model'],
-    ...extra,
-  }),
-});
-
-const supervisor = (ref) => ({ role: 'supervisor', ref });
-const reviewer = (ref) => ({ role: 'reviewer', ref });
-
-async function routed(label, conf, over = {}) {
-  return processSubmission(rawSubmission(over.sub), over.metrics || goodMetrics(), {
-    now: NOW,
-    adapter: fakeAdapter([{ label, confidence: conf }]),
-    ...(over.deps || {}),
-  });
+const inf = (preds = [{ class: CLS, score: 0.9, areaFraction: 0.2 }]) => ({ status: 'ok', modelVersion: CARD.version, predictions: preds });
+const run = (over = {}, extra = {}) => M.triageReport({ submission: sub(over), inference: inf(), modelCard: CARD, context: CTX, now: NOW, auditLog: null, ...extra });
+const rec = (over, extra) => { const r = run(over, extra); expect(r.ok, JSON.stringify(r.errors)).toBe(true); return r.record; };
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-describe('ingestion', () => {
-  it('accepts a valid submission and minimises it', () => {
-    const r = validateSubmission(rawSubmission(), { now: NOW });
+describe('hashing and canonical json', () => {
+  it('matches known SHA-256 vectors', () => {
+    expect(M.sha256Hex('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+    expect(M.sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  });
+  it('matches node crypto across block boundaries and unicode', () => {
+    for (const s of ['a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), 'a'.repeat(119), 'x'.repeat(1000), 'café € \u{1F600}']) {
+      expect(M.sha256Hex(s)).toBe(createHash('sha256').update(s, 'utf8').digest('hex'));
+    }
+  });
+  it('canonicalJson ignores key order', () => {
+    expect(M.canonicalJson({ b: 1, a: { d: 2, c: [1, { z: 1, y: 2 }] } })).toBe(M.canonicalJson({ a: { c: [1, { y: 2, z: 1 }], d: 2 }, b: 1 }));
+  });
+});
+
+describe('submission validation and privacy minimisation', () => {
+  it('accepts a good submission and rounds location to 5 decimals', () => {
+    const r = M.validateSubmission(sub({ location: { lat: 12.9700149, lng: 77.5925151, accuracyM: 8.04 } }), NOW);
     expect(r.ok).toBe(true);
-    expect(r.value.location).toEqual({ lat: 12.97161, lng: 77.59461, accuracyM: 8 });
-    expect(Object.keys(r.value)).not.toContain('extra');
+    expect(r.value.location).toEqual({ lat: 12.97001, lng: 77.59252, accuracyM: 8 });
   });
-
-  it('rounds coordinates to 5 decimals', () => {
-    const r = validateSubmission(rawSubmission({ location: { lat: 12.9716123456, lng: 77.5946987, accuracyM: 8.04 } }), { now: NOW });
-    expect(r.value.location).toEqual({ lat: 12.97161, lng: 77.5947, accuracyM: 8 });
-  });
-
-  it('drops unknown fields', () => {
-    const r = validateSubmission(rawSubmission({ extra: 'x', isAdmin: true }), { now: NOW });
+  it('allows a missing location', () => {
+    const r = M.validateSubmission(sub({ location: undefined }), NOW);
     expect(r.ok).toBe(true);
-    expect(r.value.extra).toBeUndefined();
-    expect(r.value.isAdmin).toBeUndefined();
+    expect(r.value.location).toBeNull();
   });
-
-  it.each(['bytes', 'base64', 'embedding', 'biometric', 'plateText', 'phone', 'email', 'name', 'aadhaar'])(
-    'rejects forbidden field %s',
-    (key) => {
-      const r = validateSubmission({ ...rawSubmission(), [key]: 'x' }, { now: NOW });
-      expect(r.ok).toBe(false);
-      expect(r.errors).toContain(`forbidden_field:${key}`);
-    },
-  );
-
-  it.each([
-    [{ submissionId: 'a' }, 'invalid_submissionId'],
-    [{ submissionId: '../../etc' }, 'invalid_submissionId'],
-    [{ reporterRef: '9876543210' }, 'invalid_reporterRef'],
-    [{ reporterRef: 'a@b.co' }, 'invalid_reporterRef'],
-    [{ mimeType: 'application/pdf' }, 'invalid_mimeType'],
-    [{ mimeType: 'constructor' }, 'invalid_mimeType'],
-    [{ byteSize: 0 }, 'invalid_byteSize'],
-    [{ byteSize: 26 * 1024 * 1024 }, 'invalid_byteSize'],
-    [{ widthPx: 0 }, 'invalid_widthPx'],
-    [{ heightPx: 1.5 }, 'invalid_heightPx'],
-    [{ capturedAt: '2026-12-08 09:30' }, 'invalid_capturedAt'],
-    [{ capturedAt: '2026-12-09T09:30:00Z' }, 'capturedAt_out_of_range'],
-    [{ capturedAt: '2026-10-01T09:30:00Z' }, 'capturedAt_out_of_range'],
-    [{ location: { lat: 91, lng: 0, accuracyM: 1 } }, 'invalid_location'],
-    [{ location: { lat: 1, lng: 1 } }, 'invalid_location'],
-    [{ location: { lat: NaN, lng: 1, accuracyM: 1 } }, 'invalid_location'],
-    [{ locale: 'English' }, 'invalid_locale'],
-    [{ consent: false }, 'consent_required'],
-    [{ redaction: { status: 'maybe', facesDetected: 0, platesDetected: 0 } }, 'invalid_redaction'],
-    [{ redaction: undefined }, 'invalid_redaction'],
-  ])('rejects %j', (over, code) => {
-    const r = validateSubmission(rawSubmission(over), { now: NOW });
+  it('refuses identity-like fields by name', () => {
+    for (const key of ['faceEmbedding', 'licensePlate', 'phone', 'personName', 'biometricTemplate', 'email', 'aadhaar', 'reporterName']) {
+      const r = M.validateSubmission({ ...sub(), [key]: 'x' }, NOW);
+      expect(r.ok, key).toBe(false);
+      expect(r.errors.join(' ')).toContain('forbidden_identity_field');
+    }
+  });
+  it('refuses unknown fields including prototype keys', () => {
+    const r = M.validateSubmission(JSON.parse('{"__proto__":{"admin":true},"surprise":1}'), NOW);
     expect(r.ok).toBe(false);
-    expect(r.errors).toContain(code);
+    const r2 = M.validateSubmission({ ...sub(), surprise: 1 }, NOW);
+    expect(r2.errors).toContain('unknown_field:surprise');
+    expect({}.admin).toBeUndefined();
   });
-
-  it('rejects non-objects', () => {
-    for (const v of [null, undefined, 'x', 5, []]) expect(validateSubmission(v).ok).toBe(false);
+  it('validates ids, times, location, hash and media type', () => {
+    const bad = (over) => M.validateSubmission(sub(over), NOW).errors;
+    expect(bad({ submissionId: '../etc/passwd' })).toContain('submission_id_invalid');
+    expect(bad({ reporterRef: 'a b' })).toContain('reporter_ref_invalid');
+    expect(bad({ capturedAt: 'yesterday' })).toContain('captured_at_invalid');
+    expect(bad({ capturedAt: '2026-12-08T11:00:00.000Z' })).toContain('captured_at_in_future');
+    expect(bad({ capturedAt: '2026-12-01T10:00:00.000Z' })).toContain('captured_at_too_old');
+    expect(bad({ location: { lat: 91, lng: 0, accuracyM: 5 } })).toContain('location_invalid');
+    expect(bad({ location: { lat: 10, lng: 0, accuracyM: -1 } })).toContain('location_accuracy_invalid');
+    expect(bad({ location: { lat: NaN, lng: 0, accuracyM: 5 } })).toContain('location_invalid');
+    expect(bad({ media: { evidenceSha256: 'xyz', mime: 'image/jpeg' } })).toContain('evidence_hash_invalid');
+    expect(bad({ media: { evidenceSha256: hash(1), mime: 'application/x-msdownload' } })).toContain('media_type_unsupported');
+    expect(bad({ media: undefined })).toContain('media_missing');
+    expect(M.validateSubmission(null, NOW).ok).toBe(false);
+    expect(M.validateSubmission([], NOW).ok).toBe(false);
   });
-
-  it('requires video duration and caps it', () => {
-    const base = { mimeType: 'video/mp4' };
-    expect(validateSubmission(rawSubmission(base), { now: NOW }).errors).toContain('invalid_durationSec');
-    expect(validateSubmission(rawSubmission({ ...base, durationSec: 31 }), { now: NOW }).ok).toBe(false);
-    const ok = validateSubmission(rawSubmission({ ...base, durationSec: 12 }), { now: NOW });
-    expect(ok.ok).toBe(true);
-    expect(ok.value.mediaKind).toBe('video');
+  it('strips contact data, markup and control characters from notes', () => {
+    const n = M.sanitizeNote('call me 98765 43210 or a.b@example.org <script>alert(1)</script>\u0000 ok');
+    expect(n).not.toMatch(/example|98765|<|>/);
+    expect(n.includes(String.fromCharCode(0))).toBe(false);
+    expect(n).toContain('[removed]');
+    expect(M.sanitizeNote('x'.repeat(1000)).length).toBe(280);
+    expect(M.sanitizeNote(undefined)).toBe('');
+    expect(() => M.sanitizeNote(42)).toThrow(M.TriageError);
   });
-
-  it('strips markup, emails and phone numbers from the note', () => {
-    const n = sanitizeNote('<script>alert(1)</script> mail me a.b@c.com or call +91 98765 43210 now');
-    expect(n).not.toMatch(/[<>]/);
-    expect(n).not.toContain('a.b@c.com');
-    expect(n).not.toContain('98765');
-    expect(sanitizeNote('x'.repeat(2000)).length).toBe(500);
-    expect(sanitizeNote(42)).toBe('');
-  });
-
-  it('only treats completed or not-required redaction as reviewable', () => {
-    const mk = (status) => ({ redaction: { status } });
-    expect(isMediaReviewable(mk('complete'))).toBe(true);
-    expect(isMediaReviewable(mk('not_required'))).toBe(true);
-    expect(isMediaReviewable(mk('pending'))).toBe(false);
-    expect(isMediaReviewable(mk('failed'))).toBe(false);
-    expect(isMediaReviewable(null)).toBe(false);
-  });
-});
-
-describe('preprocessing quality gate', () => {
-  it('passes a sharp, well lit, large image', () => {
-    const q = assessQuality(goodMetrics());
-    expect(q.usable).toBe(true);
-    expect(q.conditions).toEqual(['normal']);
-    expect(q.score).toBeGreaterThan(0.7);
-  });
-
-  it.each([
-    [{ blurVariance: 20 }, 'blurry', 'retake_hold_steady'],
-    [{ meanLuma: 20, underexposedFraction: 0.7 }, 'too_dark', 'retake_more_light'],
-    [{ meanLuma: 240, overexposedFraction: 0.6 }, 'too_bright', 'retake_avoid_glare'],
-    [{ widthPx: 320, heightPx: 240 }, 'low_resolution', 'retake_move_closer'],
-  ])('flags %j', (over, flag, advice) => {
-    const q = assessQuality(goodMetrics(over));
-    expect(q.usable).toBe(false);
-    expect(q.flags).toContain(flag);
-    expect(q.retakeAdvice).toContain(advice);
-  });
-
-  it('boundary: blur exactly at the minimum is acceptable', () => {
-    expect(assessQuality(goodMetrics({ blurVariance: 60 })).flags).not.toContain('blurry');
-    expect(assessQuality(goodMetrics({ blurVariance: 59.99 })).flags).toContain('blurry');
-  });
-
-  it('reports difficult conditions without failing the image', () => {
-    const q = assessQuality(goodMetrics({ rainStreakScore: 0.8, fogScore: 0.7, meanLuma: 80, underexposedFraction: 0.3 }));
-    expect(q.usable).toBe(true);
-    expect(q.conditions).toEqual(expect.arrayContaining(['rain', 'fog', 'low_light']));
-  });
-
-  it('fails closed on missing or non-numeric metrics', () => {
-    expect(assessQuality(null).usable).toBe(false);
-    expect(assessQuality(goodMetrics({ blurVariance: NaN })).flags).toContain('metrics_missing');
-    expect(assessQuality({}).usable).toBe(false);
-  });
-
-  it('is deterministic', () => {
-    expect(assessQuality(goodMetrics())).toEqual(assessQuality(goodMetrics()));
+  it('requires a valid `now`', () => {
+    expect(() => M.validateSubmission(sub(), 'not a time')).toThrow(M.TriageError);
+    expect(() => M.toMs(undefined)).toThrow();
   });
 });
 
-describe('model output validation and calibration', () => {
-  const label = LABELS[0];
-  it('normalises and sorts detections', () => {
-    const r = normalizeModelOutput({
-      modelId: 'm1',
-      modelVersion: '1.0',
-      detections: [
-        { label: LABELS[1], confidence: 0.4 },
-        { label, confidence: 0.9, box: [0.1, 0.1, 0.5, 0.5] },
-      ],
-    });
-    expect(r.ok).toBe(true);
-    expect(r.value.detections[0].label).toBe(label);
+describe('safe upload handling', () => {
+  const head = (bytes) => [...bytes, ...new Array(12 - bytes.length).fill(0)];
+  const jpg = head([0xff, 0xd8, 0xff, 0xe0]);
+  const png = head([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const webp = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50];
+  const mp4 = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d];
+  const f = (over) => ({ headBytes: jpg, declaredMime: 'image/jpeg', sizeBytes: 2000, sha256: hash(1), ...over });
+  it('accepts jpeg, png, webp and mp4 and names files from the hash', () => {
+    expect(M.validateUpload(f())).toMatchObject({ ok: true, kind: 'photo', storageName: `${hash(1).slice(0, 32)}.jpg` });
+    expect(M.validateUpload(f({ headBytes: png, declaredMime: 'image/png' })).ok).toBe(true);
+    expect(M.validateUpload(f({ headBytes: webp, declaredMime: 'image/webp' })).ok).toBe(true);
+    expect(M.validateUpload(f({ headBytes: mp4, declaredMime: 'video/mp4' })).kind).toBe('video');
   });
-
-  it.each([
-    [null],
-    [{ modelId: 'm', modelVersion: '1', detections: 'x' }],
-    [{ modelId: 'm', modelVersion: '1', detections: [{ label: 'unicorn', confidence: 0.5 }] }],
-    [{ modelId: 'm', modelVersion: '1', detections: [{ label: LABELS[0], confidence: 1.2 }] }],
-    [{ modelId: 'm', modelVersion: '1', detections: [{ label: LABELS[0], confidence: NaN }] }],
-    [{ modelId: 'm', modelVersion: '1', detections: [{ label: LABELS[0], confidence: 0.5, box: [0.9, 0.9, 0.5, 0.5] }] }],
-    [{ modelId: '', modelVersion: '1', detections: [] }],
-    [{ modelId: 'm', modelVersion: '1', detections: Array(51).fill({ label: LABELS[0], confidence: 0.5 }) }],
-  ])('rejects malformed output %#', (raw) => {
-    expect(normalizeModelOutput(raw).ok).toBe(false);
+  it('rejects mismatched, unknown, oversized and malformed uploads', () => {
+    expect(M.validateUpload(f({ declaredMime: 'image/png' })).errors).toContain('mime_mismatch');
+    expect(M.validateUpload(f({ headBytes: head([0x4d, 0x5a, 0x90]) })).errors).toContain('unsupported_file_type');
+    expect(M.validateUpload(f({ sizeBytes: M.UPLOAD_LIMITS.photoBytes + 1 })).errors).toContain('file_too_large');
+    expect(M.validateUpload(f({ headBytes: mp4, declaredMime: 'video/mp4', sizeBytes: M.UPLOAD_LIMITS.photoBytes + 1 })).ok).toBe(true);
+    expect(M.validateUpload(f({ sizeBytes: 0 })).errors).toContain('size_invalid');
+    expect(M.validateUpload(f({ headBytes: [1, 2] })).errors).toContain('signature_missing');
+    expect(M.validateUpload(f({ sha256: 'nope' })).errors).toContain('hash_invalid');
+    expect(M.validateUpload(null).ok).toBe(false);
+    expect(M.validateUpload(f({ fileName: '../../evil.php.jpg' })).storageName).not.toMatch(/evil|\.\./);
   });
+});
 
-  it('calibration is piecewise linear, clamped and monotone', () => {
-    const table = [
-      { raw: 0, calibrated: 0 },
-      { raw: 0.5, calibrated: 0.3 },
-      { raw: 1, calibrated: 0.9 },
-    ];
-    expect(calibrateConfidence(0.25, table)).toBeCloseTo(0.15, 5);
-    expect(calibrateConfidence(0.75, table)).toBeCloseTo(0.6, 5);
-    expect(calibrateConfidence(2, table)).toBe(0.9);
-    expect(calibrateConfidence(0.4)).toBe(0.4);
-    expect(() => calibrateConfidence(0.4, [{ raw: 0.5, calibrated: 0.5 }, { raw: 0.1, calibrated: 0.2 }])).toThrow(PipelineError);
+describe('image quality gate (night, rain, low quality)', () => {
+  it('passes a good image with no penalty', () => {
+    expect(M.assessQuality(GOOD_Q)).toMatchObject({ usable: true, flags: [], confidencePenalty: 0, forceReview: false });
   });
+  it('rejects blurry, dark, tiny and overexposed images with reasons', () => {
+    expect(M.assessQuality({ ...GOOD_Q, laplacianVariance: 5 }).rejectReasons).toEqual(['too_blurry']);
+    expect(M.assessQuality({ ...GOOD_Q, meanLuma: 8 }).rejectReasons).toEqual(['too_dark']);
+    expect(M.assessQuality({ ...GOOD_Q, width: 200 }).rejectReasons).toEqual(['resolution_too_low']);
+    expect(M.assessQuality({ ...GOOD_Q, overExposedFraction: 0.8 }).rejectReasons).toEqual(['overexposed']);
+  });
+  it('keeps night, rain, glare and mild blur but flags and penalises them', () => {
+    const night = M.assessQuality({ ...GOOD_Q, meanLuma: 35 });
+    expect(night).toMatchObject({ usable: true, forceReview: true });
+    expect(night.conditions.night).toBe(true);
+    expect(M.assessQuality({ ...GOOD_Q, rainStreakScore: 0.6 }).conditions.rain).toBe(true);
+    expect(M.assessQuality({ ...GOOD_Q, overExposedFraction: 0.4 }).flags).toContain('glare');
+    expect(M.assessQuality({ ...GOOD_Q, laplacianVariance: 40 }).flags).toContain('soft_blur');
+  });
+  it('caps the combined penalty', () => {
+    const q = M.assessQuality({ ...GOOD_Q, meanLuma: 30, laplacianVariance: 40, rainStreakScore: 0.9, overExposedFraction: 0.4 });
+    expect(q.flags.length).toBe(4);
+    expect(q.confidencePenalty).toBe(0.45);
+    expect(q.confidencePenalty).toBeLessThanOrEqual(M.QUALITY_POLICY.maxPenalty);
+  });
+  it('rejects missing or non-finite metrics', () => {
+    expect(M.assessQuality(undefined).rejectReasons).toEqual(['quality_metrics_missing']);
+    expect(M.assessQuality({ ...GOOD_Q, meanLuma: NaN }).rejectReasons).toEqual(['quality_metrics_missing']);
+    expect(M.assessQuality({ width: 800 }).usable).toBe(false);
+  });
+  it('rejects unsafe captures (moving fast, hazardous position)', () => {
+    expect(M.assessQuality(GOOD_Q, { speedMps: 12 }).rejectReasons).toContain('unsafe_capture_moving');
+    expect(M.assessQuality(GOOD_Q, { hazardousPosition: true }).rejectReasons).toContain('unsafe_capture_position');
+    expect(M.assessQuality(GOOD_Q, { speedMps: 1 }).usable).toBe(true);
+  });
+});
 
-  it('fits a monotone table from synthetic over-confident scores and lowers ECE', () => {
+describe('calibration', () => {
+  const overconfident = () => {
     const rnd = mulberry32(42);
-    const samples = [];
-    for (let i = 0; i < 2000; i += 1) {
-      const confidence = rnd();
-      // The model is over-confident: true hit rate is confidence squared.
-      samples.push({ confidence, correct: rnd() < confidence * confidence });
-    }
-    const table = fitCalibrationTable(samples);
-    expect(validateCalibrationTable(table)).toBe(true);
-    const before = expectedCalibrationError(samples, null);
-    const after = expectedCalibrationError(samples, table);
-    expect(after).toBeLessThan(before);
-    expect(after).toBeLessThan(0.05);
-  });
-
-  it('refuses to fit from too little data', () => {
-    expect(fitCalibrationTable([{ confidence: 0.5, correct: true }])).toBeNull();
-    expect(fitCalibrationTable(null)).toBeNull();
-    expect(expectedCalibrationError([])).toBeNull();
-  });
-});
-
-describe('inference with fallback', () => {
-  const sub = () => validateSubmission(rawSubmission(), { now: NOW }).value;
-  it('returns calibrated detections and the model version', async () => {
-    const r = await runInference(fakeAdapter([{ label: LABELS[0], confidence: 0.8 }]), sub(), {
-      calibration: [{ raw: 0, calibrated: 0 }, { raw: 1, calibrated: 0.5 }],
+    return Array.from({ length: 600 }, () => {
+      const score = 0.5 + rnd() * 0.49;
+      return { score, correct: rnd() < score - 0.25 ? 1 : 0 };
     });
-    expect(r.status).toBe('ok');
-    expect(r.model.version).toBe('0.0.1-test');
-    expect(r.detections[0].confidence).toBeCloseTo(0.4, 5);
-    expect(r.limitations.length).toBeGreaterThan(0);
+  };
+  it('is the identity with default parameters', () => {
+    expect(M.applyCalibration(0.7)).toBeCloseTo(0.7, 6);
+    expect(M.applyCalibration(0)).toBeLessThan(0.001);
+    expect(M.applyCalibration(1)).toBeGreaterThan(0.999);
   });
-
-  it.each([
-    ['no adapter', null, 'adapter_missing'],
-    ['offline', { isAvailable: () => false, classify: async () => ({}) }, 'model_offline'],
-    ['availability throws', { isAvailable: () => { throw new Error('x'); }, classify: async () => ({}) }, 'model_offline'],
-    ['classify throws', { classify: async () => { throw new Error('secret detail'); } }, 'model_error'],
-    ['invalid output', { classify: async () => ({ modelId: 'm' }) }, 'invalid_model_output'],
-  ])('falls back when %s', async (_n, adapter, reason) => {
-    const r = await runInference(adapter, sub());
-    expect(r.status).toBe('fallback');
-    expect(r.reason).toBe(reason);
-    expect(JSON.stringify(r)).not.toContain('secret detail');
-    expect(r.detections).toEqual([]);
+  it('rejects scores outside 0..1', () => {
+    for (const s of [-0.1, 1.1, NaN, '0.5']) expect(() => M.applyCalibration(s)).toThrow(M.TriageError);
   });
-
-  it('falls back on timeout', async () => {
-    const slow = { classify: () => new Promise(() => {}) };
-    const r = await runInference(slow, sub(), { timeoutMs: 20 });
-    expect(r.reason).toBe('model_timeout');
+  it('fitted calibration lowers expected calibration error on an overconfident model', () => {
+    const data = overconfident();
+    const before = M.expectedCalibrationError(data);
+    const params = M.fitPlatt(data);
+    const after = M.expectedCalibrationError(data.map((s) => ({ score: M.applyCalibration(s.score, params), correct: s.correct })));
+    expect(before).toBeGreaterThan(0.15);
+    expect(after).toBeLessThan(before / 2);
   });
-
-  it('never calls the model before redaction is complete', async () => {
-    let called = false;
-    const adapter = { classify: async () => { called = true; return {}; } };
-    const s = { ...sub(), redaction: { status: 'pending', facesDetected: 0, platesDetected: 0 } };
-    const r = await runInference(adapter, s);
-    expect(called).toBe(false);
-    expect(r.reason).toBe('redaction_incomplete');
+  it('fitting is deterministic and needs enough samples', () => {
+    const data = overconfident();
+    expect(M.fitPlatt(data)).toEqual(M.fitPlatt(data));
+    expect(() => M.fitPlatt(data.slice(0, 5))).toThrow(M.TriageError);
   });
-
-  it('only hands the adapter an id and a redacted media reference', async () => {
-    let seen;
-    await runInference({ classify: async (i) => { seen = i; return { modelId: 'm', modelVersion: '1', detections: [] }; } }, sub());
-    expect(Object.keys(seen).sort()).toEqual(['redactedMediaRef', 'submissionId']);
-  });
-
-  it('falls back on an invalid calibration table', async () => {
-    const r = await runInference(fakeAdapter([]), sub(), { calibration: [{ raw: 1, calibrated: 1 }] });
-    expect(r.reason).toBe('invalid_calibration_table');
+  it('ECE is 0 for an empty set and small for a calibrated one', () => {
+    expect(M.expectedCalibrationError([])).toBe(0);
+    expect(M.expectedCalibrationError([{ score: 1, correct: 1 }, { score: 0.95, correct: 1 }])).toBeLessThan(0.05);
   });
 });
 
-describe('policy and routing', () => {
-  const L = LABELS.find((l) => !DOMAIN_NON_DEFECT.includes(l) && !SAFETY.includes(l));
+describe('model card and prediction interpretation', () => {
+  it('requires an evaluated, versioned model', () => {
+    expect(M.validateModelCard(CARD).ok).toBe(true);
+    expect(M.validateModelCard({ ...CARD, evaluated: false }).errors).toContain('model_not_evaluated');
+    expect(M.validateModelCard({ ...CARD, version: '' }).errors).toContain('model_version_invalid');
+    expect(M.validateModelCard({ ...CARD, evaluationRef: '' }).errors).toContain('evaluation_ref_missing');
+    expect(M.validateModelCard(null).errors).toEqual(['model_card_missing']);
+  });
+  it('drops classes outside the domain list, including people and vehicles', () => {
+    const r = M.interpretPredictions([{ class: 'person', score: 0.99 }, { class: 'vehicle', score: 0.99 }, { class: '__proto__', score: 0.9 }, { class: 'constructor', score: 0.9 }, { class: CLS, score: 0.9 }], CARD);
+    expect(r.suggestions.map((s) => s.class)).toEqual([CLS]);
+    expect(r.dropped.filter((d) => d.reason === 'class_not_allowed').length).toBe(4);
+  });
+  it('applies the class threshold and the quality penalty', () => {
+    const th = M.DOMAIN.classes[CLS].threshold;
+    expect(M.interpretPredictions([{ class: CLS, score: th - 0.01 }], CARD).suggestions).toHaveLength(0);
+    expect(M.interpretPredictions([{ class: CLS, score: th + 0.01 }], CARD).suggestions).toHaveLength(1);
+    expect(M.interpretPredictions([{ class: CLS, score: th + 0.01 }], CARD, 0.3).suggestions).toHaveLength(0);
+  });
+  it('sorts by confidence and reports bands', () => {
+    const r = M.interpretPredictions([{ class: OTHER_CLS, score: 0.9 }, { class: CLS, score: 0.95 }], CARD);
+    expect(r.suggestions[0].class).toBe(CLS);
+    expect(r.suggestions[0].band).toBe('high');
+    expect(M.confidenceBand(0.7)).toBe('medium');
+    expect(M.confidenceBand(0.2)).toBe('low');
+  });
+  it('drops invalid scores and tolerates non-list output', () => {
+    expect(M.interpretPredictions([{ class: CLS, score: 2 }, { class: CLS, score: 'x' }, null], CARD).suggestions).toHaveLength(0);
+    expect(M.interpretPredictions('nope', CARD).suggestions).toEqual([]);
+  });
+  it('uses per-class calibration', () => {
+    const card = { ...CARD, calibration: { [CLS]: { a: 1, b: -3 }, default: { a: 1, b: 0 } } };
+    expect(M.interpretPredictions([{ class: CLS, score: 0.9 }], card).suggestions).toHaveLength(0);
+    expect(M.interpretPredictions([{ class: OTHER_CLS, score: 0.9 }], card).suggestions).toHaveLength(1);
+  });
+  it('safeInfer turns failures and bad output into "unavailable"', () => {
+    expect(M.safeInfer(() => { throw new Error('boom'); }, {})).toEqual({ status: 'unavailable', reason: 'inference_error' });
+    expect(M.safeInfer(() => ({ status: 'ok' }), {}).status).toBe('unavailable');
+    expect(M.safeInfer(() => inf(), {}).status).toBe('ok');
+  });
+});
 
-  it('is advisory and requires human confirmation for every route', async () => {
-    for (const conf of [0.2, 0.6, 0.95]) {
-      const r = await routed(L, conf);
-      expect(r.decision.advisory).toBe(true);
-      expect(r.decision.requiresHumanConfirmation).toBe(true);
-      expect(r.decision.automatedActions).toEqual([]);
+describe('triage pipeline', () => {
+  it('produces an advisory record that needs a human', () => {
+    const r = rec();
+    expect(r).toMatchObject({ advisory: true, humanConfirmationRequired: true, status: 'pending_review', domain: M.DOMAIN.id });
+    expect(r.versions).toMatchObject({ module: M.MODULE_VERSION, ruleset: M.DOMAIN.rulesetVersion, schema: M.SCHEMA_VERSION, model: { id: CARD.modelId, version: CARD.version } });
+    expect(r.suggestions[0].class).toBe(CLS);
+    expect(r.evidence.sha256).toBe(hash(1));
+    expect(r.review).toBeNull();
+    expect(r.final).toBeNull();
+  });
+  it('is deterministic and idempotent on the record id', () => {
+    expect(run().record).toEqual(run().record);
+    expect(run({ submissionId: 'sub-0002' }).record.recordId).not.toBe(run().record.recordId);
+  });
+  it('blocks storage until faces and plates are redacted', () => {
+    for (const redaction of [{ faces: 'pending', plates: 'done' }, { faces: 'done' }, undefined]) {
+      const r = rec({ media: { evidenceSha256: hash(1), mime: 'image/jpeg', redaction } });
+      expect(r.status).toBe('blocked_pending_redaction');
+      expect(r.suggestions).toEqual([]);
     }
   });
-
-  it('routes high confidence to review, medium with a lower priority, low to manual triage', async () => {
-    const hi = await routed(L, 0.95);
-    const mid = await routed(L, 0.6);
-    const lo = await routed(L, 0.3);
-    expect(hi.decision.confidenceBand).toBe('high');
-    expect(mid.decision.confidenceBand).toBe('medium');
-    expect(mid.decision.priority).toBeGreaterThanOrEqual(hi.decision.priority);
-    expect(lo.decision.route).toBe('manual_triage');
-    expect(lo.decision.suggestedLabel).toBeNull();
-    expect(lo.task.state).toBe('queued');
+  it('rejects unusable photos with reasons and no suggestions', () => {
+    const r = rec({ quality: { ...GOOD_Q, laplacianVariance: 3 } });
+    expect(r.status).toBe('rejected_quality');
+    expect(r.flags).toContain('too_blurry');
+    expect(r.suggestions).toEqual([]);
+    expect(rec({ capture: { speedMps: 15 } }).status).toBe('rejected_quality');
   });
-
-  it('threshold boundaries are exact', async () => {
-    expect((await routed(L, 0.5)).decision.route).not.toBe('manual_triage');
-    expect((await routed(L, 0.4999)).decision.route).toBe('manual_triage');
-    expect((await routed(L, 0.85)).decision.confidenceBand).toBe('high');
-    expect((await routed(L, 0.8499)).decision.confidenceBand).toBe('medium');
+  it('night and rain images stay reviewable with lower confidence', () => {
+    const clean = rec().suggestions[0].adjustedScore;
+    for (const q of [{ ...GOOD_Q, meanLuma: 30 }, { ...GOOD_Q, rainStreakScore: 0.8 }]) {
+      const r = rec({ quality: q });
+      expect(r.status).toBe('pending_review');
+      expect(r.flags).toContain('quality_degraded');
+      expect(r.suggestions[0].adjustedScore).toBeLessThan(clean);
+    }
   });
-
-  it('demands more confidence in difficult conditions', async () => {
-    const rainy = await routed(L, 0.87, { metrics: goodMetrics({ rainStreakScore: 0.9 }) });
-    expect(rainy.decision.confidenceBand).toBe('medium');
-    expect(rainy.decision.reasons.join()).toContain('conditions:rain');
+  it('falls back to manual review when inference is unavailable, unevaluated or mismatched', () => {
+    const cases = [
+      { inference: null },
+      { inference: { status: 'unavailable', reason: 'timeout' } },
+      { modelCard: { ...CARD, evaluated: false } },
+      { modelCard: null },
+      { inference: { ...inf(), modelVersion: '9.9.9' } },
+      { inference: M.safeInfer(() => { throw new Error('down'); }, {}) },
+    ];
+    for (const c of cases) {
+      const r = rec({}, c);
+      expect(r.status, JSON.stringify(c)).toBe('needs_manual_review');
+      expect(r.fallback.used).toBe(true);
+      expect(r.suggestions).toEqual([]);
+    }
   });
-
-  it('asks for a retake and creates no task when quality is unusable', async () => {
-    const r = await routed(L, 0.99, { metrics: goodMetrics({ blurVariance: 5 }) });
-    expect(r.decision.route).toBe('retake_request');
-    expect(r.task).toBeNull();
-    expect(r.decision.reasons).toContain('blurry');
+  it('treats an empty confident set as manual review', () => {
+    const r = rec({}, { inference: inf([{ class: CLS, score: 0.1 }]) });
+    expect(r.status).toBe('needs_manual_review');
+    expect(r.flags).toContain('no_confident_suggestion');
   });
-
-  it('blocks everything until redaction is complete and never calls the model', async () => {
-    let called = false;
-    const adapter = { classify: async () => { called = true; return {}; } };
-    const r = await processSubmission(
-      rawSubmission({ redaction: { status: 'pending', facesDetected: 0, platesDetected: 0 } }),
-      goodMetrics(),
-      { now: NOW, adapter },
-    );
-    expect(r.decision.route).toBe('blocked_redaction');
-    expect(r.task).toBeNull();
-    expect(called).toBe(false);
-  });
-
-  it('goes to manual triage when the model is offline', async () => {
-    const r = await processSubmission(rawSubmission(), goodMetrics(), { now: NOW, adapter: { isAvailable: () => false, classify: async () => ({}) } });
-    expect(r.decision.route).toBe('manual_triage');
-    expect(r.decision.reasons[0]).toBe('inference_unavailable:model_offline');
-    expect(r.task).not.toBeNull();
-  });
-
-  it('flags an uncertain location', async () => {
-    const r = await routed(L, 0.9, { sub: { location: { lat: 12.9, lng: 77.5, accuracyM: 300 } } });
-    expect(r.decision.needsLocationConfirmation).toBe(true);
-    expect(r.decision.reasons).toContain('location_uncertain');
-  });
-
-  it('reports validation failures without running later stages', async () => {
-    const r = await processSubmission(rawSubmission({ consent: false }), goodMetrics(), { now: NOW });
+  it('rejects an invalid submission and logs only the codes', () => {
+    const log = M.createAuditLog();
+    const r = M.triageReport({ submission: { ...sub(), licensePlate: 'AB12CD3456' }, inference: inf(), modelCard: CARD, context: CTX, now: NOW, auditLog: log });
     expect(r.ok).toBe(false);
-    expect(r.stage).toBe('validation');
+    expect(r.record).toBeNull();
+    expect(JSON.stringify(log.entries())).not.toContain('AB12CD3456');
   });
-
-  it('is deterministic', async () => {
-    const a = await routed(L, 0.9);
-    const b = await routed(L, 0.9);
-    expect(a.decision).toEqual(b.decision);
-    expect(a.task).toEqual(b.task);
+  it('keeps contact data and exact coordinates out of the record', () => {
+    const r = rec({ note: 'mail me x@y.org', location: { lat: 12.9700149, lng: 77.5925151, accuracyM: 8 } });
+    const text = JSON.stringify(r);
+    expect(text).not.toContain('x@y.org');
+    expect(text).not.toContain('12.9700149');
   });
-
-  it('severity stays within 1 to 4', () => {
-    for (const l of LABELS) {
-      for (const sizeBand of ['small', 'large', null]) {
-        const s = severityFor(l, { sizeBand });
-        expect(s).toBeGreaterThanOrEqual(1);
-        expect(s).toBeLessThanOrEqual(4);
-      }
-    }
-    expect(severityFor('nope')).toBe(1);
+  it('flags a missing location', () => {
+    const r = rec({ location: undefined });
+    expect(r.flags).toContain('location_missing');
+    expect(r.location).toBeNull();
   });
 });
 
-describe('duplicate clustering', () => {
-  const L = LABELS[0];
-  const rep = (id, dLat, dLng, over = {}) => ({
-    id,
-    label: L,
-    location: { lat: 12.97 + dLat, lng: 77.59 + dLng },
-    capturedAt: '2026-12-08T08:00:00Z',
-    confidence: 0.7,
-    ...over,
+describe('human review, work orders and appeals', () => {
+  const pending = () => rec();
+  it('lets a reviewer confirm, and only then allows a work order', () => {
+    const l = M.createAuditLog();
+    const r = pending();
+    expect(() => M.createWorkOrder(r, { actor: REVIEWER }, { now: NOW, auditLog: l })).toThrow(/human must confirm/);
+    const c = M.applyReview(r, { actor: REVIEWER, action: 'confirm' }, { now: NOW, auditLog: l });
+    expect(c.status).toBe('confirmed');
+    expect(c.review).toMatchObject({ decision: 'confirm', byRole: 'reviewer', overrode: false });
+    const wo = M.createWorkOrder(c, { actor: REVIEWER }, { now: LATER, auditLog: l });
+    expect(wo).toMatchObject({ basis: 'human_confirmed_review', recordId: c.recordId, evidenceSha256: hash(1) });
+    expect(Object.keys(wo).join(' ')).not.toMatch(/reporter|name|phone|email/i);
+    expect(l.verify().valid).toBe(true);
   });
-
-  it('groups nearby same-label reports and keeps far ones apart', () => {
-    const { clusters } = clusterReports([rep('a', 0, 0), rep('b', 0.0001, 0), rep('c', 0.01, 0)]);
-    expect(clusters.map((c) => c.memberIds)).toEqual([['a', 'b'], ['c']]);
+  it('supports override with a reason and records that the human overrode the model', () => {
+    const c = M.applyReview(pending(), { actor: REVIEWER, action: 'correct', corrections: { class: OTHER_CLS, severity: 4 }, reason: 'Looks different on closer view' }, { now: NOW });
+    expect(c.status).toBe('corrected');
+    expect(c.final).toMatchObject({ class: OTHER_CLS, severity: 4 });
+    expect(c.review).toMatchObject({ overrode: true, suggestedClass: CLS });
   });
-
-  it('does not merge different labels or distant times', () => {
-    const other = LABELS[1];
-    expect(clusterReports([rep('a', 0, 0), rep('b', 0, 0, { label: other })]).clusters).toHaveLength(2);
-    expect(clusterReports([rep('a', 0, 0), rep('b', 0, 0, { capturedAt: '2026-12-01T08:00:00Z' })]).clusters).toHaveLength(2);
+  it('enforces permissions, separation of duties and valid input', () => {
+    const r = pending();
+    const go = (a) => () => M.applyReview(r, a, { now: NOW });
+    expect(go({ actor: CITIZEN, action: 'confirm' })).toThrow(/may not review/);
+    expect(go({ actor: { id: 'aud-0001', role: 'auditor' }, action: 'confirm' })).toThrow(M.TriageError);
+    expect(go({ actor: { id: 'rep-citizen-01', role: 'reviewer' }, action: 'confirm' })).toThrow(/own report/);
+    expect(go({ actor: { id: 'x', role: 'reviewer' }, action: 'confirm' })).toThrow(M.TriageError);
+    expect(go({ actor: REVIEWER, action: 'delete' })).toThrow(/Action must be/);
+    expect(go({ actor: REVIEWER, action: 'dismiss', reason: 'no' })).toThrow(/reason/);
+    expect(go({ actor: REVIEWER, action: 'correct', corrections: { class: 'person' }, reason: 'bad class here' })).toThrow(/valid class/);
+    expect(go({ actor: REVIEWER, action: 'correct', corrections: { class: CLS, severity: 9 }, reason: 'bad severity' })).toThrow(/Severity/);
+    expect(go({ actor: REVIEWER, action: 'correct', reason: 'changes nothing at all' })).toThrow(/change something/);
+    expect(go({ actor: undefined, action: 'confirm' })).toThrow(M.TriageError);
   });
-
-  it('links transitively and respects the segment radius', () => {
-    const chain = [rep('a', 0, 0), rep('b', 0.00020, 0), rep('c', 0.00040, 0)];
-    expect(clusterReports(chain).clusters).toHaveLength(1);
-    const apart = [rep('a', 0, 0, { segmentId: 's1' }), rep('b', 0.0004, 0, { segmentId: 's1' })];
-    expect(clusterReports(apart).clusters).toHaveLength(1);
-    expect(clusterReports(apart.map((r) => ({ ...r, segmentId: null }))).clusters).toHaveLength(2);
+  it('does not review rejected, blocked or already-decided records', () => {
+    const rejected = rec({ quality: { ...GOOD_Q, meanLuma: 5 } });
+    expect(() => M.applyReview(rejected, { actor: REVIEWER, action: 'confirm' }, { now: NOW })).toThrow(/cannot be reviewed/);
+    const done = M.applyReview(pending(), { actor: REVIEWER, action: 'confirm' }, { now: NOW });
+    expect(() => M.applyReview(done, { actor: REVIEWER2, action: 'dismiss', reason: 'second thoughts' }, { now: NOW })).toThrow(/cannot be reviewed/);
   });
-
-  it('is independent of input order and seeded-random permutations', () => {
-    const rnd = mulberry32(7);
-    const reports = Array.from({ length: 60 }, (_, i) => rep(`r${String(i).padStart(3, '0')}`, rnd() * 0.002, rnd() * 0.002));
-    const base = clusterReports(reports);
-    const shuffled = [...reports].sort(() => rnd() - 0.5);
-    expect(clusterReports(shuffled)).toEqual(base);
-    const total = base.clusters.reduce((s, c) => s + c.count, 0);
-    expect(total).toBe(60);
+  it('makes a reviewer pick a class when there was no suggestion', () => {
+    const manual = rec({}, { inference: null });
+    expect(() => M.applyReview(manual, { actor: REVIEWER, action: 'confirm' }, { now: NOW })).toThrow(/class/);
+    const ok = M.applyReview(manual, { actor: REVIEWER, action: 'confirm', corrections: { class: CLS, severity: 2 } }, { now: NOW });
+    expect(ok.final.class).toBe(CLS);
   });
-
-  it('matches a brute-force check of linked pairs', () => {
-    const rnd = mulberry32(99);
-    const reports = Array.from({ length: 40 }, (_, i) => rep(`r${String(i).padStart(2, '0')}`, rnd() * 0.001, rnd() * 0.001));
-    const { clusters } = clusterReports(reports, { radiusM: 20 });
-    const of = new Map();
-    clusters.forEach((c) => c.memberIds.forEach((id) => of.set(id, c.clusterId)));
-    for (const a of reports) {
-      for (const b of reports) {
-        const d = haversineMeters(a.location.lat, a.location.lng, b.location.lat, b.location.lng);
-        if (d <= 20) expect(of.get(a.id)).toBe(of.get(b.id));
-      }
-    }
+  it('never mutates the input record', () => {
+    const r = pending();
+    const before = JSON.stringify(r);
+    M.applyReview(r, { actor: REVIEWER, action: 'dismiss', reason: 'duplicate of earlier' }, { now: NOW });
+    expect(JSON.stringify(r)).toBe(before);
   });
-
-  it('rejects malformed items and oversize input', () => {
-    const r = clusterReports([rep('a', 0, 0), { id: 'bad' }, null]);
-    expect(r.rejected).toContain('bad');
-    expect(() => clusterReports('x')).toThrow(PipelineError);
-    expect(() => clusterReports(Array(6).fill(rep('a', 0, 0)), { maxReports: 5 })).toThrow(PipelineError);
+  it('refuses work orders to the wrong role, dismissed records and unrouted records', () => {
+    const c = M.applyReview(pending(), { actor: REVIEWER, action: 'confirm' }, { now: NOW });
+    expect(() => M.createWorkOrder(c, { actor: CITIZEN }, { now: NOW })).toThrow(/may not create/);
+    const d = M.applyReview(pending(), { actor: REVIEWER, action: 'dismiss', reason: 'not a defect' }, { now: NOW });
+    expect(() => M.createWorkOrder(d, { actor: REVIEWER }, { now: NOW })).toThrow(/human must confirm/);
+    const far = M.applyReview(rec(UNROUTED), { actor: REVIEWER, action: 'confirm' }, { now: NOW });
+    expect(() => M.createWorkOrder(far, { actor: REVIEWER }, { now: NOW })).toThrow(/Routing is unresolved/);
+    const fixed = M.applyReview(rec(UNROUTED), { actor: REVIEWER, action: 'correct', corrections: { routingOverride: 'desk-manual-1' }, reason: 'owner confirmed by phone call' }, { now: NOW });
+    expect(M.createWorkOrder(fixed, { actor: REVIEWER }, { now: NOW }).routeTo).toBe('desk-manual-1');
   });
-
-  it('reports a cluster summary', () => {
-    const { clusters } = clusterReports([rep('a', 0, 0, { confidence: 0.4 }), rep('b', 0.00005, 0, { confidence: 0.9 })]);
-    expect(clusters[0].count).toBe(2);
-    expect(clusters[0].maxConfidence).toBe(0.9);
-    expect(clusters[0].clusterId).toBe('cl_a');
+  it('lets only the reporter appeal, inside the window, and a different supervisor resolve', () => {
+    const l = M.createAuditLog();
+    const d = M.applyReview(pending(), { actor: REVIEWER, action: 'dismiss', reason: 'could not see a defect' }, { now: NOW, auditLog: l });
+    expect(() => M.submitAppeal(d, { actor: { id: 'rep-other-99', role: 'citizen' }, reasonCode: 'wrong_class' }, { now: LATER })).toThrow(/original reporter/);
+    expect(() => M.submitAppeal(d, { actor: CITIZEN, reasonCode: 'because' }, { now: LATER })).toThrow(/Unknown appeal reason/);
+    expect(() => M.submitAppeal(d, { actor: CITIZEN, reasonCode: 'new_evidence' }, { now: '2027-02-01T00:00:00.000Z' })).toThrow(/window/);
+    expect(() => M.submitAppeal(pending(), { actor: CITIZEN, reasonCode: 'new_evidence' }, { now: LATER })).toThrow(/dismissed or corrected/);
+    const a = M.submitAppeal(d, { actor: CITIZEN, reasonCode: 'new_evidence', text: 'Another photo from daylight, call 9876543210' }, { now: LATER, auditLog: l });
+    expect(a.status).toBe('appeal_pending');
+    expect(a.appeal.text).not.toContain('9876543210');
+    expect(() => M.resolveAppeal(a, { actor: REVIEWER2, decision: 'uphold', reason: 'checked again' }, { now: LATER })).toThrow(/supervisor/);
+    expect(() => M.resolveAppeal(a, { actor: { id: 'staff-rev-01', role: 'supervisor' }, decision: 'uphold', reason: 'checked again' }, { now: LATER })).toThrow(/original reviewer/);
+    expect(() => M.resolveAppeal(a, { actor: SUP, decision: 'maybe', reason: 'checked again' }, { now: LATER })).toThrow(/uphold or overturn/);
+    expect(() => M.resolveAppeal(a, { actor: SUP, decision: 'uphold', reason: '' }, { now: LATER })).toThrow(/reason/);
+    const up = M.resolveAppeal(a, { actor: SUP, decision: 'uphold', reason: 'Photo still shows no defect' }, { now: LATER, auditLog: l });
+    expect(up.status).toBe('dismissed');
+    const over = M.resolveAppeal(a, { actor: SUP, decision: 'overturn', corrections: { class: CLS, severity: 3 }, reason: 'New photo shows the problem' }, { now: LATER, auditLog: l });
+    expect(over).toMatchObject({ status: 'corrected', final: { class: CLS, severity: 3 } });
+    expect(over.appeal.outcome).toBe('overturn');
+    expect(() => M.resolveAppeal(d, { actor: SUP, decision: 'uphold', reason: 'no appeal open' }, { now: LATER })).toThrow(/no open appeal/);
+    expect(l.verify().valid).toBe(true);
+    expect(l.entries().map((e) => e.type)).toEqual(expect.arrayContaining(['review.dismissed', 'appeal.submitted', 'appeal.uphold', 'appeal.overturn']));
   });
 });
 
-describe('human review, correction, escalation and appeal', () => {
-  async function newTask(label = LABELS[0], conf = 0.9) {
-    const r = await routed(label, conf);
-    return { task: r.task, chain: r.chain };
+describe('audit trail', () => {
+  it('records the whole flow in a verifiable chain', () => {
+    const l = M.createAuditLog();
+    const r = run({}, { auditLog: l }).record;
+    M.applyReview(r, { actor: REVIEWER, action: 'confirm' }, { now: NOW, auditLog: l });
+    const e = l.entries();
+    expect(e.map((x) => x.type)).toEqual(['record.created', 'review.confirmed']);
+    expect(e[0].details).toMatchObject({ ruleset: M.DOMAIN.rulesetVersion, model: CARD.version });
+    expect(e[1].prevHash).toBe(e[0].hash);
+    expect(l.verify()).toEqual({ valid: true, brokenAt: null });
+    expect(l.head()).toBe(e[1].hash);
+  });
+  it('detects edited, deleted and reordered entries', () => {
+    const l = M.createAuditLog();
+    for (let i = 0; i < 4; i += 1) l.append({ type: 'test.event', recordId: 'rec-1', details: { n: i } }, NOW);
+    const e = l.entries();
+    const edited = JSON.parse(JSON.stringify(e)); edited[1].details.n = 99;
+    expect(M.verifyAuditChain(edited)).toEqual({ valid: false, brokenAt: 2 });
+    expect(M.verifyAuditChain([e[0], e[2], e[3]]).valid).toBe(false);
+    expect(M.verifyAuditChain([e[1], e[0], e[2], e[3]]).valid).toBe(false);
+    expect(M.verifyAuditChain(e.slice(0, 2)).valid).toBe(true);
+  });
+  it('rejects identity-like or oversized details and bad event types', () => {
+    const l = M.createAuditLog();
+    expect(() => l.append({ type: 'x.y', details: { phone: '1' } }, NOW)).toThrow(M.TriageError);
+    expect(() => l.append({ type: 'x.y', details: { faceId: 'a' } }, NOW)).toThrow(M.TriageError);
+    expect(() => l.append({ type: 'x.y', details: { note: 'z'.repeat(500) } }, NOW)).toThrow(M.TriageError);
+    expect(() => l.append({ type: 'x.y', details: { nested: { a: 1 } } }, NOW)).toThrow(M.TriageError);
+    expect(() => l.append({ type: 'Bad Type' }, NOW)).toThrow(M.TriageError);
+    expect(() => l.append({ type: 'ok.type' }, 'garbage')).toThrow(M.TriageError);
+  });
+  it('returns copies so callers cannot rewrite history', () => {
+    const l = M.createAuditLog();
+    l.append({ type: 'ok.type', details: { a: 1 } }, NOW);
+    l.entries()[0].details.a = 2;
+    expect(l.verify().valid).toBe(true);
+  });
+});
+
+describe('duplicate grouping, map and confidence map', () => {
+  const near = (id, dLat, extra = {}, over = {}) => rec({ submissionId: id, media: { evidenceSha256: hash(id), mime: 'image/jpeg', redaction: { faces: 'done', plates: 'done' } }, location: { lat: 12.97001 + dLat, lng: 77.5925, accuracyM: 5 }, ...over }, extra);
+  it('groups close reports of the same class and separates distant ones', () => {
+    const a = near('sub-a-001', 0); const b = near('sub-b-002', 0.00005); const c = near('sub-c-003', 0.002);
+    const cl = M.clusterReports([c, b, a], { radiusM: 15 });
+    expect(cl.map((x) => x.size).sort()).toEqual([1, 2]);
+    expect(cl.find((x) => x.size === 2).memberIds.sort()).toEqual([a.recordId, b.recordId].sort());
+  });
+  it('is independent of input order', () => {
+    const rs = ['sub-a-001', 'sub-b-002', 'sub-c-003', 'sub-d-004'].map((id, i) => near(id, i * 0.00004));
+    const ref = JSON.stringify(M.clusterReports(rs, { radiusM: 15 }));
+    for (const order of [[3, 2, 1, 0], [1, 3, 0, 2], [2, 0, 3, 1]]) expect(JSON.stringify(M.clusterReports(order.map((i) => rs[i]), { radiusM: 15 }))).toBe(ref);
+  });
+  it('does not merge different classes, old reports or reports without location', () => {
+    const a = near('sub-a-001', 0);
+    const b = near('sub-b-002', 0.00002, { inference: inf([{ class: OTHER_CLS, score: 0.9 }]) });
+    expect(M.clusterReports([a, b], { radiusM: 15 })).toHaveLength(2);
+    const old = near('sub-c-003', 0.00002); old.createdAt = '2026-10-01T00:00:00.000Z';
+    expect(M.clusterReports([a, old], { radiusM: 15 })).toHaveLength(2);
+    const n1 = rec({ submissionId: 'sub-n-0001', location: undefined }); const n2 = rec({ submissionId: 'sub-n-0002', location: undefined });
+    expect(M.clusterReports([n1, n2], { radiusM: 15 })).toHaveLength(2);
+    expect(() => M.clusterReports([a], { radiusM: 0 })).toThrow(M.TriageError);
+  });
+  it('widens the match by location uncertainty but never beyond twice the radius', () => {
+    const a = near('sub-a-001', 0);
+    const b = near('sub-b-002', 0.00016, {}, { location: { lat: 12.97017, lng: 77.5925, accuracyM: 12 } });
+    expect(M.clusterReports([a, b], { radiusM: 10 })).toHaveLength(1);
+    const c = near('sub-c-003', 0.0005, {}, { location: { lat: 12.97051, lng: 77.5925, accuracyM: 90 } });
+    expect(M.clusterReports([a, c], { radiusM: 10 })).toHaveLength(2);
+  });
+  it('detects replayed evidence by hash', () => {
+    const a = near('sub-a-001', 0);
+    expect(M.findDuplicateEvidence([a], hash('sub-a-001'))).toBe(a);
+    expect(M.findDuplicateEvidence([a], hash('other'))).toBeNull();
+  });
+  it('builds a public map without evidence, reporter or exact positions', () => {
+    const a = near('sub-a-001', 0); const b = near('sub-b-002', 0.00003);
+    const fc = M.toMapFeatures(M.clusterReports([a, b], { radiusM: 15 }));
+    expect(fc.features).toHaveLength(1);
+    const text = JSON.stringify(fc);
+    expect(text).not.toContain(hash('sub-a-001'));
+    expect(text).not.toContain('rep-citizen-01');
+    expect(fc.features[0].properties.label).toMatch(/2 reports/);
+    expect(fc.features[0].geometry.coordinates).toEqual([77.5925, 12.97]);
+  });
+  it('builds a confidence map over cells', () => {
+    const rs = [near('sub-a-001', 0), near('sub-b-002', 0.00003), near('sub-c-003', 0.01)];
+    const cells = M.buildConfidenceMap(rs, { cellDeg: 0.001 });
+    expect(cells).toHaveLength(2);
+    expect(cells[0].reports).toBe(2);
+    expect(cells[0].meanConfidence).toBeGreaterThan(0.8);
+    expect(() => M.buildConfidenceMap(rs, { cellDeg: 0 })).toThrow(M.TriageError);
+  });
+  it('rate limits a flooding reporter', () => {
+    const rs = Array.from({ length: 10 }, (_, i) => rec({ submissionId: `sub-r-${1000 + i}` }));
+    expect(M.checkSubmissionRate(rs, 'rep-citizen-01', NOW).allowed).toBe(false);
+    expect(M.checkSubmissionRate(rs, 'rep-someone-else', NOW).allowed).toBe(true);
+    expect(M.checkSubmissionRate(rs, 'rep-citizen-01', '2026-12-08T12:00:00.000Z').allowed).toBe(true);
+  });
+});
+
+describe('evaluation with subgroup and low-quality slices', () => {
+  const thresholds = Object.fromEntries(Object.entries(M.DOMAIN.classes).map(([k, v]) => [k, v.threshold]));
+  function dataset(seed, nightWeaker) {
+    const rnd = mulberry32(seed);
+    const classes = Object.keys(M.DOMAIN.classes);
+    const samples = [];
+    for (let i = 0; i < 600; i += 1) {
+      const lighting = rnd() < 0.3 ? 'night' : 'day';
+      const weather = rnd() < 0.2 ? 'rain' : 'dry';
+      const truth = rnd() < 0.15 ? 'none' : classes[Math.floor(rnd() * classes.length)];
+      const hard = lighting === 'night' && nightWeaker;
+      const scores = {};
+      for (const c of classes) scores[c] = c === truth ? (hard ? 0.2 + rnd() * 0.5 : 0.65 + rnd() * 0.35) : rnd() * 0.4;
+      samples.push({ truth, predicted: M.predictWithThresholds({ scores }, thresholds), subgroup: { lighting, weather }, lowQuality: lighting === 'night' || weather === 'rain' });
+    }
+    return samples;
   }
-  const step = (t, action, actor, payload, chain, extra = {}) =>
-    applyReviewAction(t, action, actor, payload, { now: NOW, chain, ...extra });
-
-  it('a model-only task cannot be authorised', async () => {
-    const { task, chain } = await newTask();
-    expect(task.state).toBe('queued');
-    const r = step(task, 'authorise_work_order', supervisor('sup-00000001'), {}, chain);
-    expect(r.ok).toBe(false);
-    expect(r.error).toBe('invalid_transition');
-    expect(r.task).toBe(task);
+  it('computes per-class precision and recall exactly on a small known set', () => {
+    const s = [
+      { truth: 'a', predicted: 'a' }, { truth: 'a', predicted: 'a' }, { truth: 'a', predicted: 'none' },
+      { truth: 'b', predicted: 'a' }, { truth: 'b', predicted: 'b' }, { truth: 'none', predicted: 'b' },
+    ];
+    const r = M.evaluatePredictions(s, { classes: ['a', 'b'], minSupport: 1 });
+    expect(r.overall.perClass.a).toMatchObject({ tp: 2, fp: 1, fn: 1, precision: 0.6667, recall: 0.6667 });
+    expect(r.overall.perClass.b).toMatchObject({ tp: 1, fp: 1, fn: 1, precision: 0.5, recall: 0.5 });
   });
-
-  it('confirm then authorise needs a different supervisor (four eyes)', async () => {
-    let { task, chain } = await newTask();
-    let r = step(task, 'claim', supervisor('sup-00000001'), {}, chain);
-    expect(r.ok).toBe(true);
-    r = step(r.task, 'confirm', supervisor('sup-00000001'), {}, r.chain);
-    expect(r.task.state).toBe('confirmed');
-    expect(r.task.finalLabel).toBe(task.suggestedLabel);
-    const same = step(r.task, 'authorise_work_order', supervisor('sup-00000001'), {}, r.chain);
-    expect(same.error).toBe('four_eyes_required');
-    const other = step(r.task, 'authorise_work_order', supervisor('sup-00000002'), {}, r.chain);
-    expect(other.ok).toBe(true);
-    expect(other.task.state).toBe('work_order_authorised');
-    expect(other.task.authorisedBy).toBe('sup-00000002');
-    expect(verifyAuditChain(other.chain).valid).toBe(true);
+  it('returns null (not 0) when a metric is undefined', () => {
+    const r = M.evaluatePredictions([{ truth: 'none', predicted: 'none' }], { classes: ['a'], minSupport: 1 });
+    expect(r.overall.perClass.a).toMatchObject({ precision: null, recall: null, f1: null, support: 0 });
   });
-
-  it('reviewers cannot authorise and citizens cannot review', async () => {
-    let { task, chain } = await newTask();
-    let r = step(task, 'claim', reviewer('rev-00000001'), {}, chain);
-    r = step(r.task, 'confirm', reviewer('rev-00000001'), {}, r.chain);
-    expect(step(r.task, 'authorise_work_order', reviewer('rev-00000002'), {}, r.chain).error).toBe('forbidden');
-    expect(step(task, 'claim', { role: 'citizen', ref: 'rep-00000001' }, {}, chain).error).toBe('forbidden');
-    expect(step(task, 'claim', { role: 'system', ref: 'pipeline' }, {}, chain).error).toBe('forbidden');
+  it('is deterministic and reports subgroup and low-quality slices', () => {
+    const d = dataset(7, false);
+    const r1 = M.evaluatePredictions(d);
+    expect(r1).toEqual(M.evaluatePredictions(d));
+    expect(Object.keys(r1.bySlice)).toEqual(expect.arrayContaining(['lighting=night', 'lighting=day', 'weather=rain', 'quality=low', 'quality=ok']));
+    expect(r1.biasFlags).toEqual([]);
   });
-
-  it('only the assigned reviewer can decide', async () => {
-    let { task, chain } = await newTask();
-    const r = step(task, 'claim', reviewer('rev-00000001'), {}, chain);
-    expect(step(r.task, 'confirm', reviewer('rev-00000002'), {}, r.chain).error).toBe('not_assigned_reviewer');
+  it('flags a slice that performs clearly worse (night)', () => {
+    const r = M.evaluatePredictions(dataset(7, true));
+    expect(r.biasFlags.map((f) => f.slice)).toContain('lighting=night');
+    expect(r.biasFlags.find((f) => f.slice === 'lighting=night').gap).toBeGreaterThan(0.1);
   });
-
-  it('correction validates label, location distance and severity', async () => {
-    let { task, chain } = await newTask(LABELS[0]);
-    let r = step(task, 'claim', reviewer('rev-00000001'), {}, chain);
-    const t = r.task;
-    const rv = reviewer('rev-00000001');
-    expect(step(t, 'correct', rv, { correction: {} }, r.chain).error).toBe('empty_correction');
-    expect(step(t, 'correct', rv, { correction: { finalLabel: 'unicorn' } }, r.chain).error).toBe('invalid_label');
-    expect(step(t, 'correct', rv, { correction: { severity: 9 } }, r.chain).error).toBe('invalid_severity');
-    expect(step(t, 'correct', rv, { correction: { location: { lat: 99, lng: 0 } } }, r.chain).error).toBe('invalid_location');
-    expect(step(t, 'correct', rv, { correction: { location: { lat: 13.5, lng: 77.59 } } }, r.chain).error).toBe('correction_too_far');
-    const ok = step(t, 'correct', rv, { correction: { finalLabel: LABELS[1], severity: 4, location: { lat: 12.9717, lng: 77.5947 } }, reason: 'wrong_label' }, r.chain);
-    expect(ok.ok).toBe(true);
-    expect(ok.task.state).toBe('corrected');
-    expect(ok.task.finalLabel).toBe(LABELS[1]);
-    expect(ok.task.severity).toBe(4);
-    expect(ok.task.humanConfirmedBy).toBe('rev-00000001');
+  it('lists thin slices as insufficient instead of drawing conclusions', () => {
+    const r = M.evaluatePredictions([{ truth: 'a', predicted: 'a', subgroup: { lighting: 'dusk' } }], { classes: ['a'] });
+    expect(r.insufficientSupport).toEqual(expect.arrayContaining([{ slice: 'lighting=dusk', n: 1 }]));
+    expect(r.biasFlags).toEqual([]);
   });
-
-  it('reject needs a reason code and the reporter can appeal inside the window', async () => {
-    let { task, chain } = await newTask();
-    let r = step(task, 'claim', reviewer('rev-00000001'), {}, chain);
-    expect(step(r.task, 'reject', reviewer('rev-00000001'), {}, r.chain).error).toBe('reason_required');
-    expect(step(r.task, 'reject', reviewer('rev-00000001'), { reason: 'free text here' }, r.chain).error).toBe('invalid_reason');
-    r = step(r.task, 'reject', reviewer('rev-00000001'), { reason: 'not_a_defect' }, r.chain);
-    expect(r.task.state).toBe('rejected');
-    expect(step(r.task, 'appeal', { role: 'citizen', ref: 'someone-else-1' }, {}, r.chain).error).toBe('not_reporter');
-    const late = applyReviewAction(r.task, 'appeal', { role: 'citizen', ref: 'rep-00000001' }, {}, { now: NOW + 31 * 86400000, chain: r.chain });
-    expect(late.error).toBe('appeal_window_closed');
-    const ap = step(r.task, 'appeal', { role: 'citizen', ref: 'rep-00000001' }, {}, r.chain);
-    expect(ap.task.state).toBe('appealed');
-    // The original reviewer cannot resolve their own decision.
-    const own = step(ap.task, 'resolve_appeal', { role: 'supervisor', ref: 'rev-00000001' }, { outcome: 'overturned' }, ap.chain);
-    expect(own.error).toBe('same_reviewer');
-    expect(step(ap.task, 'resolve_appeal', supervisor('sup-00000001'), { outcome: 'maybe' }, ap.chain).error).toBe('invalid_outcome');
-    expect(step(ap.task, 'resolve_appeal', reviewer('rev-00000002'), { outcome: 'upheld' }, ap.chain).error).toBe('forbidden');
-    const over = step(ap.task, 'resolve_appeal', supervisor('sup-00000001'), { outcome: 'overturned' }, ap.chain);
-    expect(over.task.state).toBe('appeal_overturned');
-    const auth = step(over.task, 'authorise_work_order', supervisor('sup-00000002'), {}, over.chain);
-    expect(auth.ok).toBe(true);
-    const up = step(ap.task, 'resolve_appeal', supervisor('sup-00000001'), { outcome: 'upheld' }, ap.chain);
-    expect(up.task.state).toBe('appeal_upheld');
-    expect(step(up.task, 'authorise_work_order', supervisor('sup-00000002'), {}, up.chain).ok).toBe(false);
-  });
-
-  it('a rejected task cannot be authorised and confirmed tasks cannot be appealed', async () => {
-    let { task, chain } = await newTask();
-    let r = step(task, 'claim', reviewer('rev-00000001'), {}, chain);
-    const conf = step(r.task, 'confirm', reviewer('rev-00000001'), {}, r.chain);
-    expect(step(conf.task, 'appeal', { role: 'citizen', ref: 'rep-00000001' }, {}, conf.chain).error).toBe('invalid_transition');
-  });
-
-  it('escalated tasks can only be picked up by a supervisor', async () => {
-    let { task, chain } = await newTask();
-    const e = step(task, 'escalate', reviewer('rev-00000001'), { reason: 'sla_breach' }, chain);
-    expect(e.task.state).toBe('escalated');
-    expect(e.task.escalationLevel).toBe(1);
-    expect(step(e.task, 'claim', reviewer('rev-00000002'), {}, e.chain).error).toBe('supervisor_required');
-    expect(step(e.task, 'claim', supervisor('sup-00000001'), {}, e.chain).ok).toBe(true);
-  });
-
-  it('rejects unknown actions, prototype keys and bad actors without mutating', async () => {
-    let { task, chain } = await newTask();
-    const before = JSON.stringify(task);
-    for (const a of ['nope', 'constructor', '__proto__', 'toString']) {
-      expect(step(task, a, supervisor('sup-00000001'), {}, chain).ok).toBe(false);
-    }
-    expect(step(task, 'claim', null, {}, chain).error).toBe('invalid_actor');
-    expect(step(task, 'claim', { role: 'root', ref: 'x' }, {}, chain).error).toBe('invalid_actor');
-    expect(JSON.stringify(task)).toBe(before);
-  });
-
-  it('records denials in the audit chain', async () => {
-    let { task, chain } = await newTask();
-    const d = step(task, 'authorise_work_order', supervisor('sup-00000001'), {}, chain);
-    const last = d.chain[d.chain.length - 1];
-    expect(last.outcome).toBe('denied');
-    expect(verifyAuditChain(d.chain).valid).toBe(true);
-  });
-
-  it('a task is frozen', async () => {
-    const { task } = await newTask();
-    expect(Object.isFrozen(task)).toBe(true);
-  });
-});
-
-describe('SLA and escalation', () => {
-  it('computes due time from priority and escalates in steps', async () => {
-    const r = await routed(LABELS[0], 0.95);
-    const due = Date.parse(r.task.dueAt);
-    expect(due).toBeGreaterThan(NOW);
-    expect(checkSla(r.task, NOW).breached).toBe(false);
-    const s1 = checkSla(r.task, due + 60000);
-    expect(s1.breached).toBe(true);
-    expect(s1.level).toBe(1);
-    const s2 = checkSla(r.task, due + DOMAIN_STEP_MS + 60000);
-    expect(s2.level).toBe(2);
-    const sMax = checkSla(r.task, due + 1000 * DOMAIN_STEP_MS);
-    expect(sMax.level).toBe(ESCALATION_LADDER.length);
-    expect(sMax.escalateTo).toBe(ESCALATION_LADDER[ESCALATION_LADDER.length - 1]);
-  });
-
-  it('exactly at the due time is not yet a breach', async () => {
-    const r = await routed(LABELS[0], 0.95);
-    expect(checkSla(r.task, Date.parse(r.task.dueAt)).breached).toBe(false);
-  });
-
-  it('closed tasks have no SLA and sweep lists only new levels, highest first', async () => {
-    const a = (await routed(LABELS[0], 0.95)).task;
-    const b = (await routed(LABELS[0], 0.95, { sub: { submissionId: 'sub-000002' } })).task;
-    const late = Date.parse(a.dueAt) + DOMAIN_STEP_MS * 2 + 1000;
-    const done = { ...b, state: 'rejected' };
-    expect(checkSla(done, late).active).toBe(false);
-    const sweep = sweepEscalations([a, done, { ...a, taskId: 't_other', escalationLevel: 3 }], late);
-    expect(sweep).toHaveLength(1);
-    expect(sweep[0]).toMatchObject({ taskId: a.taskId, level: 3, reason: 'sla_breach' });
-  });
-});
-
-describe('audit chain', () => {
-  const ev = (n) => ({ at: '2026-12-08T10:00:00.000Z', actorRole: 'reviewer', actorRef: `rev-0000000${n}`, action: 'claim', taskId: 't_abc', fromState: 'queued', toState: 'in_review' });
-  it('detects tampering, reordering and truncation of a middle entry', () => {
-    let c = createAuditChain();
-    for (let i = 1; i <= 4; i += 1) c = appendAudit(c, ev(i));
-    expect(verifyAuditChain(c)).toEqual({ valid: true, brokenAt: null });
-    const edited = c.map((e, i) => (i === 1 ? { ...e, actorRef: 'someone-else' } : e));
-    expect(verifyAuditChain(edited)).toEqual({ valid: false, brokenAt: 2 });
-    expect(verifyAuditChain([c[0], c[2], c[3]]).valid).toBe(false);
-    expect(verifyAuditChain([c[1], c[0]]).valid).toBe(false);
-  });
-
-  it('keeps no free text or personal data in events', () => {
-    const c = appendAudit(createAuditChain(), { ...ev(1), actorRef: 'a@b.com', reason: 'my phone is 9876543210', taskId: '<x>' });
-    expect(c[0].actorRef).toBe('unknown');
-    expect(c[0].reason).toBeNull();
-    expect(c[0].taskId).toBeNull();
-    expect(JSON.stringify(c)).not.toContain('9876543210');
-  });
-
-  it('accepts an injected hash function', () => {
-    const h = (s) => `x${s.length}`;
-    const c = appendAudit(createAuditChain(), ev(1), { hash: h });
-    expect(verifyAuditChain(c, { hash: h }).valid).toBe(true);
-    expect(verifyAuditChain(c).valid).toBe(false);
-  });
-
-  it('the digest is stable and sensitive to input', () => {
-    expect(hashHex('abc')).toBe(hashHex('abc'));
-    expect(hashHex('abc')).not.toBe(hashHex('abd'));
-    expect(hashHex('abc')).toHaveLength(28);
+  it('throws on empty input and picks the best class over its own threshold', () => {
+    expect(() => M.evaluatePredictions([])).toThrow(M.TriageError);
+    expect(M.predictWithThresholds({ scores: { x: 0.9, y: 0.95 } }, { x: 0.5, y: 0.99 })).toBe('x');
+    expect(M.predictWithThresholds({ scores: { x: 0.1 } }, { x: 0.5 })).toBe('none');
   });
 });
 
 describe('retention', () => {
-  const rec = (over = {}) => ({
-    id: 'r1',
-    createdAt: '2026-12-01T00:00:00Z',
-    rawMediaStored: true,
-    redactedMediaStored: true,
-    redactionStatus: 'complete',
-    state: 'queued',
-    ...over,
+  const ret = M.DOMAIN.retention;
+  const closed = () => M.applyReview(rec(), { actor: REVIEWER, action: 'dismiss', reason: 'not a defect' }, { now: NOW });
+  const plus = (days) => new Date(Date.parse(NOW) + days * 86400000).toISOString();
+  it('keeps open cases and deletes rejected ones after their short window', () => {
+    expect(M.retentionDecision(rec(), plus(900)).action).toBe('retain');
+    const rj = rec({ quality: { ...GOOD_Q, meanLuma: 3 } });
+    expect(M.retentionDecision(rj, plus(ret.rejectedDays - 1)).action).toBe('retain');
+    expect(M.retentionDecision(rj, plus(ret.rejectedDays + 1)).action).toBe('delete_record_and_media');
   });
-
-  it('deletes raw media once redaction is complete', () => {
-    const { actions } = sweepRetention([rec()], NOW);
-    expect(actions).toContainEqual({ id: 'r1', kind: 'delete_raw_media' });
-    expect(actions.some((a) => a.kind === 'delete_redacted_media')).toBe(false);
+  it('deletes media first, then the record, for closed cases', () => {
+    const c = closed();
+    expect(M.retentionDecision(c, plus(ret.mediaDays - 1)).action).toBe('retain');
+    expect(M.retentionDecision(c, plus(ret.mediaDays + 1)).action).toBe('delete_media_keep_record');
+    expect(M.retentionDecision(c, plus(ret.recordDays + 1)).action).toBe('delete_record_and_media');
   });
-
-  it('deletes stale raw media even if redaction never finished', () => {
-    const young = sweepRetention([rec({ redactionStatus: 'pending', createdAt: '2026-12-07T00:00:00Z' })], NOW);
-    expect(young.actions).toEqual([]);
-    const old = sweepRetention([rec({ redactionStatus: 'failed', createdAt: '2026-11-30T00:00:00Z' })], NOW);
-    expect(old.actions).toContainEqual({ id: 'r1', kind: 'delete_raw_media' });
-  });
-
-  it('keeps redacted media through an open appeal window', () => {
-    const decidedAt = new Date(NOW - 95 * 86400000).toISOString();
-    const r = rec({ createdAt: '2026-06-01T00:00:00Z', decidedAt, state: 'rejected', rawMediaStored: false });
-    expect(sweepRetention([r], NOW).actions.some((a) => a.kind === 'delete_redacted_media')).toBe(true);
-    const fresh = rec({ createdAt: '2026-06-01T00:00:00Z', decidedAt: new Date(NOW - 5 * 86400000).toISOString(), state: 'rejected', rawMediaStored: false });
-    expect(sweepRetention([fresh], NOW).actions).toEqual([]);
-  });
-
-  it('keeps confirmed records longer than unconfirmed ones', () => {
-    const old = new Date(NOW - 400 * 86400000).toISOString();
-    const unconfirmed = sweepRetention([rec({ id: 'u', createdAt: old, rawMediaStored: false, redactedMediaStored: false })], NOW);
-    expect(unconfirmed.actions).toContainEqual({ id: 'u', kind: 'delete_record' });
-    const confirmed = sweepRetention([rec({ id: 'c', createdAt: old, decidedAt: old, state: 'confirmed', rawMediaStored: false, redactedMediaStored: false })], NOW);
-    expect(confirmed.actions.some((a) => a.kind === 'delete_record')).toBe(false);
-  });
-
-  it('legal hold skips everything and bad records are ignored', () => {
-    const r = sweepRetention([rec({ legalHold: true }), null, { id: 5 }, rec({ id: 'x', createdAt: 'garbage' })], NOW);
-    expect(r.actions).toEqual([]);
-    expect(r.skippedHold).toEqual(['r1']);
+  it('respects a legal hold and open appeals', () => {
+    const c = closed(); c.legalHold = true;
+    expect(M.retentionDecision(c, plus(5000))).toMatchObject({ action: 'retain', reason: 'legal_hold' });
+    const a = M.submitAppeal(closed(), { actor: CITIZEN, reasonCode: 'other' }, { now: LATER });
+    expect(M.retentionDecision(a, plus(5000)).reason).toBe('appeal_open');
   });
 });
 
-describe('role-based access and projection', () => {
-  it('has a closed permission table', () => {
-    expect(can('supervisor', 'authorise_work_order')).toBe(true);
-    expect(can('reviewer', 'authorise_work_order')).toBe(false);
-    expect(can('admin', 'view_media')).toBe(false);
-    expect(can('auditor', 'view_media')).toBe(false);
-    expect(can('citizen', 'view_audit')).toBe(false);
-    expect(can('citizen', 'constructor')).toBe(false);
-    expect(can('citizen', '__proto__')).toBe(false);
-    expect(can(undefined, 'submit')).toBe(false);
+describe('explanations and status tracking', () => {
+  it('explains a suggestion with model, thresholds, advisory and limits statements', () => {
+    const e = M.explainRecord(rec());
+    expect(e.lines.map((l) => l.code)).toEqual(expect.arrayContaining(['advisory', 'model', 'suggestion', 'limits']));
+    expect(e.lines.find((l) => l.code === 'model').text).toContain(CARD.version);
+    expect(e.lines.find((l) => l.code === 'suggestion').text).toMatch(/threshold/);
   });
-
-  it('projects different views per role', async () => {
-    const { task } = await routed(LABELS[0], 0.9);
-    expect(projectTask(task, 'citizen', 'other-citizen')).toBeNull();
-    const own = projectTask(task, 'citizen', 'rep-00000001');
-    expect(Object.keys(own).sort()).toEqual(['appealable', 'decidedAt', 'state', 'taskId']);
-    const rev = projectTask(task, 'reviewer', 'rev-00000001');
-    expect(rev.reporterRef).toBeUndefined();
-    expect(rev.redactedMediaRef).toBeDefined();
-    const aud = projectTask(task, 'auditor', 'aud-00000001');
-    expect(aud.redactedMediaRef).toBeUndefined();
-    expect(aud.reporterRef).toBeUndefined();
-    expect(String(aud.location.lat).split('.')[1].length).toBeLessThanOrEqual(3);
-    expect(projectTask(task, 'root', 'x')).toBeNull();
-    expect(projectTask(null, 'reviewer', 'x')).toBeNull();
+  it('explains fallback, rejection, blocking and quality notes', () => {
+    expect(M.explainRecord(rec({}, { inference: null })).lines.map((l) => l.code)).toContain('fallback');
+    expect(M.explainRecord(rec({ quality: { ...GOOD_Q, laplacianVariance: 3 } })).lines.map((l) => l.code)).toContain('reject');
+    expect(M.explainRecord(rec({ media: { evidenceSha256: hash(1), mime: 'image/jpeg', redaction: {} } })).lines.map((l) => l.code)).toContain('blocked');
+    expect(M.explainRecord(rec({ quality: { ...GOOD_Q, meanLuma: 30 } })).lines.map((l) => l.code)).toContain('quality');
   });
-});
-
-describe('evaluation', () => {
-  // Synthetic generator: a toy classifier with a known weakness in low light and rain.
-  function synth(seed) {
-    const rnd = mulberry32(seed);
-    const samples = [];
-    const slices = [
-      { lighting: 'day', weather: 'clear', quality: 'good', hit: 0.95, n: 400 },
-      { lighting: 'low', weather: 'clear', quality: 'good', hit: 0.6, n: 120 },
-      { lighting: 'day', weather: 'rain', quality: 'good', hit: 0.55, n: 120 },
-      { lighting: 'day', weather: 'clear', quality: 'poor', hit: 0.55, n: 5 },
-    ];
-    for (const s of slices) {
-      for (let i = 0; i < s.n; i += 1) {
-        const truth = [...LABELS, 'none'][Math.floor(rnd() * (LABELS.length + 1))];
-        const wrong = [...LABELS, 'none'].filter((l) => l !== truth);
-        const predicted = rnd() < s.hit ? truth : wrong[Math.floor(rnd() * wrong.length)];
-        samples.push({ truth, predicted, slice: { lighting: s.lighting, weather: s.weather, quality: s.quality } });
-      }
-    }
-    return samples;
-  }
-
-  it('computes precision, recall and F1 against hand-counted data', () => {
-    const [a, b] = LABELS;
-    const samples = [
-      { truth: a, predicted: a }, { truth: a, predicted: a }, { truth: a, predicted: b },
-      { truth: b, predicted: b }, { truth: b, predicted: a }, { truth: 'none', predicted: a },
-    ];
-    const r = evaluateDetections(samples, { labels: [a, b] });
-    expect(r.overall.perClass[a]).toMatchObject({ tp: 2, fp: 2, fn: 1, support: 3, precision: 0.5, recall: 0.6667 });
-    expect(r.overall.perClass[b]).toMatchObject({ tp: 1, fp: 1, fn: 1, precision: 0.5, recall: 0.5 });
-    expect(r.overall.accuracy).toBe(0.5);
+  it('mentions appeal and review for decided records', () => {
+    const d = M.applyReview(rec(), { actor: REVIEWER, action: 'dismiss', reason: 'not a defect' }, { now: NOW });
+    expect(M.explainRecord(d).lines.map((l) => l.code)).toEqual(expect.arrayContaining(['review', 'appeal']));
   });
-
-  it('leaves undefined ratios as null instead of inventing zeros', () => {
-    const r = evaluateDetections([{ truth: LABELS[0], predicted: 'none' }], { labels: [LABELS[0], LABELS[1]] });
-    expect(r.overall.perClass[LABELS[1]].precision).toBeNull();
-    expect(r.overall.perClass[LABELS[1]].recall).toBeNull();
-    expect(r.overall.perClass[LABELS[0]].precision).toBeNull();
-    expect(r.overall.perClass[LABELS[0]].recall).toBe(0);
-    expect(evaluateDetections([]).overall.accuracy).toBeNull();
+  it('falls back to English for unsupported locales and says so', () => {
+    expect(M.explainRecord(rec(), 'hi')).toMatchObject({ locale: 'en', localeFallback: true });
+    expect(M.explainRecord(rec(), 'en-IN')).toMatchObject({ locale: 'en', localeFallback: false });
+    expect(M.SUPPORTED_LOCALES).toEqual(['en']);
   });
-
-  it('reports difficult lighting, weather and low-quality slices and flags weak ones', () => {
-    const report = evaluateDetections(synth(2026));
-    expect(Object.keys(report.slices)).toEqual(
-      expect.arrayContaining(['lighting=low', 'weather=rain', 'quality=poor', 'lighting=day']),
-    );
-    expect(report.slices['quality=poor'].insufficient).toBe(true);
-    const check = checkSliceRobustness(report, { maxRecallGap: 0.15 });
-    expect(check.ok).toBe(false);
-    const names = check.failures.map((f) => f.slice);
-    expect(names).toContain('lighting=low');
-    expect(names).toContain('weather=rain');
-    expect(names).toContain('quality=poor');
-    expect(names).not.toContain('lighting=day');
-  });
-
-  it('is deterministic and checks targets', () => {
-    const a = evaluateDetections(synth(5));
-    expect(a).toEqual(evaluateDetections(synth(5)));
-    expect(meetsTargets(a, { macroPrecision: 0.5 }).ok).toBe(true);
-    const bad = meetsTargets(a, { macroPrecision: 0.999, macroF1: 0.999 });
-    expect(bad.ok).toBe(false);
-    expect(bad.failures).toHaveLength(2);
-    expect(meetsTargets({ overall: {} }, { macroF1: 0.1 }).ok).toBe(false);
-  });
-
-  it('ignores malformed samples and rejects non-arrays', () => {
-    const r = evaluateDetections([null, { truth: 1 }, { truth: LABELS[0], predicted: LABELS[0] }]);
-    expect(r.skipped).toBe(2);
-    expect(() => evaluateDetections('x')).toThrow(PipelineError);
+  it('gives a screen-reader friendly timeline', () => {
+    const t = M.statusTimeline(rec());
+    expect(t).toHaveLength(4);
+    expect(t.filter((s) => s.state === 'current')).toHaveLength(1);
+    expect(t.find((s) => s.state === 'current').step).toBe('reviewed');
+    expect(t[0].ariaLabel).toMatch(/^Step 1 of 4/);
+    expect(M.statusTimeline(M.applyReview(rec(), { actor: REVIEWER, action: 'confirm' }, { now: NOW })).find((s) => s.state === 'current').step).toBe('closed');
+    expect(M.statusTimeline(rec({ quality: { ...GOOD_Q, meanLuma: 3 } })).find((s) => s.state === 'current').step).toBe('checked');
   });
 });
 
-describe('messages and accessible summaries', () => {
-  it('has an English message for every label, state, route and severity', () => {
-    for (const l of LABELS) expect(MESSAGES.en[`label_${l}`]).toBeTruthy();
-    for (const s of TASK_STATES) expect(MESSAGES.en[`state_${s}`]).toBeTruthy();
-    for (const r of ['blocked_redaction', 'retake_request', 'manual_triage', 'standard_review', 'priority_review']) {
-      expect(MESSAGES.en[`route_${r}`]).toBeTruthy();
-    }
-    for (let i = 1; i <= 4; i += 1) expect(MESSAGES.en[`severity_${i}`]).toBeTruthy();
-  });
-
-  it('falls back from region to language to English and to the key', () => {
-    const cats = { en: { hello: 'Hello {name}' }, xx: { hello: 'XX {name}' }, 'yy-ZZ': { hello: 'YYZZ' } };
-    expect(translate('hello', 'xx-AB', { name: 'A' }, cats)).toBe('XX A');
-    expect(translate('hello', 'yy-ZZ', {}, cats)).toBe('YYZZ');
-    expect(translate('hello', 'zz', { name: 'B' }, cats)).toBe('Hello B');
-    expect(translate('nope', 'en', {}, cats)).toBe('nope');
-    expect(translate('hello', '../../x', { name: 'C' }, cats)).toBe('Hello C');
-  });
-
-  it('does not let parameters inject markup or placeholders', () => {
-    const cats = { en: { hello: 'Hi {name}' } };
-    expect(translate('hello', 'en', { name: '<b>{x}</b>' }, cats)).toBe('Hi bx/b');
-    expect(translate('hello', 'en', {}, cats)).toBe('Hi {name}');
-  });
-
-  it('builds a plain screen-reader summary with words, not colour or icons', async () => {
-    const { task } = await routed(LABELS[0], 0.95);
-    const text = describeForScreenReader(task);
-    expect(text).toContain(task.taskId);
-    expect(text).toContain('severity');
-    expect(text).toContain('Waiting for a reviewer');
-    expect(text).toContain('must confirm');
-    expect(text).not.toMatch(/[<>]/);
-    const unknown = describeForScreenReader({ ...task, suggestedLabel: null, finalLabel: null });
-    expect(unknown).toContain('not yet identified');
-  });
-
-  it('every shipped message is plain ASCII', () => {
-    for (const v of Object.values(MESSAGES.en)) expect(v).toMatch(/^[\x20-\x7e]+$/);
+describe('module hygiene', () => {
+  const src = readFileSync(new URL('./wasteCollectionVerificationService.js', import.meta.url), 'utf8');
+  it('is ASCII only and has no console, network, storage or eval calls', () => {
+    expect(Array.from(src).every((ch) => ch.charCodeAt(0) < 128)).toBe(true);
+    expect(src).not.toMatch(/console\.|fetch\(|XMLHttpRequest|localStorage|sessionStorage|eval\(|new Function|Math\.random|Date\.now\(|new Date\(\)/);
   });
 });
 
-describe('privacy', () => {
-  it('the routed task carries no reporter text, note or raw media field', async () => {
-    const r = await routed(LABELS[0], 0.9);
-    const json = JSON.stringify(r.task);
-    expect(json).not.toContain('Seen on the way to work');
-    for (const k of ['note', 'bytes', 'base64', 'phone', 'email']) expect(Object.keys(r.task)).not.toContain(k);
+describe('waste rules: reference data and geotag validation', () => {
+  it('validates the reference data', () => {
+    expect(M.validateWasteReference(CTX).ok).toBe(true);
+    expect(M.validateWasteReference({}).errors).toContain('wards_empty');
+    const bad = M.validateWasteReference({ wards: [CTX.wards[0], { ...CTX.wards[0] }, { wardId: 'ward-09', ulbDesk: '', bbox: { minLat: 2, maxLat: 1, minLng: 0, maxLng: 1 } }], collectionPoints: [{ pointId: 'cp-1x', wardId: 'nope', lat: 99, lng: 0 }] });
+    expect(bad.errors).toEqual(expect.arrayContaining(['ward_1_id_invalid', 'ward_2_desk_missing', 'ward_2_bbox_invalid', 'point_0_ward_unknown', 'point_0_location_invalid', 'point_0_desk_missing']));
   });
-
-  it('audit events from the pipeline contain only ids and codes', async () => {
-    const r = await routed(LABELS[0], 0.9);
-    expect(r.chain[0].actorRole).toBe('system');
-    expect(JSON.stringify(r.chain)).not.toContain('rep-00000001');
+  it('accepts a good geotag and picks the nearest registered point', () => {
+    const g = M.validateGeotag({ lat: 12.97001, lng: 77.5925, accuracyM: 8 }, undefined, CTX);
+    expect(g.ward.wardId).toBe('ward-07');
+    expect(g.point.pointId).toBe('cp-0001');
+    expect(g.flags).toEqual([]);
   });
-});
-
-describe('temporal persistence of hotspots', () => {
-  const obs = (pointId, day, label = 'overflow', confidence = 0.8, hour = 8) => ({
-    pointId,
-    observedAt: `2026-12-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00Z`,
-    label,
-    confidence,
+  it('flags missing, inaccurate and out-of-area geotags', () => {
+    expect(M.validateGeotag(null, undefined, CTX).flags).toEqual(['geotag_missing']);
+    expect(M.validateGeotag({ lat: 12.97001, lng: 77.5925, accuracyM: 80 }, undefined, CTX).flags).toContain('geotag_low_accuracy');
+    expect(M.validateGeotag(FAR_LOC, undefined, CTX).flags).toContain('outside_known_wards');
+    const overlap = { ...CTX, wards: [CTX.wards[0], { ...CTX.wards[1], bbox: CTX.wards[0].bbox }] };
+    expect(M.validateGeotag(BASE_LOC, undefined, overlap).flags).toContain('ward_ambiguous');
   });
-
-  it('classifies persistent, recurring and isolated points', () => {
-    const r = analysePersistence(
-      [obs('p1', 1), obs('p1', 3), obs('p1', 5), obs('p2', 2), obs('p2', 6), obs('p3', 4)],
-      { now: NOW },
-    );
-    const by = Object.fromEntries(r.map((x) => [x.pointId, x.classification]));
-    expect(by).toEqual({ p1: 'persistent_hotspot', p2: 'recurring', p3: 'isolated' });
-    expect(r[0].pointId).toBe('p1');
+  it('does not route to a contractor when the named point does not match the geotag', () => {
+    const far = rec({ collectionPointId: 'cp-0002' });
+    expect(far.flags).toContain('geotag_far_from_point');
+    expect(far.routing).toMatchObject({ category: 'urban_local_body', target: 'desk-ulb-07' });
+    expect(rec({ collectionPointId: 'cp-9999' }).flags).toContain('collection_point_unknown');
+    expect(rec({ collectionPointId: 'cp-0001' }).routing).toMatchObject({ category: 'sanitation_contractor', target: 'desk-contractor-a', pointId: 'cp-0001' });
   });
-
-  it('counts a burst of photos on one day once', () => {
-    const burst = Array.from({ length: 10 }, (_, i) => obs('p1', 5, 'overflow', 0.9, i));
-    const r = analysePersistence(burst, { now: NOW });
-    expect(r[0].defectDays).toBe(1);
-    expect(r[0].classification).toBe('isolated');
+  it('routes to the ward ULB desk when no point is nearby, and leaves routing empty outside wards', () => {
+    const r = rec({ location: { lat: 12.965, lng: 77.585, accuracyM: 5 } });
+    expect(r.routing).toMatchObject({ category: 'urban_local_body', target: 'desk-ulb-07', basis: 'ward_default' });
+    expect(r.flags).toContain('no_collection_point_nearby');
+    expect(rec(UNROUTED).routing).toBeNull();
   });
-
-  it('ignores clean photos, weak detections and observations outside the window or in the future', () => {
-    const r = analysePersistence(
-      [obs('p1', 1, 'clean'), obs('p1', 2, 'overflow', 0.3), obs('p1', 3), obs('p1', 4), obs('p1', 20), { ...obs('p1', 5), observedAt: '2026-11-01T00:00:00Z' }],
-      { now: NOW },
-    );
-    expect(r[0].defectDays).toBe(2);
-    expect(r[0].observedDays).toBe(4);
+  it('accepts the collection point extra field but no other unknown field', () => {
+    expect(M.validateSubmission(sub({ collectionPointId: 'cp-0001' }), NOW).ok).toBe(true);
+    expect(M.validateSubmission(sub({ contractorName: 'x' }), NOW).errors).toContain('unknown_field:contractorName');
   });
-
-  it('boundary: exactly the minimum distinct days is a hotspot', () => {
-    const three = analysePersistence([obs('p', 1), obs('p', 2), obs('p', 3)], { now: NOW });
-    const two = analysePersistence([obs('p', 1), obs('p', 2)], { now: NOW });
-    expect(three[0].classification).toBe('persistent_hotspot');
-    expect(two[0].classification).toBe('recurring');
+  it('caps automatic severity and lists the rules', () => {
+    const r = rec({}, { inference: inf([{ class: 'overflow', score: 0.95, areaFraction: 0.35 }, { class: 'scattered_waste', score: 0.9 }]) });
+    expect(r.assessment.severity).toBe(M.DOMAIN.autoSeverityCap);
+    expect(r.assessment.rules.map((x) => x.rule)).toEqual(expect.arrayContaining(['large_affected_area', 'overflow_with_scatter', 'automatic_severity_cap']));
+    expect(rec().assessment.severity).toBe(2);
   });
-
-  it('flags every result for staff validation and survives bad input', () => {
-    expect(analysePersistence([obs('p', 1), null, { pointId: 5 }, { pointId: 'q', observedAt: 'x' }], { now: NOW })[0].needsStaffValidation).toBe(true);
-    expect(() => analysePersistence('x')).toThrow(PipelineError);
+  it('groups reports for the same point and class', () => {
+    const mk = (id, lat) => rec({ submissionId: id, media: { evidenceSha256: hash(id), mime: 'image/jpeg', redaction: { faces: 'done', plates: 'done' } }, location: { lat, lng: 77.5925, accuracyM: 5 } });
+    const cl = M.clusterWasteReports([mk('sub-a-001', 12.97001), mk('sub-b-002', 12.97005), mk('sub-c-003', 12.98001)]);
+    expect(cl.map((x) => x.size).sort()).toEqual([1, 2]);
+    expect(M.wasteGroupKey(rec())).toBe('overflow|cp-0001');
   });
 });
 
-describe('missed-collection evidence', () => {
-  const schedule = { pointId: 'p1', windowStart: '2026-12-07T05:00:00Z', windowEnd: '2026-12-07T09:00:00Z' };
-  const o = (id, at, label, confidence = 0.8, pointId = 'p1') => ({ id, pointId, observedAt: at, label, confidence });
-
-  it('a photo before the window ends is not evidence of a miss', () => {
-    const r = verifyMissedCollection(schedule, [o('a', '2026-12-07T07:00:00Z', 'overflow')]);
-    expect(r.status).toBe('no_evidence');
-    expect(r.ignoredEarlyObservations).toBe(1);
+describe('waste rules: temporal persistence', () => {
+  const mk = (id, capturedAt) => rec({ submissionId: id, capturedAt, media: { evidenceSha256: hash(id), mime: 'image/jpeg', redaction: { faces: 'done', plates: 'done' } } });
+  it('treats one report as a single snapshot', () => {
+    expect(M.temporalAssessment([mk('sub-t-001', '2026-12-08T09:00:00.000Z')])).toMatchObject({ state: 'single_snapshot', positives: 1 });
+    expect(M.temporalAssessment([])).toMatchObject({ state: 'no_evidence' });
   });
-
-  it('a defect photo after the grace period is a candidate for staff', () => {
-    const r = verifyMissedCollection(schedule, [o('a', '2026-12-07T12:00:00Z', 'missed_pickup')]);
-    expect(r.status).toBe('candidate_missed');
-    expect(r.evidenceIds).toEqual(['a']);
-    expect(r.needsStaffValidation).toBe(true);
+  it('needs enough time between reports for persistence', () => {
+    const quick = [mk('sub-t-001', '2026-12-08T09:00:00.000Z'), mk('sub-t-002', '2026-12-08T09:30:00.000Z')];
+    expect(M.temporalAssessment(quick)).toMatchObject({ state: 'single_snapshot', positives: 2, spanHours: 0.5 });
+    const spread = [mk('sub-t-001', '2026-12-07T10:00:00.000Z'), mk('sub-t-002', '2026-12-08T09:00:00.000Z')];
+    expect(M.temporalAssessment(spread)).toMatchObject({ state: 'persistent', positives: 2, spanHours: 23 });
+    expect(M.temporalAssessment([...spread].reverse()).state).toBe('persistent');
   });
-
-  it('the grace period boundary is exact', () => {
-    expect(verifyMissedCollection(schedule, [o('a', '2026-12-07T10:59:59Z', 'overflow')]).status).toBe('no_evidence');
-    expect(verifyMissedCollection(schedule, [o('a', '2026-12-07T11:00:00Z', 'overflow')]).status).toBe('candidate_missed');
+  it('resets after a staff-dismissed (clear) report', () => {
+    const t1 = mk('sub-t-001', '2026-12-07T10:00:00.000Z');
+    const t2 = M.applyReview(mk('sub-t-002', '2026-12-08T09:00:00.000Z'), { actor: REVIEWER, action: 'dismiss', reason: 'bin was empty' }, { now: NOW });
+    expect(M.temporalAssessment([t1, t2])).toMatchObject({ state: 'cleared' });
+    const t3 = mk('sub-t-003', '2026-12-08T09:30:00.000Z');
+    expect(M.temporalAssessment([t1, t2, t3])).toMatchObject({ state: 'single_snapshot', positives: 1 });
   });
-
-  it('a clean photo after the window suggests collection happened; a defect still wins', () => {
-    const clean = o('c', '2026-12-07T12:00:00Z', 'clean');
-    expect(verifyMissedCollection(schedule, [clean]).status).toBe('collection_apparent');
-    expect(verifyMissedCollection(schedule, [clean, o('d', '2026-12-07T15:00:00Z', 'overflow')]).status).toBe('candidate_missed');
-  });
-
-  it('ignores other points and low confidence, and rejects bad schedules', () => {
-    expect(verifyMissedCollection(schedule, [o('a', '2026-12-07T12:00:00Z', 'overflow', 0.8, 'other')]).status).toBe('no_evidence');
-    expect(verifyMissedCollection(schedule, [o('a', '2026-12-07T12:00:00Z', 'overflow', 0.2)]).status).toBe('no_evidence');
-    expect(verifyMissedCollection({ ...schedule, windowEnd: schedule.windowStart }, []).status).toBe('invalid_schedule');
-    expect(verifyMissedCollection(null, []).status).toBe('invalid_schedule');
-    expect(verifyMissedCollection(schedule, 'x').status).toBe('no_evidence');
+  it('ignores rejected and blocked reports', () => {
+    const bad = rec({ submissionId: 'sub-t-009', quality: { ...GOOD_Q, meanLuma: 3 } });
+    expect(M.temporalAssessment([bad])).toMatchObject({ state: 'no_evidence' });
   });
 });
 
-describe('ward and contractor routing', () => {
-  const rules = { w1: { inspectorTeam: 'team-a', contractorId: 'ctr-1' }, w2: { inspectorTeam: 'team-b' }, bad: { contractorId: 'x' } };
-
-  it('routes known wards and falls back to manual assignment', () => {
-    expect(routeInspection('w1', rules)).toMatchObject({ status: 'routed', inspectorTeam: 'team-a', contractorId: 'ctr-1' });
-    expect(routeInspection('w2', rules).contractorId).toBeNull();
-    for (const w of ['nope', 'bad', 'constructor', '__proto__', null, 5]) {
-      expect(routeInspection(w, rules).status).toBe('manual_assignment');
-    }
-    expect(routeInspection('w1', null).status).toBe('manual_assignment');
+describe('waste rules: timers, escalation and penalty gate', () => {
+  const plus = (h) => new Date(Date.parse(NOW) + h * 3600000).toISOString();
+  const confirmed = (over = {}) => M.applyReview(rec(over), { actor: REVIEWER, action: 'confirm' }, { now: NOW });
+  it('does not start the timer before staff validation', () => {
+    expect(M.slaStatus(rec(), plus(500))).toMatchObject({ state: 'not_started', reason: 'awaiting_staff_validation' });
   });
-
-  it('refineDecision adds routing and flags an unrouted ward', async () => {
-    const deps = { now: NOW, adapter: fakeAdapter([{ label: 'overflow', confidence: 0.9 }]), wardRules: rules };
-    const ok = await processSubmission(rawSubmission(), goodMetrics(), { ...deps, wardId: 'w1' });
-    expect(ok.decision.inspection.inspectorTeam).toBe('team-a');
-    const no = await processSubmission(rawSubmission(), goodMetrics(), { ...deps, wardId: 'zzz' });
-    expect(no.decision.reasons).toContain('ward_unrouted');
-    expect(no.task).not.toBeNull();
+  it('moves through within, due soon and escalation levels', () => {
+    const c = confirmed();
+    expect(M.slaStatus(c, plus(10))).toMatchObject({ state: 'within', level: 0 });
+    expect(M.slaStatus(c, plus(20))).toMatchObject({ state: 'due_soon', level: 0 });
+    expect(M.slaStatus(c, plus(30))).toMatchObject({ state: 'overdue', level: 1, levelName: 'contractor_supervisor', hoursOverdue: 6 });
+    expect(M.slaStatus(c, plus(50))).toMatchObject({ level: 2, levelName: 'ulb_ward_officer' });
+    expect(M.slaStatus(c, plus(100))).toMatchObject({ level: 3, levelName: 'ulb_head' });
   });
-});
-
-describe('contractor penalty guard', () => {
-  const task = { state: 'confirmed', humanConfirmedBy: 'rev-00000001', contractorId: 'ctr-1', contractorReplyRecorded: true };
-  const hist = (n, over = {}) =>
-    Array.from({ length: n }, (_, i) => ({ contractorId: 'ctr-1', validatedByStaff: true, validatedAt: new Date(NOW - (i + 1) * 86400000).toISOString(), ...over }));
-  const sup = { role: 'supervisor', ref: 'sup-00000001' };
-
-  it('permits only a referral, never a penalty decision', () => {
-    const r = penaltyReferralEligibility(task, hist(3), sup, { now: NOW });
-    expect(r.referralPermitted).toBe(true);
-    expect(r.penaltyDecision).toBe('not_automated');
+  it('uses the class from the staff decision, not the model suggestion', () => {
+    const c = M.applyReview(rec(), { actor: REVIEWER, action: 'correct', corrections: { class: 'scattered_waste' }, reason: 'only scattered litter' }, { now: NOW });
+    expect(M.slaStatus(c, plus(30)).state).toBe('within');
   });
-
-  it.each([
-    ['unvalidated task', { ...task, state: 'queued' }, hist(3), sup, 'staff_validation_missing'],
-    ['no human confirmer', { ...task, humanConfirmedBy: null }, hist(3), sup, 'staff_validation_missing'],
-    ['reviewer actor', task, hist(3), { role: 'reviewer', ref: 'rev-00000002' }, 'supervisor_required'],
-    ['two incidents', task, hist(2), sup, 'not_enough_validated_incidents'],
-    ['unvalidated history', task, hist(5, { validatedByStaff: false }), sup, 'not_enough_validated_incidents'],
-    ['stale history', task, hist(5, { validatedAt: new Date(NOW - 90 * 86400000).toISOString() }), sup, 'not_enough_validated_incidents'],
-    ['other contractor', task, hist(5, { contractorId: 'ctr-2' }), sup, 'not_enough_validated_incidents'],
-    ['no contractor reply', { ...task, contractorReplyRecorded: false }, hist(3), sup, 'contractor_reply_missing'],
-  ])('denies: %s', (_n, t, h, a, reason) => {
-    const r = penaltyReferralEligibility(t, h, a, { now: NOW });
-    expect(r.referralPermitted).toBe(false);
-    expect(r.reasons).toContain(reason);
+  it('lets a case reach penalty review only with staff validation, persistence and an overdue timer', () => {
+    const spread = [rec({ submissionId: 'sub-p-001', capturedAt: '2026-12-07T10:00:00.000Z' }), rec({ submissionId: 'sub-p-002', capturedAt: '2026-12-08T09:00:00.000Z' })];
+    const persistent = M.temporalAssessment(spread);
+    const c = confirmed();
+    const g = M.penaltyReviewGate(c, persistent, plus(30));
+    expect(g).toMatchObject({ eligibleForPenaltyReview: true, penaltyIssued: false });
+    expect(M.penaltyReviewGate(rec(), persistent, plus(30)).reasons).toContain('staff_validation_missing');
+    expect(M.penaltyReviewGate(c, M.temporalAssessment([spread[0]]), plus(30)).reasons).toContain('not_persistent');
+    expect(M.penaltyReviewGate(c, persistent, plus(5)).reasons).toContain('timer_not_overdue');
+    const ulb = M.applyReview(rec({ location: { lat: 12.965, lng: 77.585, accuracyM: 5 } }), { actor: REVIEWER, action: 'confirm' }, { now: NOW });
+    expect(M.penaltyReviewGate(ulb, persistent, plus(30)).reasons).toContain('no_registered_contractor');
   });
-
-  it('handles null input', () => {
-    expect(penaltyReferralEligibility(null, null, null).referralPermitted).toBe(false);
+  it('builds an escalation dashboard worst first', () => {
+    const a = confirmed();
+    const b = M.applyReview(rec({ submissionId: 'sub-d-002', location: { lat: 12.98001, lng: 77.6, accuracyM: 5 } }), { actor: REVIEWER, action: 'confirm' }, { now: plus(20) });
+    const pending = rec({ submissionId: 'sub-d-003' });
+    const d = M.buildEscalationDashboard([a, b, pending], plus(60));
+    expect(d.total).toBe(2);
+    expect(d.byLevel).toMatchObject({ 3: 0, 2: 1, 1: 1 });
+    expect(d.overdue.map((x) => x.recordId)).toEqual([a.recordId, b.recordId]);
+    expect(d.byDesk['desk-contractor-a']).toEqual({ open: 1, overdue: 1 });
+    expect(M.buildEscalationDashboard([], NOW)).toEqual({ total: 0, byLevel: { 0: 0, 1: 0, 2: 0, 3: 0 }, byDesk: {}, overdue: [] });
+  });
+  it('keeps only redacted media unless the law requires the original', () => {
+    expect(M.storagePlan(rec())).toMatchObject({ store: 'redacted_only' });
+    expect(M.storagePlan(rec(), { legalRetentionRequired: true })).toMatchObject({ store: 'redacted_and_original', accessRole: 'supervisor' });
+    const held = rec(); held.legalHold = true;
+    expect(M.storagePlan(held).store).toBe('redacted_and_original');
   });
 });
