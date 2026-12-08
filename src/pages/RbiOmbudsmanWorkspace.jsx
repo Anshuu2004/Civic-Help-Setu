@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import '../rbiOmbudsman.css';
 import {
   Landmark,
   Plus,
@@ -138,7 +139,7 @@ ${c.incidentDetails || 'None recorded'}
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="rbi-workspace">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Workspace Title & Actions Header */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
