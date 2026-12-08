@@ -1,6 +1,6 @@
 # Public-building accessibility audit from guided walkthroughs (#2731)
 
-Module: `src/services/accessibilityAuditService.js`. Tests: `src/services/accessibilityAuditService.test.js`.
+Module: `src/services/buildingAccessibilityWalkthroughService.js`. Tests: `src/services/buildingAccessibilityWalkthroughService.test.js`.
 
 A pure, dependency-free core for a guided audit of entrances, ramps, lifts, accessible toilets and tactile paths. A structured checklist captures measured dimensions and documented exceptions. Computer-vision output is only a proposed observation that an auditor confirms or rejects. The module evaluates the checklist against a versioned standards pack, requires auditor sign-off and exports a remediation report as plain text or accessible HTML. It has no storage, network access or UI and nothing imports it yet.
 

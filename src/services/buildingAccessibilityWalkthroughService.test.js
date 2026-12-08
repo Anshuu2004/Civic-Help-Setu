@@ -21,7 +21,7 @@ import {
   resolveStandard,
   stableHash,
   validateAnswer,
-} from './accessibilityAuditService';
+} from './buildingAccessibilityWalkthroughService';
 
 // SYNTHETIC fixtures only. The pack and all measurements are invented for tests.
 const NOW = '2026-12-08T10:00:00.000Z';
