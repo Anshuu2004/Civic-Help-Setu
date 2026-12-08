@@ -79,6 +79,7 @@ npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page publi
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
 npx vitest run src/services/evidenceVaultService.test.js        # secure evidence vault, grants and derivatives tests (#2830)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
+npx vitest run src/services/semanticDuplicateGrievanceService.test.js # cross-channel duplicate grievance detection tests (#2733)
 npx vitest run src/services/mapChangeProposalService.test.js    # civic map change proposals, review and audit tests (#2823)
 npx vitest run src/services/floodDepthEstimationService.test.js    # flood-depth estimation from calibrated imagery tests (#2728)
 npx vitest run src/services/citizenDecisionExplanationService.test.js # decision explanation and contestability tests (#2828)
