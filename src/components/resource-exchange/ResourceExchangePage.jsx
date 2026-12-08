@@ -23,7 +23,7 @@ const ResourceExchangePage = () => {
   const { t } = useLanguage();
   const { user } = useAuth();
   const { toast } = useToast() || {};
-  const { data, loading, error, refetch, hasMore } = useResourceExchange('listings');
+  const { data, loading, error, refetch } = useResourceExchange('listings');
   const listings = data?.listings || [];
   const [filterCategory, setFilterCategory] = useState('');
   const [filterState, setFilterState] = useState('');
@@ -105,7 +105,7 @@ const ResourceExchangePage = () => {
   const handleCreateRequest = async (e) => {
     e.preventDefault();
     if (!canRequest) {
-      useToast()(('error', t('errors.permission_denied')));
+      toast?.error(t('errors.permission_denied'));
       return;
     }
     if (!newRequest.listingId) {
