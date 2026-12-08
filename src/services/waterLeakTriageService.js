@@ -1,1448 +1,1215 @@
 /**
- * Water-leak and pipeline-break visual triage pipeline (#2740): visible leaks, street
- * flooding and damaged public taps from citizen photos, combined with an uncertain
- * location, an asset registry and recent weather.
+ * Water-leak and pipeline-break visual triage (#2720): pipe leak, street flooding and
+ * damaged public tap suggestions from citizen media, combined with a ward asset map,
+ * a caller-supplied weather observation and the citizen's location, with a clear
+ * separation between a model suggestion and a confirmed incident, an offline
+ * submission queue and operator correction.
  *
- * A pure, dependency-free library, split into stages that mirror the issue:
- *   ingestion      validateSubmission, sanitizeNote          (minimised, no raw media)
- *   preprocessing  assessQuality                             (verdict over OpenCV metrics)
- *   inference      runInference, normalizeModelOutput        (replaceable adapter, fallback)
- *   policy         decideRoute, severityFor                  (deterministic, advisory)
- *   duplicates     clusterReports, locateAssets, isRainDriven, correctGeotag
- *   human review   createReviewTask, applyReviewAction       (confirm, correct, escalate, appeal)
- *   notification   describeForScreenReader, translate        (message keys only)
- *   governance     appendAudit, sweepRetention, projectTask, can
- *   evaluation     evaluateDetections, checkSliceRobustness
+ * What this module is: the deterministic core between an upload/inference step and an
+ * operator review queue. It validates and minimises a submission, gates on image
+ * quality and privacy redaction, calibrates and thresholds model output, applies
+ * asset-map, weather, location-uncertainty and severity rules, groups duplicates,
+ * keeps a hash-chained audit trail and supports operator override and appeal.
  *
- * Nothing here decodes an image, loads a model, stores data or sends a message. The OpenCV
- * worker supplies quality metrics, the model supplies detections through an adapter, and
- * storage and notification are the caller's. Model output is only a suggestion: no code
- * path creates a work order, penalty, eligibility denial or emergency action without a
- * human confirmation recorded in the audit chain.
+ * What it is not: it contains no image processing and no model. OpenCV preprocessing
+ * and the classifier/segmenter run outside and hand their outputs in. A "suspected
+ * major leak" is a queue priority for operators, never a confirmed incident and never
+ * a basis for an emergency or enforcement action by itself.
+ *
+ * Wiring to the app (routes, offline storage, queue UI) is a follow-up; this file is
+ * not imported by any existing page.
  */
 
-const DOMAIN = Object.freeze({
-  id: 'water-leak-triage',
-  labels: Object.freeze(['visible_leak', 'street_flooding', 'damaged_tap']),
-  nonDefect: Object.freeze([]),
-  // Severities and SLA hours are placeholder policy values for the water utility.
+export const MODULE_VERSION = '1.0.0';
+
+export const DOMAIN = Object.freeze({
+  id: 'water_leak',
+  issue: 2720,
+  rulesetVersion: 'water-leak-rules-1',
   classes: Object.freeze({
-    visible_leak: Object.freeze({ baseSeverity: 3, safetyCritical: false }),
-    street_flooding: Object.freeze({ baseSeverity: 3, safetyCritical: false }),
-    damaged_tap: Object.freeze({ baseSeverity: 2, safetyCritical: false }),
+    pipe_leak: Object.freeze({ label: 'Visible pipe leak', threshold: 0.6 }),
+    street_flooding: Object.freeze({ label: 'Street flooding', threshold: 0.6 }),
+    damaged_tap: Object.freeze({ label: 'Damaged public tap', threshold: 0.55 }),
   }),
-  slaHours: Object.freeze({ 1: 4, 2: 24, 3: 72, 4: 168 }),
-  escalationStepHours: 12,
-  escalationLadder: Object.freeze(['junction_engineer', 'divisional_engineer', 'chief_engineer_water']),
-  messages: Object.freeze({
-    label_visible_leak: 'visible water leak',
-    label_street_flooding: 'street flooding',
-    label_damaged_tap: 'damaged public tap',
-  }),
+  extraSubmissionKeys: Object.freeze([]),
+  // Placeholders to be set by the owning utility after legal review.
+  retention: Object.freeze({ rejectedDays: 7, mediaDays: 90, recordDays: 730 }),
+  snapRadiusM: 30,
+  maxAccuracyM: 100,
+  uncertainAccuracyM: 25,
+  heavyRainMmPerHour: 5,
+  weatherMaxAgeHours: 3,
+  duplicateRadiusM: 30,
+  autoSeverityCap: 3,
 });
 
-const ALL_LABELS = DOMAIN.labels;
-export const LABELS = DOMAIN.labels;
-export const SLA_HOURS = DOMAIN.slaHours;
-export const ESCALATION_LADDER = DOMAIN.escalationLadder;
+export const OFFLINE_LIMITS = Object.freeze({ maxItems: 50, maxAgeHours: 48, maxAttempts: 5 });
 
-// ---------------------------------------------------------------------------
-// Shared pipeline core (ingestion validation, quality gate, model adapter with
-// offline fallback, calibration, deterministic policy/routing, duplicate
-// clustering, human-review state machine with appeal, SLA escalation,
-// hash-chained audit, retention, role projection, evaluation, i18n helpers).
-// ---------------------------------------------------------------------------
-
-const MS_HOUR = 3600000;
-const MS_DAY = 86400000;
-const EARTH_RADIUS_M = 6371000;
-const RAD = Math.PI / 180;
+/* ====================================================================
+ * Shared triage core (identical in each vision-triage module; the domain
+ * section above and below it is what differs).
+ *
+ * Everything here is pure and deterministic: callers pass `now`, an audit log
+ * and (optionally) an inference result. Nothing reads a clock, a network or a
+ * file. Image pixels never reach this module: an OpenCV step outside it supplies
+ * quality metrics and the redaction status, and a replaceable model supplies
+ * predictions.
+ * ==================================================================== */
 
 export const SCHEMA_VERSION = 1;
-export const POLICY_VERSION = '2026-12-08.1';
+export const SEVERITY_LABELS = Object.freeze({ 1: 'low', 2: 'moderate', 3: 'high', 4: 'critical' });
 
-export const ROLES = Object.freeze(['citizen', 'reviewer', 'supervisor', 'auditor', 'admin', 'system']);
-
-// Role-based access. Note that no role can authorise work from model output alone, and
-// admin and auditor cannot see media.
-const PERMISSIONS = Object.freeze({
-  submit: ['citizen'],
-  view_own: ['citizen'],
-  appeal: ['citizen'],
-  claim: ['reviewer', 'supervisor'],
-  review: ['reviewer', 'supervisor'],
-  escalate: ['reviewer', 'supervisor'],
-  resolve_appeal: ['supervisor'],
-  authorise_work_order: ['supervisor'],
-  view_media: ['reviewer', 'supervisor'],
-  view_audit: ['auditor', 'admin'],
-  configure: ['admin'],
-  purge: ['admin'],
-});
-
-export function can(role, action) {
-  if (typeof role !== 'string' || typeof action !== 'string') return false;
-  if (!Object.hasOwn(PERMISSIONS, action)) return false;
-  return PERMISSIONS[action].includes(role);
-}
-
-// Placeholder policy values. They are deterministic defaults for the engine and its tests;
-// the operating department must set and sign off real values after evaluating a real model.
-export const DEFAULT_THRESHOLDS = Object.freeze({
-  highConfidence: 0.85,
-  reviewConfidence: 0.5,
-  difficultConditionMargin: 0.05,
-  maxLocationAccuracyM: 100,
-  quality: Object.freeze({
-    minBlurVariance: 60,
-    minMeanLuma: 45,
-    maxMeanLuma: 215,
-    maxClippedFraction: 0.4,
-    minShortSidePx: 480,
-    minScore: 0.4,
-    conditionScore: 0.5,
-  }),
-});
-
-export const DEFAULT_RETENTION = Object.freeze({
-  rawMediaDays: 7,
-  redactedMediaDays: 90,
-  unconfirmedRecordDays: 180,
-  confirmedRecordDays: 730,
-  appealWindowDays: 30,
-  auditDays: 1825,
-});
-
-export const REASON_CODES = Object.freeze([
-  'duplicate',
-  'not_a_defect',
-  'unclear_media',
-  'out_of_jurisdiction',
-  'wrong_label',
-  'wrong_location',
-  'wrong_severity',
-  'safety_concern',
-  'redaction_issue',
-  'sla_breach',
-  'appeal_upheld',
-  'appeal_overturned',
-  'other_see_ticket',
-]);
-
-export class PipelineError extends Error {
-  constructor(code, message) {
-    super(message || code);
-    this.name = 'PipelineError';
+export class TriageError extends Error {
+  constructor(message, code = 'invalid_input') {
+    super(message);
+    this.name = 'TriageError';
     this.code = code;
   }
 }
 
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
-
+const RAD = Math.PI / 180;
+const EARTH_RADIUS_M = 6371000;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const round = (v, dp) => {
-  const f = 10 ** dp;
-  return Math.round(v * f) / f;
-};
+const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-function toMs(value) {
-  if (value instanceof Date) return value.getTime();
-  if (isNum(value)) return value;
-  if (typeof value === 'string') return Date.parse(value);
-  return NaN;
+export function toMs(now) {
+  const ms = now instanceof Date ? now.getTime() : typeof now === 'string' ? Date.parse(now) : now;
+  if (!isNum(ms)) throw new TriageError('A valid `now` time is required.', 'invalid_time');
+  return ms;
 }
-
-const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+const iso = (ms) => new Date(ms).toISOString();
 
 export function haversineMeters(lat1, lng1, lat2, lng2) {
   const dLat = (lat2 - lat1) * RAD;
   const dLng = (lng2 - lng1) * RAD;
-  const a =
-    Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-function validLatLng(loc) {
-  return (
-    loc !== null &&
-    typeof loc === 'object' &&
-    isNum(loc.lat) &&
-    isNum(loc.lng) &&
-    loc.lat >= -90 &&
-    loc.lat <= 90 &&
-    loc.lng >= -180 &&
-    loc.lng <= 180
-  );
+/* ----------------------------------------------------------------- hashing */
+
+const K256 = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+function utf8Bytes(text) {
+  const out = [];
+  for (const ch of String(text)) {
+    let c = ch.codePointAt(0);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
 }
 
-function stableStringify(value) {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  const keys = Object.keys(value).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
-}
-
-/**
- * Deterministic 106-bit non-cryptographic digest (two cyrb53 lanes). It gives tamper
- * evidence inside a process and test determinism only. A deployment must inject a SHA-256
- * implementation through the `hash` option of the audit functions.
- */
-export function hashHex(input) {
-  const str = String(input);
-  const lane = (seed) => {
-    let h1 = 0xdeadbeef ^ seed;
-    let h2 = 0x41c6ce57 ^ seed;
-    for (let i = 0; i < str.length; i += 1) {
-      const ch = str.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
+/** SHA-256 of a string (UTF-8), lowercase hex. Pure JS so it also runs in tests and workers. */
+export function sha256Hex(text) {
+  const bytes = utf8Bytes(text);
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  const hi = Math.floor(bitLen / 2 ** 32);
+  const lo = bitLen >>> 0;
+  bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const w = new Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < bytes.length; off += 64) {
+    for (let i = 0; i < 16; i += 1) {
+      w[i] = ((bytes[off + 4 * i] << 24) | (bytes[off + 4 * i + 1] << 16) | (bytes[off + 4 * i + 2] << 8) | bytes[off + 4 * i + 3]) >>> 0;
     }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
-  };
-  return lane(0) + lane(7919);
+    for (let i = 16; i < 64; i += 1) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i += 1) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (hh + S1 + ch + K256[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+  }
+  return h.map((x) => x.toString(16).padStart(8, '0')).join('');
 }
 
-// ---------------------------------------------------------------------------
-// 1. Ingestion: validation and data minimisation
-// ---------------------------------------------------------------------------
-
-const ALLOWED_MIME = Object.freeze({
-  'image/jpeg': 'image',
-  'image/png': 'image',
-  'image/webp': 'image',
-  'video/mp4': 'video',
-});
-
-// Fields that must never arrive in a submission: raw bytes, biometrics, direct identifiers.
-const FORBIDDEN_KEYS = Object.freeze([
-  'bytes',
-  'base64',
-  'dataUrl',
-  'blob',
-  'rawMedia',
-  'pixels',
-  'embedding',
-  'faceEmbedding',
-  'biometric',
-  'plateText',
-  'plateNumber',
-  'name',
-  'phone',
-  'email',
-  'aadhaar',
-]);
-
-const MAX_BYTES = 25 * 1024 * 1024;
-const MAX_VIDEO_SECONDS = 30;
-const MAX_NOTE = 500;
-const MAX_AGE_MS = 30 * MS_DAY;
-const MAX_FUTURE_MS = 5 * 60 * 1000;
-const REDACTION_STATES = Object.freeze(['complete', 'not_required', 'pending', 'failed']);
-
-export function sanitizeNote(text) {
-  if (typeof text !== 'string') return '';
-  const printable = Array.from(text, (ch) => {
-    const code = ch.charCodeAt(0);
-    return code < 32 || code === 127 || ch === '<' || ch === '>' || ch === '`' ? ' ' : ch;
-  }).join('');
-  return printable
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[removed]')
-    .replace(/\+?\d[\d\s().-]{5,}\d/g, '[removed]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_NOTE);
+/** JSON with sorted keys, so a hash does not depend on property order. */
+export function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value === undefined ? null : value);
 }
+
+/* ------------------------------------------------------------- privacy gate */
+
+const IDENTITY_KEY = /(face|plate|licen[sc]e|biometric|embedding|identity|person|people|aadhaar|passport|phone|mobile|email|fullname|reportername|username|ssn|fingerprint|gait)/i;
+const OPAQUE_ID = /^[A-Za-z0-9_-]{6,64}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/** Free text is capped and stripped of anything that looks like contact data. */
+export function sanitizeNote(text, max = 280) {
+  if (text === undefined || text === null) return '';
+  if (typeof text !== 'string') throw new TriageError('note must be text.', 'invalid_note');
+  let out = Array.from(text, (ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? ' ' : ch)).join('');
+  out = out.replace(/[<>]/g, '');
+  out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[removed]');
+  out = out.replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[removed]');
+  return out.replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+const MAGIC = [
+  { mime: 'image/jpeg', ext: 'jpg', kind: 'photo', test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { mime: 'image/png', ext: 'png', kind: 'photo', test: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
+  { mime: 'image/webp', ext: 'webp', kind: 'photo', test: (b) => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50 },
+  { mime: 'video/mp4', ext: 'mp4', kind: 'video', test: (b) => b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70 },
+];
+export const UPLOAD_LIMITS = Object.freeze({ photoBytes: 10 * 1024 * 1024, videoBytes: 50 * 1024 * 1024 });
 
 /**
- * Validates one citizen submission and returns only the minimised fields the pipeline
- * keeps. It never sees pixel data: the media itself is handled by the storage layer and
- * is referred to by `redactedMediaRef`, an opaque id of the already-redacted copy.
+ * Safe upload check: the declared type must match the file signature (first 12
+ * bytes), size is capped, and the stored name is derived from the content hash,
+ * never from the client file name.
  */
-export function validateSubmission(input, { now = Date.now() } = {}) {
+export function validateUpload(file) {
   const errors = [];
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-    return { ok: false, errors: ['payload_not_object'], value: null };
+  if (!file || typeof file !== 'object') return { ok: false, errors: ['upload_missing'] };
+  const head = Array.isArray(file.headBytes) || file.headBytes instanceof Uint8Array ? Array.from(file.headBytes) : null;
+  if (!head || head.length < 12 || !head.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) errors.push('signature_missing');
+  const kindInfo = head && head.length >= 12 ? MAGIC.find((m) => m.test(head)) : null;
+  if (head && !kindInfo) errors.push('unsupported_file_type');
+  if (kindInfo && file.declaredMime !== kindInfo.mime) errors.push('mime_mismatch');
+  if (!isNum(file.sizeBytes) || file.sizeBytes <= 0) errors.push('size_invalid');
+  else if (kindInfo) {
+    const limit = kindInfo.kind === 'video' ? UPLOAD_LIMITS.videoBytes : UPLOAD_LIMITS.photoBytes;
+    if (file.sizeBytes > limit) errors.push('file_too_large');
   }
-  for (const key of FORBIDDEN_KEYS) {
-    if (Object.hasOwn(input, key)) errors.push(`forbidden_field:${key}`);
-  }
-  const nowMs = toMs(now);
-
-  const idOk = (v, min) => typeof v === 'string' && new RegExp(`^[A-Za-z0-9_-]{${min},64}$`).test(v);
-  if (!idOk(input.submissionId, 6)) errors.push('invalid_submissionId');
-  if (!idOk(input.reporterRef, 8) || /^\d{10,}$/.test(input.reporterRef || '')) {
-    errors.push('invalid_reporterRef');
-  }
-  if (!idOk(input.redactedMediaRef, 6)) errors.push('invalid_redactedMediaRef');
-
-  const kind = typeof input.mimeType === 'string' && Object.hasOwn(ALLOWED_MIME, input.mimeType)
-    ? ALLOWED_MIME[input.mimeType]
-    : null;
-  if (!kind) errors.push('invalid_mimeType');
-  if (!Number.isInteger(input.byteSize) || input.byteSize < 1 || input.byteSize > MAX_BYTES) {
-    errors.push('invalid_byteSize');
-  }
-  for (const dim of ['widthPx', 'heightPx']) {
-    if (!Number.isInteger(input[dim]) || input[dim] < 1 || input[dim] > 20000) {
-      errors.push(`invalid_${dim}`);
-    }
-  }
-  let durationSec = null;
-  if (kind === 'video') {
-    if (!isNum(input.durationSec) || input.durationSec <= 0 || input.durationSec > MAX_VIDEO_SECONDS) {
-      errors.push('invalid_durationSec');
-    } else {
-      durationSec = round(input.durationSec, 1);
-    }
-  }
-
-  let capturedAt = null;
-  if (typeof input.capturedAt !== 'string' || !ISO_UTC.test(input.capturedAt)) {
-    errors.push('invalid_capturedAt');
-  } else {
-    const t = Date.parse(input.capturedAt);
-    if (!Number.isFinite(t) || t > nowMs + MAX_FUTURE_MS || t < nowMs - MAX_AGE_MS) {
-      errors.push('capturedAt_out_of_range');
-    } else {
-      capturedAt = new Date(t).toISOString();
-    }
-  }
-
-  const loc = input.location;
-  let location = null;
-  if (!validLatLng(loc) || !isNum(loc.accuracyM) || loc.accuracyM < 0 || loc.accuracyM > 10000) {
-    errors.push('invalid_location');
-  } else {
-    // 5 decimal places is about 1 m, which is the most the pipeline needs.
-    location = { lat: round(loc.lat, 5), lng: round(loc.lng, 5), accuracyM: round(loc.accuracyM, 1) };
-  }
-
-  if (typeof input.locale !== 'string' || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(input.locale)) {
-    errors.push('invalid_locale');
-  }
-  if (input.consent !== true) errors.push('consent_required');
-
-  const red = input.redaction;
-  let redaction = null;
-  if (
-    red === null ||
-    typeof red !== 'object' ||
-    !REDACTION_STATES.includes(red.status) ||
-    !Number.isInteger(red.facesDetected) ||
-    !Number.isInteger(red.platesDetected) ||
-    red.facesDetected < 0 ||
-    red.platesDetected < 0
-  ) {
-    errors.push('invalid_redaction');
-  } else {
-    redaction = {
-      status: red.status,
-      facesDetected: red.facesDetected,
-      platesDetected: red.platesDetected,
-    };
-  }
-
-  if (errors.length) return { ok: false, errors: [...new Set(errors)].sort(), value: null };
-  return {
-    ok: true,
-    errors: [],
-    value: Object.freeze({
-      schemaVersion: SCHEMA_VERSION,
-      submissionId: input.submissionId,
-      reporterRef: input.reporterRef,
-      redactedMediaRef: input.redactedMediaRef,
-      mediaKind: kind,
-      mimeType: input.mimeType,
-      byteSize: input.byteSize,
-      widthPx: input.widthPx,
-      heightPx: input.heightPx,
-      durationSec,
-      capturedAt,
-      location,
-      locale: input.locale,
-      note: sanitizeNote(input.note),
-      redaction,
-      consent: true,
-    }),
-  };
+  if (!HEX64.test(String(file.sha256 || ''))) errors.push('hash_invalid');
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, errors: [], mime: kindInfo.mime, kind: kindInfo.kind, storageName: `${file.sha256.slice(0, 32)}.${kindInfo.ext}` };
 }
 
-/** Media may be shown to reviewers or sent to a model only after redaction is done. */
-export function isMediaReviewable(submission) {
-  const status = submission && submission.redaction && submission.redaction.status;
-  return status === 'complete' || status === 'not_required';
-}
+/* --------------------------------------------------------------- audit log */
 
-// ---------------------------------------------------------------------------
-// 2. Preprocessing: quality gate over metrics produced by the OpenCV worker
-// ---------------------------------------------------------------------------
+const AUDIT_DETAIL_KEY = /^[a-z][a-zA-Z0-9_]{0,40}$/;
 
 /**
- * `metrics` come from the image worker (for example a Laplacian variance for blur and a
- * luma histogram for exposure). This function only turns numbers into a deterministic
- * verdict; it does not touch pixels. All thresholds are configurable.
+ * Append-only, hash-chained audit log. Each entry hashes the previous one, so
+ * editing or deleting an entry is detectable with `verifyAuditChain`. Details are
+ * limited to short scalar values and may not carry identity fields.
  */
-export function assessQuality(metrics, thresholds = DEFAULT_THRESHOLDS.quality) {
-  const t = { ...DEFAULT_THRESHOLDS.quality, ...thresholds };
-  const m = metrics || {};
-  const flags = [];
-  const need = ['blurVariance', 'meanLuma', 'underexposedFraction', 'overexposedFraction'];
-  if (need.some((k) => !isNum(m[k])) || !isNum(m.widthPx) || !isNum(m.heightPx)) {
-    return { usable: false, score: 0, flags: ['metrics_missing'], conditions: [], retakeAdvice: ['retake_try_again'] };
-  }
-  const shortSide = Math.min(m.widthPx, m.heightPx);
-  if (m.blurVariance < t.minBlurVariance) flags.push('blurry');
-  if (m.meanLuma < t.minMeanLuma || m.underexposedFraction > t.maxClippedFraction) flags.push('too_dark');
-  if (m.meanLuma > t.maxMeanLuma || m.overexposedFraction > t.maxClippedFraction) flags.push('too_bright');
-  if (shortSide < t.minShortSidePx) flags.push('low_resolution');
-
-  const sharp = clamp(m.blurVariance / (t.minBlurVariance * 2), 0, 1);
-  const exposure = clamp(1 - Math.max(m.underexposedFraction, m.overexposedFraction), 0, 1);
-  const resolution = clamp(shortSide / (t.minShortSidePx * 1.5), 0, 1);
-  const score = round(Math.cbrt(sharp * exposure * resolution), 3);
-
-  const conditions = [];
-  if (m.meanLuma < t.minMeanLuma + 25 || m.underexposedFraction > 0.25) conditions.push('low_light');
-  if (m.overexposedFraction > 0.15) conditions.push('glare');
-  if (isNum(m.rainStreakScore) && m.rainStreakScore > t.conditionScore) conditions.push('rain');
-  if (isNum(m.fogScore) && m.fogScore > t.conditionScore) conditions.push('fog');
-
-  const retakeAdvice = [];
-  if (flags.includes('blurry')) retakeAdvice.push('retake_hold_steady');
-  if (flags.includes('too_dark')) retakeAdvice.push('retake_more_light');
-  if (flags.includes('too_bright')) retakeAdvice.push('retake_avoid_glare');
-  if (flags.includes('low_resolution')) retakeAdvice.push('retake_move_closer');
-
-  return {
-    usable: flags.length === 0 && score >= t.minScore,
-    score,
-    flags,
-    conditions: conditions.length ? conditions : ['normal'],
-    retakeAdvice,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// 3. Inference: replaceable model adapter, validation, calibration, fallback
-// ---------------------------------------------------------------------------
-
-const MAX_DETECTIONS = 50;
-
-export function normalizeModelOutput(raw) {
-  const errors = [];
-  if (raw === null || typeof raw !== 'object') return { ok: false, errors: ['output_not_object'] };
-  if (typeof raw.modelId !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(raw.modelId)) errors.push('invalid_modelId');
-  if (typeof raw.modelVersion !== 'string' || !/^[A-Za-z0-9._+-]{1,32}$/.test(raw.modelVersion)) {
-    errors.push('invalid_modelVersion');
-  }
-  if (!Array.isArray(raw.detections) || raw.detections.length > MAX_DETECTIONS) {
-    errors.push('invalid_detections');
-  }
-  const detections = [];
-  if (Array.isArray(raw.detections) && raw.detections.length <= MAX_DETECTIONS) {
-    for (const d of raw.detections) {
-      const labelOk = d && typeof d.label === 'string' && ALL_LABELS.includes(d.label);
-      if (!labelOk || !isNum(d.confidence) || d.confidence < 0 || d.confidence > 1) {
-        errors.push('invalid_detection');
-        continue;
+export function createAuditLog() {
+  const entries = [];
+  const api = {
+    append(event, now) {
+      if (!event || typeof event.type !== 'string' || !/^[a-z][a-z0-9_.]{2,60}$/.test(event.type)) {
+        throw new TriageError('Audit event needs a type like "review.confirmed".', 'invalid_audit_event');
       }
-      let box = null;
-      if (d.box !== undefined && d.box !== null) {
-        const b = d.box;
-        if (
-          !Array.isArray(b) ||
-          b.length !== 4 ||
-          b.some((v) => !isNum(v) || v < 0 || v > 1) ||
-          b[0] + b[2] > 1.0001 ||
-          b[1] + b[3] > 1.0001
-        ) {
-          errors.push('invalid_box');
-          continue;
+      const details = {};
+      for (const [k, v] of Object.entries(event.details || {})) {
+        if (!AUDIT_DETAIL_KEY.test(k) || IDENTITY_KEY.test(k)) throw new TriageError(`Audit detail key "${k}" is not allowed.`, 'invalid_audit_event');
+        if (!(typeof v === 'boolean' || isNum(v) || (typeof v === 'string' && v.length <= 120))) {
+          throw new TriageError(`Audit detail "${k}" must be a short scalar.`, 'invalid_audit_event');
         }
-        box = b.map((v) => round(v, 4));
+        details[k] = typeof v === 'string' ? sanitizeNote(v, 120) : v;
       }
-      detections.push({ label: d.label, confidence: d.confidence, box });
-    }
-  }
-  const limitations = Array.isArray(raw.limitations)
-    ? raw.limitations.filter((s) => typeof s === 'string').slice(0, 10).map((s) => sanitizeNote(s).slice(0, 200))
-    : [];
-  if (errors.length) return { ok: false, errors: [...new Set(errors)].sort() };
-  detections.sort((a, b) => b.confidence - a.confidence || (a.label < b.label ? -1 : 1));
-  return {
-    ok: true,
-    errors: [],
-    value: { modelId: raw.modelId, modelVersion: raw.modelVersion, detections, limitations },
+      const actor = event.actor || { role: 'system' };
+      const body = {
+        seq: entries.length + 1,
+        at: iso(toMs(now)),
+        type: event.type,
+        recordId: event.recordId || null,
+        actorRole: String(actor.role || 'system'),
+        actorId: actor.id ? String(actor.id).slice(0, 64) : null,
+        details,
+        prevHash: entries.length ? entries[entries.length - 1].hash : '0'.repeat(64),
+      };
+      const entry = { ...body, hash: sha256Hex(canonicalJson(body)) };
+      entries.push(entry);
+      return clone(entry);
+    },
+    entries: () => clone(entries),
+    head: () => (entries.length ? entries[entries.length - 1].hash : '0'.repeat(64)),
+    verify: () => verifyAuditChain(entries),
   };
+  return api;
 }
 
-export function validateCalibrationTable(table) {
-  if (!Array.isArray(table) || table.length < 2) return false;
-  let prev = null;
-  for (const p of table) {
-    if (!p || !isNum(p.raw) || !isNum(p.calibrated)) return false;
-    if (p.raw < 0 || p.raw > 1 || p.calibrated < 0 || p.calibrated > 1) return false;
-    if (prev && (p.raw < prev.raw || p.calibrated < prev.calibrated)) return false;
-    prev = p;
-  }
-  return true;
-}
-
-/** Piecewise-linear map from raw model score to calibrated probability. null = identity. */
-export function calibrateConfidence(raw, table = null) {
-  const v = clamp(isNum(raw) ? raw : 0, 0, 1);
-  if (table === null) return v;
-  if (!validateCalibrationTable(table)) throw new PipelineError('invalid_calibration_table');
-  if (v <= table[0].raw) return table[0].calibrated;
-  const last = table[table.length - 1];
-  if (v >= last.raw) return last.calibrated;
-  for (let i = 1; i < table.length; i += 1) {
-    const a = table[i - 1];
-    const b = table[i];
-    if (v <= b.raw) {
-      if (b.raw === a.raw) return b.calibrated;
-      return round(a.calibrated + ((v - a.raw) / (b.raw - a.raw)) * (b.calibrated - a.calibrated), 6);
-    }
-  }
-  return last.calibrated;
-}
-
-/**
- * Fits a monotone calibration table from labelled (confidence, correct) samples using
- * equal-width bins and pool-adjacent-violators. Returns null when there is not enough data.
- */
-export function fitCalibrationTable(samples, { bins = 10, minPerBin = 5 } = {}) {
-  if (!Array.isArray(samples)) return null;
-  const buckets = Array.from({ length: bins }, () => ({ n: 0, conf: 0, hit: 0 }));
-  for (const s of samples) {
-    if (!s || !isNum(s.confidence) || s.confidence < 0 || s.confidence > 1) continue;
-    const b = buckets[Math.min(bins - 1, Math.floor(s.confidence * bins))];
-    b.n += 1;
-    b.conf += s.confidence;
-    b.hit += s.correct ? 1 : 0;
-  }
-  let blocks = buckets
-    .filter((b) => b.n >= minPerBin)
-    .map((b) => ({ x: b.conf / b.n, y: b.hit, w: b.n }));
-  if (blocks.length < 2) return null;
-  // Pool adjacent violators over accuracy so the table is non-decreasing.
-  const merged = [];
-  for (const b of blocks) {
-    merged.push({ ...b });
-    while (merged.length > 1) {
-      const hi = merged[merged.length - 1];
-      const lo = merged[merged.length - 2];
-      if (lo.y / lo.w <= hi.y / hi.w) break;
-      merged.splice(merged.length - 2, 2, {
-        x: (lo.x * lo.w + hi.x * hi.w) / (lo.w + hi.w),
-        y: lo.y + hi.y,
-        w: lo.w + hi.w,
-      });
-    }
-  }
-  blocks = merged;
-  const table = blocks.map((b) => ({ raw: round(b.x, 4), calibrated: round(b.y / b.w, 4) }));
-  // Pooled blocks can share a raw value only by coincidence; keep strictly valid output.
-  return validateCalibrationTable(table) ? table : null;
-}
-
-/** Expected calibration error over equal-width bins. 0 is perfectly calibrated. */
-export function expectedCalibrationError(samples, table = null, bins = 10) {
-  const buckets = Array.from({ length: bins }, () => ({ n: 0, conf: 0, hit: 0 }));
-  let total = 0;
-  for (const s of samples) {
-    if (!s || !isNum(s.confidence)) continue;
-    const c = calibrateConfidence(s.confidence, table);
-    const b = buckets[Math.min(bins - 1, Math.floor(c * bins))];
-    b.n += 1;
-    b.conf += c;
-    b.hit += s.correct ? 1 : 0;
-    total += 1;
-  }
-  if (total === 0) return null;
-  let ece = 0;
-  for (const b of buckets) {
-    if (b.n) ece += (b.n / total) * Math.abs(b.conf / b.n - b.hit / b.n);
-  }
-  return round(ece, 4);
-}
-
-function fallbackResult(reason) {
-  return { status: 'fallback', reason, model: null, limitations: [], detections: [] };
-}
-
-/**
- * Calls a replaceable model adapter: `{ isAvailable?(), classify(input) }` where input is
- * `{ submissionId, redactedMediaRef }` and the result matches `normalizeModelOutput`. The
- * adapter is never called with unredacted media, and any failure (offline, timeout, throw,
- * invalid output) becomes a `fallback` result so the report goes to manual triage.
- */
-export async function runInference(adapter, submission, { timeoutMs = 3000, calibration = null } = {}) {
-  if (!adapter || typeof adapter.classify !== 'function') return fallbackResult('adapter_missing');
-  if (!isMediaReviewable(submission)) return fallbackResult('redaction_incomplete');
-  try {
-    if (typeof adapter.isAvailable === 'function' && !adapter.isAvailable()) {
-      return fallbackResult('model_offline');
-    }
-  } catch {
-    return fallbackResult('model_offline');
-  }
-  if (calibration !== null && !validateCalibrationTable(calibration)) {
-    return fallbackResult('invalid_calibration_table');
-  }
-  let timer;
-  try {
-    const raw = await Promise.race([
-      Promise.resolve().then(() =>
-        adapter.classify({
-          submissionId: submission.submissionId,
-          redactedMediaRef: submission.redactedMediaRef,
-        }),
-      ),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new PipelineError('timeout')), timeoutMs);
-      }),
-    ]);
-    const norm = normalizeModelOutput(raw);
-    if (!norm.ok) return fallbackResult('invalid_model_output');
-    return {
-      status: 'ok',
-      reason: null,
-      model: { id: norm.value.modelId, version: norm.value.modelVersion },
-      limitations: norm.value.limitations,
-      detections: norm.value.detections.map((d) => ({
-        label: d.label,
-        rawConfidence: d.confidence,
-        confidence: calibrateConfidence(d.confidence, calibration),
-        box: d.box,
-      })),
-    };
-  } catch (err) {
-    return fallbackResult(err instanceof PipelineError && err.code === 'timeout' ? 'model_timeout' : 'model_error');
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 4. Deterministic policy and routing (advisory only)
-// ---------------------------------------------------------------------------
-
-export function severityFor(label, { sizeBand = null } = {}) {
-  const cls = DOMAIN.classes[label];
-  if (!cls) return 1;
-  const adj = sizeBand === 'large' ? 1 : sizeBand === 'small' ? -1 : 0;
-  return clamp(cls.baseSeverity + adj, 1, 4);
-}
-
-function priorityFromSeverity(sev) {
-  return sev >= 4 ? 1 : sev === 3 ? 2 : sev === 2 ? 3 : 4;
-}
-
-/**
- * Turns the submission, quality verdict and inference result into a routing decision.
- * The decision is advisory: it never creates a work order, penalty, denial or emergency
- * action. `requiresHumanConfirmation` is always true.
- */
-export function decideRoute({ submission, quality, inference, measures = {}, thresholds = {} }) {
-  const t = { ...DEFAULT_THRESHOLDS, ...thresholds };
-  const base = {
-    advisory: true,
-    requiresHumanConfirmation: true,
-    automatedActions: [],
-    policyVersion: POLICY_VERSION,
-    modelVersion: inference && inference.model ? inference.model.version : null,
-    suggestedLabel: null,
-    confidence: null,
-    confidenceBand: null,
-    severity: null,
-    needsLocationConfirmation: Boolean(
-      submission && submission.location && submission.location.accuracyM > t.maxLocationAccuracyM,
-    ),
-    reasons: [],
-  };
-  const out = (route, priority, reasons, extra = {}) => ({
-    ...base,
-    ...extra,
-    route,
-    priority,
-    reasons: [...reasons, ...(base.needsLocationConfirmation ? ['location_uncertain'] : [])],
-  });
-
-  if (!isMediaReviewable(submission)) return out('blocked_redaction', 4, ['redaction_incomplete']);
-  if (!quality || !quality.usable) {
-    return out('retake_request', 3, ['quality_unusable', ...((quality && quality.flags) || [])]);
-  }
-  if (!inference || inference.status !== 'ok') {
-    return out('manual_triage', 3, [`inference_unavailable:${(inference && inference.reason) || 'none'}`]);
-  }
-  const defects = inference.detections.filter((d) => !DOMAIN.nonDefect.includes(d.label));
-  const top = defects[0];
-  const difficult = quality.conditions.some((c) => c !== 'normal');
-  const high = t.highConfidence + (difficult ? t.difficultConditionMargin : 0);
-  if (!top || top.confidence < t.reviewConfidence) {
-    return out('manual_triage', 3, ['no_confident_detection']);
-  }
-  const band = top.confidence >= high ? 'high' : 'medium';
-  const severity = severityFor(top.label, measures);
-  let priority = priorityFromSeverity(severity);
-  const safety = DOMAIN.classes[top.label].safetyCritical === true;
-  if (safety) priority = 1;
-  if (band === 'medium' && !safety) priority = Math.min(4, priority + 1);
-  const route = priority <= 2 ? 'priority_review' : 'standard_review';
-  const reasons = [`label:${top.label}`, `band:${band}`];
-  if (difficult) reasons.push(`conditions:${quality.conditions.join('+')}`);
-  if (safety) reasons.push('safety_critical_class');
-  return out(route, priority, reasons, {
-    suggestedLabel: top.label,
-    confidence: round(top.confidence, 4),
-    confidenceBand: band,
-    severity,
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 5. Duplicate clustering
-// ---------------------------------------------------------------------------
-
-/**
- * Groups reports of the same label that are near each other in space and time. A pair is
- * linked when the distance is within `radiusM`, or within `sameSegmentRadiusM` when both
- * reports carry the same `segmentId`. Linking is transitive. Output order and ids are
- * deterministic and do not depend on input order.
- */
-export function clusterReports(reports, opts = {}) {
-  const { radiusM = 30, sameSegmentRadiusM = 60, windowHours = 72, maxReports = 5000 } = opts;
-  if (!Array.isArray(reports)) throw new PipelineError('reports_not_array');
-  if (reports.length > maxReports) throw new PipelineError('too_many_reports');
-  const rejected = [];
-  const items = [];
-  for (const r of reports) {
-    const at = toMs(r && r.capturedAt);
-    if (
-      !r ||
-      typeof r.id !== 'string' ||
-      typeof r.label !== 'string' ||
-      !validLatLng(r.location) ||
-      !Number.isFinite(at)
-    ) {
-      rejected.push(r && typeof r.id === 'string' ? r.id : null);
-      continue;
-    }
-    items.push({ ...r, at, confidence: isNum(r.confidence) ? r.confidence : 0 });
-  }
-  items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const parent = items.map((_, i) => i);
-  const find = (i) => {
-    let root = i;
-    while (parent[root] !== root) root = parent[root];
-    let cur = i;
-    while (parent[cur] !== root) {
-      const next = parent[cur];
-      parent[cur] = root;
-      cur = next;
-    }
-    return root;
-  };
-  const union = (a, b) => {
-    const ra = find(a);
-    const rb = find(b);
-    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
-  };
-  const order = items.map((_, i) => i).sort((a, b) => items[a].location.lat - items[b].location.lat || a - b);
-  const reachM = Math.max(radiusM, sameSegmentRadiusM);
-  const windowMs = windowHours * MS_HOUR;
-  for (let x = 0; x < order.length; x += 1) {
-    const a = items[order[x]];
-    for (let y = x + 1; y < order.length; y += 1) {
-      const b = items[order[y]];
-      if ((b.location.lat - a.location.lat) * 111195 > reachM) break;
-      if (a.label !== b.label || Math.abs(a.at - b.at) > windowMs) continue;
-      const d = haversineMeters(a.location.lat, a.location.lng, b.location.lat, b.location.lng);
-      const sameSeg = a.segmentId != null && a.segmentId === b.segmentId;
-      if (d <= radiusM || (sameSeg && d <= sameSegmentRadiusM)) union(order[x], order[y]);
-    }
-  }
-  const groups = new Map();
-  items.forEach((it, i) => {
-    const root = find(i);
-    if (!groups.has(root)) groups.set(root, []);
-    groups.get(root).push(it);
-  });
-  const clusters = [...groups.values()].map((members) => {
-    const lat = members.reduce((s, m) => s + m.location.lat, 0) / members.length;
-    const lng = members.reduce((s, m) => s + m.location.lng, 0) / members.length;
-    return {
-      clusterId: `cl_${members[0].id}`,
-      label: members[0].label,
-      memberIds: members.map((m) => m.id),
-      count: members.length,
-      centroid: { lat: round(lat, 5), lng: round(lng, 5) },
-      firstSeen: new Date(Math.min(...members.map((m) => m.at))).toISOString(),
-      lastSeen: new Date(Math.max(...members.map((m) => m.at))).toISOString(),
-      maxConfidence: round(Math.max(...members.map((m) => m.confidence)), 4),
-    };
-  });
-  clusters.sort((a, b) => (a.clusterId < b.clusterId ? -1 : 1));
-  return { clusters, rejected: rejected.sort((a, b) => String(a).localeCompare(String(b))) };
-}
-
-// ---------------------------------------------------------------------------
-// 6. Audit: hash-chained events without personal data or free text
-// ---------------------------------------------------------------------------
-
-const GENESIS = '0'.repeat(28);
-const SAFE_REF = /^[A-Za-z0-9_-]{1,64}$/;
-
-export function createAuditChain() {
-  return Object.freeze([]);
-}
-
-export function appendAudit(chain, event, { hash = hashHex } = {}) {
-  const prev = chain.length ? chain[chain.length - 1].hash : GENESIS;
-  const body = {
-    seq: chain.length + 1,
-    at: event.at,
-    actorRole: ROLES.includes(event.actorRole) ? event.actorRole : 'unknown',
-    actorRef: typeof event.actorRef === 'string' && SAFE_REF.test(event.actorRef) ? event.actorRef : 'unknown',
-    action: String(event.action).slice(0, 40),
-    taskId: typeof event.taskId === 'string' && SAFE_REF.test(event.taskId) ? event.taskId : null,
-    fromState: event.fromState || null,
-    toState: event.toState || null,
-    outcome: event.outcome === 'denied' ? 'denied' : 'allowed',
-    reason: REASON_CODES.includes(event.reason) ? event.reason : null,
-    policyVersion: POLICY_VERSION,
-    prevHash: prev,
-  };
-  return Object.freeze([...chain, Object.freeze({ ...body, hash: hash(`${prev}|${stableStringify(body)}`) })]);
-}
-
-export function verifyAuditChain(chain, { hash = hashHex } = {}) {
-  let prev = GENESIS;
-  for (let i = 0; i < chain.length; i += 1) {
-    const { hash: h, ...body } = chain[i];
-    if (body.seq !== i + 1 || body.prevHash !== prev || h !== hash(`${prev}|${stableStringify(body)}`)) {
-      return { valid: false, brokenAt: i + 1 };
-    }
-    prev = h;
+export function verifyAuditChain(entries) {
+  let prev = '0'.repeat(64);
+  for (let i = 0; i < entries.length; i += 1) {
+    const { hash, ...body } = entries[i];
+    if (body.seq !== i + 1 || body.prevHash !== prev || sha256Hex(canonicalJson(body)) !== hash) return { valid: false, brokenAt: i + 1 };
+    prev = hash;
   }
   return { valid: true, brokenAt: null };
 }
 
-// ---------------------------------------------------------------------------
-// 7. Human review, correction, escalation and appeal
-// ---------------------------------------------------------------------------
-
-export const TASK_STATES = Object.freeze([
-  'queued',
-  'in_review',
-  'escalated',
-  'confirmed',
-  'corrected',
-  'rejected',
-  'appealed',
-  'appeal_overturned',
-  'appeal_upheld',
-  'work_order_authorised',
-]);
-
-const ACTIVE_STATES = Object.freeze(['queued', 'in_review', 'escalated']);
-
-const TRANSITIONS = Object.freeze({
-  queued: { claim: 'in_review', escalate: 'escalated' },
-  in_review: { confirm: 'confirmed', correct: 'corrected', reject: 'rejected', escalate: 'escalated', release: 'queued' },
-  escalated: { claim: 'in_review' },
-  confirmed: { authorise_work_order: 'work_order_authorised' },
-  corrected: { authorise_work_order: 'work_order_authorised' },
-  rejected: { appeal: 'appealed' },
-  appealed: { resolve_appeal: null },
-  appeal_overturned: { authorise_work_order: 'work_order_authorised' },
-});
-
-const ACTION_PERMISSION = Object.freeze({
-  claim: 'claim',
-  release: 'claim',
-  confirm: 'review',
-  correct: 'review',
-  reject: 'review',
-  escalate: 'escalate',
-  appeal: 'appeal',
-  resolve_appeal: 'resolve_appeal',
-  authorise_work_order: 'authorise_work_order',
-});
-
-const MAX_CORRECTION_M = 2000;
-
-export function createReviewTask(submission, decision, { now = Date.now() } = {}) {
-  const nowMs = toMs(now);
-  const sla = DOMAIN.slaHours[decision.priority] || DOMAIN.slaHours[4];
-  return Object.freeze({
-    taskId: `t_${hashHex(submission.submissionId).slice(0, 12)}`,
-    submissionId: submission.submissionId,
-    reporterRef: submission.reporterRef,
-    redactedMediaRef: submission.redactedMediaRef,
-    location: submission.location,
-    state: 'queued',
-    route: decision.route,
-    priority: decision.priority,
-    suggestedLabel: decision.suggestedLabel,
-    finalLabel: null,
-    severity: decision.severity,
-    confidence: decision.confidence,
-    modelVersion: decision.modelVersion,
-    policyVersion: decision.policyVersion,
-    reasons: decision.reasons,
-    createdAt: new Date(nowMs).toISOString(),
-    dueAt: new Date(nowMs + sla * MS_HOUR).toISOString(),
-    reviewerRef: null,
-    humanConfirmedBy: null,
-    decidedAt: null,
-    decisionReason: null,
-    originalReviewerRef: null,
-    escalationLevel: 0,
-    version: 1,
-  });
+function audit(auditLog, event, now) {
+  if (auditLog) auditLog.append(event, now);
 }
+
+/* ---------------------------------------------------------- image quality */
+
+export const QUALITY_POLICY = Object.freeze({
+  minWidth: 480,
+  minHeight: 480,
+  hardBlur: 20, // variance of the Laplacian below this: reject
+  softBlur: 60, // below this: usable but flagged and penalised
+  hardDark: 15, // mean luma 0-255
+  softDark: 50, // night or low light
+  hardOverexposed: 0.6,
+  softOverexposed: 0.3,
+  rainStreak: 0.3,
+  maxPenalty: 0.5,
+  maxCaptureSpeedMps: 3, // above walking-to-jogging pace: probably captured while moving or driving
+});
 
 /**
- * Applies one human action to a task. Pure: returns a new task and a new audit chain, and
- * never mutates its inputs. A denied or invalid action returns `{ ok: false }` with the
- * unchanged task and a chain that records the denial.
- *
- * Actions: claim, release, confirm, correct, reject, escalate, appeal, resolve_appeal,
- * authorise_work_order. `authorise_work_order` is only reachable from a state a human has
- * confirmed, by a supervisor who is not the person who confirmed it (four-eyes).
+ * Gate on precomputed image metrics (the OpenCV step supplies them). Hard failures
+ * reject the upload and say how to retake it. Soft problems (night, rain, glare,
+ * mild blur) keep the upload but lower confidence and force human review.
  */
-export function applyReviewAction(task, action, actor, payload = {}, ctx = {}) {
-  const { now = Date.now(), chain = createAuditChain(), fourEyes = true, hash = hashHex } = ctx;
-  const nowMs = toMs(now);
-  const at = new Date(nowMs).toISOString();
-  const audit = (outcome, toState, reason) =>
-    appendAudit(
-      chain,
-      {
-        at,
-        actorRole: actor && actor.role,
-        actorRef: actor && actor.ref,
-        action,
-        taskId: task && task.taskId,
-        fromState: task && task.state,
-        toState,
-        outcome,
-        reason,
-      },
-      { hash },
-    );
-  const deny = (error) => ({ ok: false, error, task, chain: audit('denied', null, null) });
-
-  if (!task || !actor || !ROLES.includes(actor.role)) return deny('invalid_actor');
-  const perm = Object.hasOwn(ACTION_PERMISSION, action) ? ACTION_PERMISSION[action] : null;
-  if (!perm) return deny('unknown_action');
-  if (!can(actor.role, perm)) return deny('forbidden');
-  const row = Object.hasOwn(TRANSITIONS, task.state) ? TRANSITIONS[task.state] : null;
-  if (!row || !Object.hasOwn(row, action)) return deny('invalid_transition');
-  const reason = payload.reason === undefined ? null : payload.reason;
-  if (reason !== null && !REASON_CODES.includes(reason)) return deny('invalid_reason');
-
-  if (task.state === 'escalated' && action === 'claim' && actor.role !== 'supervisor') {
-    return deny('supervisor_required');
+export function assessQuality(q, capture = {}, policy = QUALITY_POLICY) {
+  const reject = [];
+  const flags = [];
+  let penalty = 0;
+  const need = ['width', 'height', 'laplacianVariance', 'meanLuma'];
+  if (!q || typeof q !== 'object' || need.some((k) => !isNum(q[k]))) {
+    return { usable: false, rejectReasons: ['quality_metrics_missing'], flags: [], confidencePenalty: 0, conditions: {}, forceReview: true };
   }
-
-  const next = { ...task, updatedAt: at, version: task.version + 1 };
-  let toState = row[action];
-
-  switch (action) {
-    case 'claim':
-      next.reviewerRef = actor.ref;
-      next.originalReviewerRef = next.originalReviewerRef || actor.ref;
-      break;
-    case 'release':
-      if (task.reviewerRef !== actor.ref) return deny('not_assigned_reviewer');
-      next.reviewerRef = null;
-      break;
-    case 'confirm':
-    case 'correct':
-    case 'reject': {
-      if (task.reviewerRef !== actor.ref) return deny('not_assigned_reviewer');
-      if (action === 'reject' && reason === null) return deny('reason_required');
-      if (action === 'correct') {
-        const c = payload.correction || {};
-        const changed = {};
-        if (c.finalLabel !== undefined) {
-          if (!ALL_LABELS.includes(c.finalLabel)) return deny('invalid_label');
-          changed.finalLabel = c.finalLabel;
-        }
-        if (c.location !== undefined) {
-          if (!validLatLng(c.location)) return deny('invalid_location');
-          const moved = haversineMeters(task.location.lat, task.location.lng, c.location.lat, c.location.lng);
-          if (moved > MAX_CORRECTION_M) return deny('correction_too_far');
-          changed.location = {
-            lat: round(c.location.lat, 5),
-            lng: round(c.location.lng, 5),
-            accuracyM: 0,
-          };
-        }
-        if (c.severity !== undefined) {
-          if (!Number.isInteger(c.severity) || c.severity < 1 || c.severity > 4) return deny('invalid_severity');
-          changed.severity = c.severity;
-        }
-        if (Object.keys(changed).length === 0) return deny('empty_correction');
-        Object.assign(next, changed);
-      }
-      if (action === 'confirm') next.finalLabel = task.finalLabel || task.suggestedLabel;
-      if (action !== 'reject') next.humanConfirmedBy = actor.ref;
-      next.decidedAt = at;
-      next.decisionReason = reason;
-      break;
-    }
-    case 'escalate':
-      next.escalationLevel = task.escalationLevel + 1;
-      next.reviewerRef = null;
-      break;
-    case 'appeal': {
-      if (actor.ref !== task.reporterRef) return deny('not_reporter');
-      const windowMs = (ctx.appealWindowDays || DEFAULT_RETENTION.appealWindowDays) * MS_DAY;
-      if (!task.decidedAt || nowMs - Date.parse(task.decidedAt) > windowMs) return deny('appeal_window_closed');
-      next.appealedAt = at;
-      next.decisionBeforeAppeal = task.state;
-      break;
-    }
-    case 'resolve_appeal': {
-      if (actor.ref === task.originalReviewerRef) return deny('same_reviewer');
-      if (payload.outcome !== 'overturned' && payload.outcome !== 'upheld') return deny('invalid_outcome');
-      toState = payload.outcome === 'overturned' ? 'appeal_overturned' : 'appeal_upheld';
-      if (payload.outcome === 'overturned') next.humanConfirmedBy = actor.ref;
-      next.decisionReason = payload.outcome === 'overturned' ? 'appeal_overturned' : 'appeal_upheld';
-      break;
-    }
-    case 'authorise_work_order':
-      if (!task.humanConfirmedBy) return deny('human_confirmation_missing');
-      if (fourEyes && actor.ref === task.humanConfirmedBy) return deny('four_eyes_required');
-      next.authorisedBy = actor.ref;
-      break;
-    default:
-      return deny('unknown_action');
-  }
-  next.state = toState;
-  return { ok: true, error: null, task: Object.freeze(next), chain: audit('allowed', toState, next.decisionReason || reason) };
-}
-
-/** SLA status for an active task and the escalation level it should be at. */
-export function checkSla(task, now = Date.now()) {
-  const nowMs = toMs(now);
-  if (!task || !ACTIVE_STATES.includes(task.state)) return { active: false, breached: false, level: 0 };
-  const overdueMs = nowMs - Date.parse(task.dueAt);
-  if (!(overdueMs > 0)) return { active: true, breached: false, level: 0, dueInMinutes: Math.ceil(-overdueMs / 60000) };
-  const stepMs = DOMAIN.escalationStepHours * MS_HOUR;
-  const level = Math.min(DOMAIN.escalationLadder.length, 1 + Math.floor(overdueMs / stepMs));
+  const over = isNum(q.overExposedFraction) ? q.overExposedFraction : 0;
+  const rain = isNum(q.rainStreakScore) ? q.rainStreakScore : 0;
+  if (q.width < policy.minWidth || q.height < policy.minHeight) reject.push('resolution_too_low');
+  if (q.laplacianVariance < policy.hardBlur) reject.push('too_blurry');
+  if (q.meanLuma < policy.hardDark) reject.push('too_dark');
+  if (over > policy.hardOverexposed) reject.push('overexposed');
+  if (capture && isNum(capture.speedMps) && capture.speedMps > policy.maxCaptureSpeedMps) reject.push('unsafe_capture_moving');
+  if (capture && capture.hazardousPosition === true) reject.push('unsafe_capture_position');
+  if (!reject.includes('too_blurry') && q.laplacianVariance < policy.softBlur) { flags.push('soft_blur'); penalty += 0.15; }
+  if (!reject.includes('too_dark') && q.meanLuma < policy.softDark) { flags.push('low_light_or_night'); penalty += 0.1; }
+  if (!reject.includes('overexposed') && over > policy.softOverexposed) { flags.push('glare'); penalty += 0.1; }
+  if (rain > policy.rainStreak) { flags.push('rain'); penalty += 0.1; }
   return {
-    active: true,
-    breached: true,
-    level,
-    escalateTo: DOMAIN.escalationLadder[level - 1],
-    overdueMinutes: Math.floor(overdueMs / 60000),
+    usable: reject.length === 0,
+    rejectReasons: reject,
+    flags,
+    confidencePenalty: round(Math.min(policy.maxPenalty, penalty), 3),
+    conditions: { night: flags.includes('low_light_or_night'), rain: flags.includes('rain'), lowQuality: flags.length > 0 },
+    forceReview: flags.length > 0,
   };
 }
 
-/** Lists tasks that should be escalated now. It only suggests; a human applies `escalate`. */
-export function sweepEscalations(tasks, now = Date.now()) {
-  const out = [];
-  for (const task of tasks) {
-    const s = checkSla(task, now);
-    if (s.breached && s.level > task.escalationLevel) {
-      out.push({ taskId: task.taskId, level: s.level, escalateTo: s.escalateTo, reason: 'sla_breach' });
-    }
-  }
-  return out.sort((a, b) => b.level - a.level || (a.taskId < b.taskId ? -1 : 1));
-}
+/* ------------------------------------------------------------ calibration */
 
-// ---------------------------------------------------------------------------
-// 8. Retention and role projection
-// ---------------------------------------------------------------------------
+const logit = (p) => { const x = clamp(p, 1e-6, 1 - 1e-6); return Math.log(x / (1 - x)); };
+const sigmoid = (z) => 1 / (1 + Math.exp(-z));
+
+/** Platt scaling: calibrated = sigmoid(a * logit(raw) + b). Identity when a=1, b=0. */
+export function applyCalibration(raw, params = { a: 1, b: 0 }) {
+  if (!isNum(raw) || raw < 0 || raw > 1) throw new TriageError('Score must be a number from 0 to 1.', 'invalid_score');
+  const a = isNum(params.a) ? params.a : 1;
+  const b = isNum(params.b) ? params.b : 0;
+  return sigmoid(a * logit(raw) + b);
+}
 
 /**
- * Decides what to delete now. Raw media goes as soon as redaction completes (or after
- * `rawMediaDays` at the latest). Redacted media and records keep until their limit, but
- * never before an open appeal window has closed. Legal holds skip everything.
+ * Fits Platt parameters by fixed-step gradient descent on log loss. Deterministic:
+ * same samples, same parameters. samples: [{ score, correct: 0|1 }].
  */
-export function sweepRetention(records, now = Date.now(), policy = DEFAULT_RETENTION) {
-  const p = { ...DEFAULT_RETENTION, ...policy };
-  const nowMs = toMs(now);
-  const actions = [];
-  const skippedHold = [];
-  for (const r of records) {
-    if (!r || typeof r.id !== 'string') continue;
-    if (r.legalHold === true) {
-      skippedHold.push(r.id);
-      continue;
+export function fitPlatt(samples, { iterations = 3000, learningRate = 0.05 } = {}) {
+  if (!Array.isArray(samples) || samples.length < 20) throw new TriageError('At least 20 labelled samples are needed to fit calibration.', 'insufficient_samples');
+  const xs = samples.map((s) => clamp(logit(s.score), -13.8, 13.8));
+  const ys = samples.map((s) => (s.correct ? 1 : 0));
+  let a = 1;
+  let b = 0;
+  for (let it = 0; it < iterations; it += 1) {
+    let ga = 0;
+    let gb = 0;
+    for (let i = 0; i < xs.length; i += 1) {
+      const err = sigmoid(a * xs[i] + b) - ys[i];
+      ga += err * xs[i];
+      gb += err;
     }
-    const created = Date.parse(r.createdAt);
-    if (!Number.isFinite(created)) continue;
-    const decided = r.decidedAt ? Date.parse(r.decidedAt) : null;
-    const redactionDone = r.redactionStatus === 'complete' || r.redactionStatus === 'not_required';
-    if (r.rawMediaStored && (redactionDone || nowMs - created > p.rawMediaDays * MS_DAY)) {
-      actions.push({ id: r.id, kind: 'delete_raw_media' });
-    }
-    const appealOpenUntil = decided ? decided + p.appealWindowDays * MS_DAY : 0;
-    if (r.redactedMediaStored && nowMs - (decided || created) > p.redactedMediaDays * MS_DAY && nowMs > appealOpenUntil) {
-      actions.push({ id: r.id, kind: 'delete_redacted_media' });
-    }
-    const keepDays = decided && ['confirmed', 'corrected', 'work_order_authorised'].includes(r.state)
-      ? p.confirmedRecordDays
-      : p.unconfirmedRecordDays;
-    if (nowMs - (decided || created) > keepDays * MS_DAY && nowMs > appealOpenUntil) {
-      actions.push({ id: r.id, kind: 'delete_record' });
-    }
+    a -= (learningRate * ga) / xs.length;
+    b -= (learningRate * gb) / xs.length;
   }
-  actions.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.kind < b.kind ? -1 : 1));
-  return { actions, skippedHold: skippedHold.sort() };
+  return { a: round(a, 6), b: round(b, 6) };
 }
 
-/** Role-based view of a task. Returns null when the actor may not see it at all. */
-export function projectTask(task, role, actorRef) {
-  if (!task || !ROLES.includes(role)) return null;
-  if (role === 'citizen') {
-    if (!actorRef || actorRef !== task.reporterRef) return null;
-    return Object.freeze({
-      taskId: task.taskId,
-      state: task.state,
-      decidedAt: task.decidedAt,
-      appealable: task.state === 'rejected',
+/** Expected calibration error with equal-width bins. */
+export function expectedCalibrationError(samples, bins = 10) {
+  if (!samples.length) return 0;
+  const acc = Array.from({ length: bins }, () => ({ n: 0, conf: 0, hit: 0 }));
+  for (const s of samples) {
+    const i = Math.min(bins - 1, Math.floor(s.score * bins));
+    acc[i].n += 1; acc[i].conf += s.score; acc[i].hit += s.correct ? 1 : 0;
+  }
+  let ece = 0;
+  for (const b of acc) if (b.n) ece += (b.n / samples.length) * Math.abs(b.hit / b.n - b.conf / b.n);
+  return round(ece, 6);
+}
+
+/* -------------------------------------------------------------- model card */
+
+/** A model may only produce suggestions if its card says it was evaluated. */
+export function validateModelCard(card) {
+  const errors = [];
+  if (!card || typeof card !== 'object') return { ok: false, errors: ['model_card_missing'] };
+  if (typeof card.modelId !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,60}$/.test(card.modelId)) errors.push('model_id_invalid');
+  if (typeof card.version !== 'string' || !/^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$/.test(card.version)) errors.push('model_version_invalid');
+  if (card.evaluated !== true) errors.push('model_not_evaluated');
+  if (typeof card.evaluationRef !== 'string' || card.evaluationRef.length < 3) errors.push('evaluation_ref_missing');
+  if (card.calibration !== undefined && (typeof card.calibration !== 'object' || card.calibration === null)) errors.push('calibration_invalid');
+  return { ok: errors.length === 0, errors };
+}
+
+/* --------------------------------------------------- submission validation */
+
+const BASE_KEYS = ['submissionId', 'reporterRef', 'capturedAt', 'location', 'media', 'quality', 'capture', 'note', 'locale'];
+const REDACTION_OK = ['done', 'none_detected'];
+export const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+export const MAX_CAPTURE_AGE_MS = 48 * 3600 * 1000;
+
+/**
+ * Validates and minimises a submission. Unknown fields are refused, identity-like
+ * fields are refused by name, free text is stripped of contact data and location is
+ * rounded to 5 decimals (about 1 m). Location is optional.
+ */
+export function validateSubmission(input, now, extraKeys = DOMAIN.extraSubmissionKeys || []) {
+  const errors = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['submission_invalid'] };
+  const nowMs = toMs(now);
+  const allowed = new Set([...BASE_KEYS, ...extraKeys]);
+  for (const key of Object.keys(input)) {
+    if (IDENTITY_KEY.test(key)) errors.push(`forbidden_identity_field:${key}`);
+    else if (!allowed.has(key)) errors.push(`unknown_field:${key}`);
+  }
+  if (typeof input.submissionId !== 'string' || !OPAQUE_ID.test(input.submissionId)) errors.push('submission_id_invalid');
+  if (typeof input.reporterRef !== 'string' || !OPAQUE_ID.test(input.reporterRef)) errors.push('reporter_ref_invalid');
+  const capturedMs = typeof input.capturedAt === 'string' ? Date.parse(input.capturedAt) : NaN;
+  if (!isNum(capturedMs)) errors.push('captured_at_invalid');
+  else if (capturedMs > nowMs + MAX_CLOCK_SKEW_MS) errors.push('captured_at_in_future');
+  else if (nowMs - capturedMs > MAX_CAPTURE_AGE_MS) errors.push('captured_at_too_old');
+
+  let location = null;
+  if (input.location !== undefined && input.location !== null) {
+    const l = input.location;
+    if (!l || !isNum(l.lat) || !isNum(l.lng) || l.lat < -90 || l.lat > 90 || l.lng < -180 || l.lng > 180) errors.push('location_invalid');
+    else if (!isNum(l.accuracyM) || l.accuracyM < 0 || l.accuracyM > 100000) errors.push('location_accuracy_invalid');
+    else location = { lat: round(l.lat, 5), lng: round(l.lng, 5), accuracyM: round(l.accuracyM, 1) };
+  }
+
+  const m = input.media;
+  let media = null;
+  if (!m || typeof m !== 'object') errors.push('media_missing');
+  else {
+    if (!HEX64.test(String(m.evidenceSha256 || ''))) errors.push('evidence_hash_invalid');
+    if (!MAGIC.some((x) => x.mime === m.mime)) errors.push('media_type_unsupported');
+    const red = m.redaction || {};
+    media = {
+      evidenceSha256: m.evidenceSha256,
+      mime: m.mime,
+      kind: MAGIC.find((x) => x.mime === m.mime)?.kind || 'photo',
+      redaction: { faces: red.faces, plates: red.plates },
+    };
+  }
+
+  const note = sanitizeNote(input.note);
+  const locale = typeof input.locale === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(input.locale) ? input.locale : 'en';
+  const extras = {};
+  for (const k of extraKeys) if (has(input, k)) extras[k] = input[k];
+
+  if (errors.length) return { ok: false, errors };
+  return {
+    ok: true,
+    errors: [],
+    value: {
+      submissionId: input.submissionId,
+      reporterRef: input.reporterRef,
+      capturedAt: iso(capturedMs),
+      location,
+      media,
+      quality: input.quality,
+      capture: input.capture || {},
+      note,
+      locale,
+      extras,
+    },
+  };
+}
+
+export function redactionComplete(media) {
+  return !!media && REDACTION_OK.includes(media.redaction?.faces) && REDACTION_OK.includes(media.redaction?.plates);
+}
+
+/** Simple per-reporter rate limit over existing records, to blunt report flooding. */
+export function checkSubmissionRate(records, reporterRef, now, { max = 10, windowMs = 3600 * 1000 } = {}) {
+  const nowMs = toMs(now);
+  const recent = records.filter((r) => r.reporterRef === reporterRef && nowMs - Date.parse(r.createdAt) < windowMs).length;
+  return { allowed: recent < max, recent, max };
+}
+
+/* ------------------------------------------------------------ predictions */
+
+const CONFIDENCE_BANDS = Object.freeze({ high: 0.85, medium: 0.6 });
+
+export function confidenceBand(score) {
+  return score >= CONFIDENCE_BANDS.high ? 'high' : score >= CONFIDENCE_BANDS.medium ? 'medium' : 'low';
+}
+
+/**
+ * Turns raw model output into advisory suggestions. Classes outside the domain list
+ * are dropped (a person or vehicle class can never become a suggestion), scores are
+ * calibrated, reduced by the image-quality penalty and compared with the class's own
+ * threshold. Returns suggestions plus a list of what was dropped and why.
+ */
+export function interpretPredictions(predictions, modelCard, qualityPenalty = 0) {
+  const suggestions = [];
+  const dropped = [];
+  if (!Array.isArray(predictions)) return { suggestions, dropped: [{ reason: 'predictions_not_a_list' }] };
+  for (const p of predictions.slice(0, 50)) {
+    if (!p || typeof p.class !== 'string' || !has(DOMAIN.classes, p.class)) { dropped.push({ class: String(p && p.class).slice(0, 40), reason: 'class_not_allowed' }); continue; }
+    if (!isNum(p.score) || p.score < 0 || p.score > 1) { dropped.push({ class: p.class, reason: 'score_invalid' }); continue; }
+    const params = (modelCard.calibration && (modelCard.calibration[p.class] || modelCard.calibration.default)) || { a: 1, b: 0 };
+    const calibrated = applyCalibration(p.score, params);
+    const adjusted = round(calibrated * (1 - qualityPenalty), 4);
+    const threshold = DOMAIN.classes[p.class].threshold;
+    if (adjusted < threshold) { dropped.push({ class: p.class, reason: 'below_class_threshold', adjusted }); continue; }
+    suggestions.push({
+      class: p.class,
+      label: DOMAIN.classes[p.class].label,
+      rawScore: round(p.score, 4),
+      calibratedScore: round(calibrated, 4),
+      adjustedScore: adjusted,
+      threshold,
+      band: confidenceBand(adjusted),
+      areaFraction: isNum(p.areaFraction) ? round(clamp(p.areaFraction, 0, 1), 4) : null,
+      extra: p.extra && typeof p.extra === 'object' ? clone(p.extra) : undefined,
     });
   }
-  if (role === 'reviewer' || role === 'supervisor') {
-    // eslint-disable-next-line no-unused-vars
-    const { reporterRef, ...rest } = task;
-    return Object.freeze({ ...rest });
+  suggestions.sort((x, y) => y.adjustedScore - x.adjustedScore || (x.class < y.class ? -1 : 1));
+  return { suggestions: suggestions.slice(0, 5), dropped };
+}
+
+/** Calls an inference function and turns any failure into an "unavailable" result. */
+export function safeInfer(inferFn, input) {
+  try {
+    const out = inferFn(input);
+    if (!out || typeof out !== 'object' || out.status !== 'ok' || !Array.isArray(out.predictions)) return { status: 'unavailable', reason: 'inference_output_invalid' };
+    return out;
+  } catch {
+    return { status: 'unavailable', reason: 'inference_error' };
   }
-  // auditor and admin: process data only, no media reference, coarse location.
-  return Object.freeze({
-    taskId: task.taskId,
-    state: task.state,
-    route: task.route,
-    priority: task.priority,
-    finalLabel: task.finalLabel,
-    modelVersion: task.modelVersion,
-    createdAt: task.createdAt,
-    decidedAt: task.decidedAt,
-    location: task.location ? { lat: round(task.location.lat, 3), lng: round(task.location.lng, 3) } : null,
+}
+
+/* ----------------------------------------------------------------- triage */
+
+export const TRIAGE_STATUS = Object.freeze({
+  REJECTED: 'rejected_quality',
+  BLOCKED: 'blocked_pending_redaction',
+  MANUAL: 'needs_manual_review',
+  PENDING: 'pending_review',
+  CONFIRMED: 'confirmed',
+  CORRECTED: 'corrected',
+  DISMISSED: 'dismissed',
+  APPEAL: 'appeal_pending',
+});
+
+/**
+ * Runs the pipeline for one submission. The result is always an advisory record
+ * that needs a human decision. Order: validation, redaction gate, quality gate,
+ * model gate, suggestions, deterministic domain rules.
+ *
+ * args: { submission, inference, modelCard, context, now, auditLog }
+ */
+export function triageReport({ submission, inference = null, modelCard = null, context = {}, now, auditLog = null }) {
+  const nowMs = toMs(now);
+  const checked = validateSubmission(submission, nowMs);
+  if (!checked.ok) {
+    audit(auditLog, { type: 'submission.rejected', details: { codes: checked.errors.slice(0, 5).join(',').slice(0, 110) } }, nowMs);
+    return { ok: false, errors: checked.errors, record: null };
+  }
+  const sub = checked.value;
+  const recordId = `rec-${sha256Hex(`${DOMAIN.id}|${sub.submissionId}`).slice(0, 16)}`;
+  const record = {
+    schemaVersion: SCHEMA_VERSION,
+    recordId,
+    domain: DOMAIN.id,
+    submissionId: sub.submissionId,
+    reporterRef: sub.reporterRef,
+    createdAt: iso(nowMs),
+    capturedAt: sub.capturedAt,
+    locale: sub.locale,
+    advisory: true,
+    humanConfirmationRequired: true,
+    status: TRIAGE_STATUS.PENDING,
+    versions: { module: MODULE_VERSION, ruleset: DOMAIN.rulesetVersion, schema: SCHEMA_VERSION, model: null },
+    location: sub.location,
+    evidence: { sha256: sub.media.evidenceSha256, mime: sub.media.mime, kind: sub.media.kind, redaction: sub.media.redaction },
+    note: sub.note,
+    quality: null,
+    suggestions: [],
+    dropped: [],
+    fallback: null,
+    assessment: null,
+    routing: null,
+    flags: [],
+    review: null,
+    appeal: null,
+    final: null,
+    legalHold: false,
+  };
+
+  if (!redactionComplete(sub.media)) {
+    record.status = TRIAGE_STATUS.BLOCKED;
+    record.flags.push('redaction_incomplete');
+    audit(auditLog, { type: 'record.blocked', recordId, details: { reason: 'redaction_incomplete' } }, nowMs);
+    return { ok: true, record };
+  }
+
+  const quality = assessQuality(sub.quality, sub.capture);
+  record.quality = { usable: quality.usable, rejectReasons: quality.rejectReasons, flags: quality.flags, conditions: quality.conditions, confidencePenalty: quality.confidencePenalty };
+  if (!quality.usable) {
+    record.status = TRIAGE_STATUS.REJECTED;
+    record.flags.push(...quality.rejectReasons);
+    audit(auditLog, { type: 'record.rejected', recordId, details: { reasons: quality.rejectReasons.join(',') } }, nowMs);
+    return { ok: true, record };
+  }
+  if (quality.forceReview) record.flags.push('quality_degraded');
+
+  const cardCheck = modelCard ? validateModelCard(modelCard) : { ok: false, errors: ['model_card_missing'] };
+  let fallbackReason = null;
+  if (!inference || inference.status !== 'ok') fallbackReason = (inference && inference.reason) || 'inference_unavailable';
+  else if (!cardCheck.ok) fallbackReason = cardCheck.errors[0];
+  else if (inference.modelVersion !== modelCard.version) fallbackReason = 'model_version_mismatch';
+
+  if (fallbackReason) {
+    record.fallback = { used: true, reason: fallbackReason };
+    record.status = TRIAGE_STATUS.MANUAL;
+  } else {
+    record.versions.model = { id: modelCard.modelId, version: modelCard.version };
+    const { suggestions, dropped } = interpretPredictions(inference.predictions, modelCard, quality.confidencePenalty);
+    record.suggestions = suggestions;
+    record.dropped = dropped;
+    if (!suggestions.length) { record.status = TRIAGE_STATUS.MANUAL; record.flags.push('no_confident_suggestion'); }
+  }
+
+  const domain = assessDomain({ submission: sub, record, suggestions: record.suggestions, quality, context, now: nowMs });
+  record.assessment = domain.assessment;
+  record.routing = domain.routing;
+  record.flags.push(...(domain.flags || []));
+  if (domain.status) record.status = domain.status;
+  if (!record.location) record.flags.push('location_missing');
+  audit(auditLog, {
+    type: 'record.created',
+    recordId,
+    details: { status: record.status, model: record.versions.model ? record.versions.model.version : 'none', ruleset: DOMAIN.rulesetVersion, fallback: !!record.fallback, suggestions: record.suggestions.length },
+  }, nowMs);
+  return { ok: true, record };
+}
+
+/* ----------------------------------------------------------------- review */
+
+export const ROLE_PERMISSIONS = Object.freeze({
+  citizen: Object.freeze(['submit', 'appeal']),
+  reviewer: Object.freeze(['review', 'create_work_order']),
+  supervisor: Object.freeze(['review', 'create_work_order', 'resolve_appeal']),
+  auditor: Object.freeze(['read_audit']),
+  system: Object.freeze(['submit', 'expire']),
+});
+export const APPEAL_WINDOW_DAYS = 30;
+export const APPEAL_REASONS = Object.freeze(['wrong_class', 'wrong_location', 'wrong_severity', 'new_evidence', 'other']);
+
+function can(actor, permission) {
+  return !!actor && typeof actor.id === 'string' && OPAQUE_ID.test(actor.id) && Array.isArray(ROLE_PERMISSIONS[actor.role]) && ROLE_PERMISSIONS[actor.role].includes(permission);
+}
+
+function deny(code, message) {
+  throw new TriageError(message, code);
+}
+
+/**
+ * Human decision. confirm: accept the top suggestion. correct: override class and/or
+ * severity (a reason is required). dismiss: close without work. A model suggestion is
+ * never final without this step, and a reporter cannot review their own report.
+ */
+export function applyReview(record, { actor, action, corrections = {}, reason = '' }, { now, auditLog = null }) {
+  const nowMs = toMs(now);
+  if (!can(actor, 'review')) deny('forbidden', 'This role may not review records.');
+  if (actor.id === record.reporterRef) deny('forbidden', 'A reporter may not review their own report.');
+  if (![TRIAGE_STATUS.PENDING, TRIAGE_STATUS.MANUAL].includes(record.status)) deny('invalid_state', `A record in state "${record.status}" cannot be reviewed.`);
+  if (!['confirm', 'correct', 'dismiss'].includes(action)) deny('invalid_action', 'Action must be confirm, correct or dismiss.');
+  const text = sanitizeNote(reason, 280);
+  if (action !== 'confirm' && text.length < 5) deny('reason_required', 'A reason of at least 5 characters is required.');
+  const next = clone(record);
+  const top = next.suggestions[0] || null;
+  let final = null;
+  let status;
+  if (action === 'dismiss') {
+    status = TRIAGE_STATUS.DISMISSED;
+  } else {
+    const cls = corrections.class || (top && top.class);
+    if (!cls || !has(DOMAIN.classes, cls)) deny('class_required', 'A valid class is required (no model suggestion to confirm).');
+    const sev = corrections.severity ?? (next.assessment && next.assessment.severity) ?? null;
+    if (sev !== null && !(Number.isInteger(sev) && sev >= 1 && sev <= 4)) deny('severity_invalid', 'Severity must be an integer from 1 to 4.');
+    if (action === 'confirm' && next.status === TRIAGE_STATUS.MANUAL && !corrections.class) deny('class_required', 'Manual-review records need the reviewer to choose a class.');
+    if (action === 'correct' && !corrections.class && corrections.severity === undefined && !corrections.routingOverride) deny('correction_empty', 'A correction must change something.');
+    const reroute = corrections.routingOverride ? sanitizeNote(String(corrections.routingOverride), 60) : null;
+    final = { class: cls, severity: sev, routing: reroute ? { target: reroute, category: 'reviewer_override', basis: 'human_override' } : next.routing };
+    status = action === 'confirm' ? TRIAGE_STATUS.CONFIRMED : TRIAGE_STATUS.CORRECTED;
+  }
+  next.review = { decision: action, byRole: actor.role, byId: actor.id, at: iso(nowMs), reason: text, suggestedClass: top ? top.class : null, overrode: action === 'correct' };
+  next.final = final;
+  next.status = status;
+  audit(auditLog, { type: `review.${status}`, recordId: record.recordId, actor, details: { action, overrode: action === 'correct', hadSuggestion: !!top } }, nowMs);
+  return next;
+}
+
+/**
+ * A work order exists only after a human confirmed or corrected the record. Orders
+ * carry no personal data: the evidence hash, class, severity and routing only.
+ */
+export function createWorkOrder(record, { actor }, { now, auditLog = null }) {
+  const nowMs = toMs(now);
+  if (!can(actor, 'create_work_order')) deny('forbidden', 'This role may not create work orders.');
+  if (![TRIAGE_STATUS.CONFIRMED, TRIAGE_STATUS.CORRECTED].includes(record.status) || !record.final) deny('not_confirmed', 'A human must confirm the record before a work order is created.');
+  const routing = record.final.routing;
+  if (!routing || !routing.target) deny('routing_unresolved', 'Routing is unresolved; a reviewer must set a destination first.');
+  const order = {
+    workOrderId: `wo-${sha256Hex(`${record.recordId}|${record.review.at}`).slice(0, 14)}`,
+    recordId: record.recordId,
+    domain: DOMAIN.id,
+    class: record.final.class,
+    severity: record.final.severity,
+    routeTo: routing.target,
+    routeCategory: routing.category,
+    deadlineHours: routing.deadlineHours ?? null,
+    evidenceSha256: record.evidence.sha256,
+    location: record.location ? { lat: record.location.lat, lng: record.location.lng } : null,
+    createdAt: iso(nowMs),
+    basis: 'human_confirmed_review',
+    advisoryNote: 'Created from a human decision. Model output is a suggestion only.',
+  };
+  audit(auditLog, { type: 'workorder.created', recordId: record.recordId, actor, details: { workOrderId: order.workOrderId, severity: order.severity ?? 0 } }, nowMs);
+  return order;
+}
+
+/** Reporter appeal of a dismissed or corrected record, within the appeal window. */
+export function submitAppeal(record, { actor, reasonCode, text = '' }, { now, auditLog = null }) {
+  const nowMs = toMs(now);
+  if (!can(actor, 'appeal') || actor.id !== record.reporterRef) deny('forbidden', 'Only the original reporter may appeal.');
+  if (![TRIAGE_STATUS.DISMISSED, TRIAGE_STATUS.CORRECTED].includes(record.status)) deny('invalid_state', 'Only dismissed or corrected records can be appealed.');
+  if (!APPEAL_REASONS.includes(reasonCode)) deny('reason_invalid', 'Unknown appeal reason.');
+  if (nowMs - Date.parse(record.review.at) > APPEAL_WINDOW_DAYS * 86400000) deny('window_closed', 'The appeal window has closed.');
+  const next = clone(record);
+  next.appeal = { reasonCode, text: sanitizeNote(text, 280), at: iso(nowMs), previousStatus: record.status, outcome: null };
+  next.status = TRIAGE_STATUS.APPEAL;
+  audit(auditLog, { type: 'appeal.submitted', recordId: record.recordId, actor, details: { reasonCode } }, nowMs);
+  return next;
+}
+
+/** A different staff member resolves the appeal (four-eyes). */
+export function resolveAppeal(record, { actor, decision, corrections = {}, reason = '' }, { now, auditLog = null }) {
+  const nowMs = toMs(now);
+  if (!can(actor, 'resolve_appeal')) deny('forbidden', 'Only a supervisor may resolve appeals.');
+  if (record.status !== TRIAGE_STATUS.APPEAL) deny('invalid_state', 'Record has no open appeal.');
+  if (actor.id === record.review.byId || actor.id === record.reporterRef) deny('forbidden', 'The original reviewer or reporter may not resolve the appeal.');
+  if (!['uphold', 'overturn'].includes(decision)) deny('invalid_action', 'Decision must be uphold or overturn.');
+  const text = sanitizeNote(reason, 280);
+  if (text.length < 5) deny('reason_required', 'A reason of at least 5 characters is required.');
+  const next = clone(record);
+  if (decision === 'uphold') {
+    next.status = record.appeal.previousStatus;
+  } else {
+    const cls = corrections.class || (record.final && record.final.class) || (record.suggestions[0] && record.suggestions[0].class);
+    if (!cls || !has(DOMAIN.classes, cls)) deny('class_required', 'Overturning needs a valid class.');
+    const sev = corrections.severity ?? (record.final && record.final.severity) ?? (record.assessment && record.assessment.severity) ?? null;
+    if (sev !== null && !(Number.isInteger(sev) && sev >= 1 && sev <= 4)) deny('severity_invalid', 'Severity must be an integer from 1 to 4.');
+    next.final = { class: cls, severity: sev, routing: record.final ? record.final.routing : record.routing };
+    next.status = TRIAGE_STATUS.CORRECTED;
+  }
+  next.appeal = { ...next.appeal, outcome: decision, resolvedAt: iso(nowMs), resolvedByRole: actor.role, resolutionReason: text };
+  audit(auditLog, { type: `appeal.${decision}`, recordId: record.recordId, actor, details: { decision } }, nowMs);
+  return next;
+}
+
+/* ------------------------------------------------------ duplicate grouping */
+
+/**
+ * Deterministic greedy clustering. Records are visited in (createdAt, recordId)
+ * order and join the first earlier cluster with the same group key whose leader is
+ * within `radiusM` plus the location uncertainty (capped at 2 x radiusM) and within
+ * `windowMs`. Records without a location stay on their own. Input order never
+ * changes the result.
+ */
+export function clusterReports(records, { radiusM, windowMs = 30 * 86400000, groupKey = defaultGroupKey } = {}) {
+  if (!isNum(radiusM) || radiusM <= 0) throw new TriageError('radiusM must be positive.', 'invalid_config');
+  const ordered = [...records].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.recordId < b.recordId ? -1 : 1));
+  const clusters = [];
+  for (const rec of ordered) {
+    const key = groupKey(rec);
+    let target = null;
+    if (rec.location) {
+      for (const c of clusters) {
+        if (c.key !== key || !c.leader.location) continue;
+        if (Math.abs(Date.parse(rec.createdAt) - Date.parse(c.leader.createdAt)) > windowMs) continue;
+        const slack = Math.min(2 * radiusM, radiusM + Math.max(rec.location.accuracyM, c.leader.location.accuracyM));
+        if (haversineMeters(rec.location.lat, rec.location.lng, c.leader.location.lat, c.leader.location.lng) <= slack) { target = c; break; }
+      }
+    }
+    if (target) target.members.push(rec); else clusters.push({ key, leader: rec, members: [rec] });
+  }
+  return clusters.map((c) => {
+    const located = c.members.filter((m) => m.location);
+    const sevs = c.members.map((m) => recordSeverity(m)).filter((s) => s !== null);
+    return {
+      clusterId: `cl-${sha256Hex(c.leader.recordId).slice(0, 12)}`,
+      key: c.key,
+      leaderId: c.leader.recordId,
+      memberIds: c.members.map((m) => m.recordId),
+      size: c.members.length,
+      class: recordClass(c.leader),
+      centroid: located.length ? { lat: round(located.reduce((s, m) => s + m.location.lat, 0) / located.length, 5), lng: round(located.reduce((s, m) => s + m.location.lng, 0) / located.length, 5) } : null,
+      maxSeverity: sevs.length ? Math.max(...sevs) : null,
+      firstSeenAt: c.members.reduce((m, r) => (r.createdAt < m ? r.createdAt : m), c.members[0].createdAt),
+      lastSeenAt: c.members.reduce((m, r) => (r.createdAt > m ? r.createdAt : m), c.members[0].createdAt),
+      status: c.leader.status,
+    };
   });
 }
 
-// ---------------------------------------------------------------------------
-// 9. Evaluation: precision and recall, overall and by difficult-condition slice
-// ---------------------------------------------------------------------------
+export function recordClass(record) {
+  return (record.final && record.final.class) || (record.suggestions[0] && record.suggestions[0].class) || null;
+}
+export function recordSeverity(record) {
+  if (record.final && record.final.severity) return record.final.severity;
+  return record.assessment && record.assessment.severity ? record.assessment.severity : null;
+}
+function defaultGroupKey(record) {
+  return recordClass(record) || 'unclassified';
+}
 
-function metricsFor(samples, labels) {
-  const perClass = {};
-  for (const l of labels) perClass[l] = { tp: 0, fp: 0, fn: 0, support: 0 };
-  let correct = 0;
-  for (const s of samples) {
-    if (s.truth === s.predicted) correct += 1;
-    if (Object.hasOwn(perClass, s.truth)) {
-      perClass[s.truth].support += 1;
-      if (s.truth === s.predicted) perClass[s.truth].tp += 1;
-      else perClass[s.truth].fn += 1;
-    }
-    if (Object.hasOwn(perClass, s.predicted) && s.truth !== s.predicted) perClass[s.predicted].fp += 1;
-  }
-  let pSum = 0;
-  let rSum = 0;
-  let fSum = 0;
-  let pN = 0;
-  let rN = 0;
-  let fN = 0;
-  for (const l of labels) {
-    const c = perClass[l];
-    c.precision = c.tp + c.fp > 0 ? round(c.tp / (c.tp + c.fp), 4) : null;
-    c.recall = c.support > 0 ? round(c.tp / c.support, 4) : null;
-    c.f1 = c.precision !== null && c.recall !== null && c.precision + c.recall > 0
-      ? round((2 * c.precision * c.recall) / (c.precision + c.recall), 4)
-      : c.precision !== null && c.recall !== null ? 0 : null;
-    if (c.precision !== null) { pSum += c.precision; pN += 1; }
-    if (c.recall !== null) { rSum += c.recall; rN += 1; }
-    if (c.f1 !== null) { fSum += c.f1; fN += 1; }
-  }
+/** True when another record already holds the same evidence hash (re-upload or replay). */
+export function findDuplicateEvidence(records, evidenceSha256) {
+  return records.find((r) => r.evidence && r.evidence.sha256 === evidenceSha256) || null;
+}
+
+/** Map features for a clusters list. Public output: no evidence, no reporter, rounded location. */
+export function toMapFeatures(clusters, { precision = 4 } = {}) {
   return {
-    n: samples.length,
-    accuracy: samples.length ? round(correct / samples.length, 4) : null,
-    macroPrecision: pN ? round(pSum / pN, 4) : null,
-    macroRecall: rN ? round(rSum / rN, 4) : null,
-    macroF1: fN ? round(fSum / fN, 4) : null,
-    perClass,
+    type: 'FeatureCollection',
+    features: clusters
+      .filter((c) => c.centroid)
+      .map((c) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [round(c.centroid.lng, precision), round(c.centroid.lat, precision)] },
+        properties: {
+          clusterId: c.clusterId,
+          class: c.class,
+          reports: c.size,
+          severity: c.maxSeverity,
+          status: c.status,
+          label: `${c.class ? (DOMAIN.classes[c.class] || {}).label || c.class : 'Unclassified'}, ${c.size} report${c.size === 1 ? '' : 's'}${c.maxSeverity ? `, severity ${SEVERITY_LABELS[c.maxSeverity]}` : ''}, ${STATUS_TEXT[c.status] || c.status}`,
+        },
+      })),
   };
 }
 
-/**
- * `samples`: `{ truth, predicted, slice?: { lighting, weather, quality } }` with labels from
- * the domain label list or 'none'. Slices are reported as `dimension=value` and flagged
- * `insufficient` below `minSupport`, so small slices are not read as evidence.
- */
-export function evaluateDetections(samples, { labels = DOMAIN.labels, minSupport = 20 } = {}) {
-  if (!Array.isArray(samples)) throw new PipelineError('samples_not_array');
-  const valid = samples.filter(
-    (s) => s && typeof s.truth === 'string' && typeof s.predicted === 'string',
-  );
-  const overall = metricsFor(valid, labels);
-  const groups = new Map();
-  for (const s of valid) {
-    if (!s.slice || typeof s.slice !== 'object') continue;
-    for (const dim of Object.keys(s.slice).sort()) {
-      const key = `${dim}=${String(s.slice[dim])}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(s);
-    }
+/** Mean-confidence grid over suggestions: a coarse confidence map, cells keyed by rounded corner. */
+export function buildConfidenceMap(records, { cellDeg = 0.001 } = {}) {
+  if (!isNum(cellDeg) || cellDeg <= 0) throw new TriageError('cellDeg must be positive.', 'invalid_config');
+  const cells = new Map();
+  for (const r of records) {
+    if (!r.location || !r.suggestions.length) continue;
+    const ix = Math.floor(r.location.lng / cellDeg);
+    const iy = Math.floor(r.location.lat / cellDeg);
+    const key = `${iy}:${ix}`;
+    const c = cells.get(key) || { iy, ix, n: 0, sum: 0, max: 0 };
+    c.n += 1; c.sum += r.suggestions[0].adjustedScore; c.max = Math.max(c.max, r.suggestions[0].adjustedScore);
+    cells.set(key, c);
   }
+  return [...cells.values()]
+    .sort((a, b) => a.iy - b.iy || a.ix - b.ix)
+    .map((c) => ({ cellId: `${c.iy}:${c.ix}`, south: round(c.iy * cellDeg, 6), west: round(c.ix * cellDeg, 6), sizeDeg: cellDeg, reports: c.n, meanConfidence: round(c.sum / c.n, 4), maxConfidence: round(c.max, 4) }));
+}
+
+/* ------------------------------------------------------------- evaluation */
+
+/**
+ * Picks the predicted class for scored samples: the highest score at or above that
+ * class's threshold, else "none". samples: [{ truth, scores: {class: score}, ... }].
+ */
+export function predictWithThresholds(sample, thresholds = Object.fromEntries(Object.entries(DOMAIN.classes).map(([k, v]) => [k, v.threshold]))) {
+  let best = 'none';
+  let bestScore = -1;
+  for (const [cls, score] of Object.entries(sample.scores || {})) {
+    if (has(thresholds, cls) && score >= thresholds[cls] && score > bestScore) { best = cls; bestScore = score; }
+  }
+  return best;
+}
+
+function prf(samples, classes) {
+  const per = {};
+  for (const cls of classes) {
+    let tp = 0; let fp = 0; let fn = 0; let support = 0;
+    for (const s of samples) {
+      if (s.truth === cls) support += 1;
+      if (s.predicted === cls && s.truth === cls) tp += 1;
+      else if (s.predicted === cls) fp += 1;
+      else if (s.truth === cls) fn += 1;
+    }
+    per[cls] = { tp, fp, fn, support, precision: tp + fp ? round(tp / (tp + fp), 4) : null, recall: tp + fn ? round(tp / (tp + fn), 4) : null };
+    per[cls].f1 = per[cls].precision && per[cls].recall ? round((2 * per[cls].precision * per[cls].recall) / (per[cls].precision + per[cls].recall), 4) : per[cls].precision === null || per[cls].recall === null ? null : 0;
+  }
+  const recalls = Object.values(per).map((p) => p.recall).filter((r) => r !== null);
+  return { perClass: per, macroRecall: recalls.length ? round(recalls.reduce((a, b) => a + b, 0) / recalls.length, 4) : null, n: samples.length };
+}
+
+/**
+ * Precision/recall per class, plus slices by subgroup (for example lighting and
+ * weather) and for low-quality inputs. A slice is flagged when its macro recall is
+ * more than `maxGap` below the overall figure, and listed under `insufficientSupport`
+ * when it has fewer than `minSupport` samples (so no conclusion should be drawn).
+ * samples: [{ truth, predicted, subgroup: {dim: value}, lowQuality: boolean }].
+ */
+export function evaluatePredictions(samples, { classes = Object.keys(DOMAIN.classes), minSupport = 20, maxGap = 0.1 } = {}) {
+  if (!Array.isArray(samples) || !samples.length) throw new TriageError('Evaluation needs samples.', 'insufficient_samples');
+  const overall = prf(samples, classes);
   const slices = {};
-  for (const key of [...groups.keys()].sort()) {
-    const m = metricsFor(groups.get(key), labels);
-    slices[key] = { ...m, insufficient: m.n < minSupport };
+  const push = (key, s) => { (slices[key] = slices[key] || []).push(s); };
+  for (const s of samples) {
+    for (const [dim, val] of Object.entries(s.subgroup || {})) push(`${dim}=${val}`, s);
+    push(s.lowQuality ? 'quality=low' : 'quality=ok', s);
   }
-  return { overall, slices, skipped: samples.length - valid.length, minSupport };
-}
-
-/** Flags slices whose macro recall trails the overall figure by more than `maxRecallGap`. */
-export function checkSliceRobustness(report, { maxRecallGap = 0.15 } = {}) {
-  const base = report.overall.macroRecall;
-  const failures = [];
-  for (const [key, s] of Object.entries(report.slices)) {
-    if (s.insufficient) failures.push({ slice: key, problem: 'insufficient_support', n: s.n });
-    else if (base !== null && s.macroRecall !== null && base - s.macroRecall > maxRecallGap) {
-      failures.push({ slice: key, problem: 'recall_gap', gap: round(base - s.macroRecall, 4) });
+  const bySlice = {};
+  const biasFlags = [];
+  const insufficientSupport = [];
+  for (const key of Object.keys(slices).sort()) {
+    const res = prf(slices[key], classes);
+    bySlice[key] = res;
+    if (res.n < minSupport) { insufficientSupport.push({ slice: key, n: res.n }); continue; }
+    if (overall.macroRecall !== null && res.macroRecall !== null && overall.macroRecall - res.macroRecall > maxGap) {
+      biasFlags.push({ slice: key, metric: 'macroRecall', value: res.macroRecall, overall: overall.macroRecall, gap: round(overall.macroRecall - res.macroRecall, 4), n: res.n });
     }
   }
-  return { ok: failures.length === 0, failures };
+  return { overall, bySlice, biasFlags, insufficientSupport, thresholds: { minSupport, maxGap } };
 }
 
-/** Compares a report with minimum targets, for example `{ macroPrecision: 0.8 }`. */
-export function meetsTargets(report, targets) {
-  const failures = [];
-  for (const [k, min] of Object.entries(targets)) {
-    const v = report.overall[k];
-    if (v === null || v === undefined || v < min) failures.push({ metric: k, value: v ?? null, min });
+/* ---------------------------------------------------- retention and timing */
+
+export function retentionDecision(record, now, policy = DOMAIN.retention) {
+  const nowMs = toMs(now);
+  const created = Date.parse(record.createdAt);
+  const day = 86400000;
+  if (record.legalHold) return { action: 'retain', reason: 'legal_hold', dueAt: null };
+  if (record.status === TRIAGE_STATUS.REJECTED || record.status === TRIAGE_STATUS.BLOCKED) {
+    const due = created + policy.rejectedDays * day;
+    return nowMs >= due ? { action: 'delete_record_and_media', reason: 'rejected_retention_elapsed', dueAt: iso(due) } : { action: 'retain', reason: 'within_rejected_retention', dueAt: iso(due) };
   }
-  return { ok: failures.length === 0, failures };
+  const closed = [TRIAGE_STATUS.CONFIRMED, TRIAGE_STATUS.CORRECTED, TRIAGE_STATUS.DISMISSED].includes(record.status);
+  if (record.status === TRIAGE_STATUS.APPEAL) return { action: 'retain', reason: 'appeal_open', dueAt: null };
+  if (!closed) return { action: 'retain', reason: 'open_case', dueAt: null };
+  const base = Date.parse(record.review.at);
+  const mediaDue = base + policy.mediaDays * day;
+  const recordDue = base + policy.recordDays * day;
+  if (nowMs >= recordDue) return { action: 'delete_record_and_media', reason: 'record_retention_elapsed', dueAt: iso(recordDue) };
+  if (nowMs >= mediaDue) return { action: 'delete_media_keep_record', reason: 'media_retention_elapsed', dueAt: iso(mediaDue) };
+  return { action: 'retain', reason: 'within_retention', dueAt: iso(mediaDue) };
 }
 
-// ---------------------------------------------------------------------------
-// 10. Messages and accessible summaries
-// ---------------------------------------------------------------------------
+/* ---------------------------------------------------------- explanation UI */
 
-/**
- * Message catalogs. Only English ships here. Other locales must be supplied by translators
- * through `translate(..., catalogs)`; missing keys fall back to English and never to a
- * machine translation.
- */
-export const MESSAGES = Object.freeze({
+const STATUS_TEXT = Object.freeze({
+  rejected_quality: 'photo not usable, please retake',
+  blocked_pending_redaction: 'waiting for privacy blurring',
+  needs_manual_review: 'waiting for a person to look at it',
+  pending_review: 'waiting for review',
+  confirmed: 'confirmed by staff',
+  corrected: 'reviewed and corrected by staff',
+  dismissed: 'reviewed and closed',
+  appeal_pending: 'appeal under review',
+});
+
+const MESSAGES = Object.freeze({
   en: Object.freeze({
-    advisory_notice: 'This is an automated suggestion. A staff member must confirm it before any action.',
-    severity_1: 'low severity',
-    severity_2: 'moderate severity',
-    severity_3: 'high severity',
-    severity_4: 'critical severity',
-    route_blocked_redaction: 'Waiting for privacy redaction of the photo',
-    route_retake_request: 'The photo could not be used, please take another',
-    route_manual_triage: 'Sent to a staff member to check by hand',
-    route_standard_review: 'Queued for staff review',
-    route_priority_review: 'Queued for priority staff review',
-    state_queued: 'Waiting for a reviewer',
-    state_in_review: 'Being reviewed',
-    state_escalated: 'Escalated to a supervisor',
-    state_confirmed: 'Confirmed by staff',
-    state_corrected: 'Corrected by staff',
-    state_rejected: 'Not accepted by staff. You may appeal.',
-    state_appealed: 'Appeal received',
-    state_appeal_overturned: 'Appeal accepted',
-    state_appeal_upheld: 'Appeal reviewed, original decision kept',
-    state_work_order_authorised: 'Work authorised by a supervisor',
-    retake_try_again: 'Please take the photo again.',
-    retake_hold_steady: 'Hold the phone steady to avoid blur.',
-    retake_more_light: 'Take the photo with more light.',
-    retake_avoid_glare: 'Avoid direct glare on the lens.',
-    retake_move_closer: 'Move a little closer to the problem.',
-    summary: 'Report {taskId}: {label}, {severity}, status: {state}. {notice}',
-    summary_unknown_label: 'not yet identified',
-    ...DOMAIN.messages,
+    advisory: 'This is a suggestion from an automated tool. A staff member decides what happens next.',
+    model: 'Suggested by model {id} version {version}, rules {ruleset}.',
+    suggestion: '{label}: confidence {pct} percent ({band}); the threshold for this class is {threshold} percent.',
+    none: 'The tool could not suggest a class with enough confidence.',
+    fallback: 'The automatic check was not available ({reason}), so this report goes straight to a person.',
+    quality: 'Photo conditions noted: {flags}. Confidence was lowered and a person will check it.',
+    reject: 'This photo cannot be used: {reasons}. Please retake it from a safe spot.',
+    blocked: 'Faces and vehicle plates must be blurred before this report can be stored.',
+    review: 'Reviewed by staff: {decision}. Reason: {reason}',
+    appeal: 'You can ask for another review within {days} days.',
+    limits: 'The tool can be wrong, especially at night, in rain or in poor light. It never decides on penalties or enforcement.',
   }),
 });
 
-function localeChain(locale) {
-  const chain = [];
-  if (typeof locale === 'string' && /^[a-z]{2,3}(-[A-Z]{2})?$/.test(locale)) {
-    chain.push(locale);
-    if (locale.includes('-')) chain.push(locale.split('-')[0]);
-  }
-  chain.push('en');
-  return chain;
+export const SUPPORTED_LOCALES = Object.freeze(Object.keys(MESSAGES));
+
+function fill(tpl, vars) {
+  return tpl.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 }
-
-export function translate(key, locale = 'en', params = {}, catalogs = MESSAGES) {
-  let template = key;
-  for (const l of localeChain(locale)) {
-    if (Object.hasOwn(catalogs, l) && Object.hasOwn(catalogs[l], key)) {
-      template = catalogs[l][key];
-      break;
-    }
-  }
-  return template.replace(/\{(\w+)\}/g, (m, name) =>
-    Object.hasOwn(params, name) ? String(params[name]).replace(/[<>{}]/g, '') : m,
-  );
-}
-
-/** Plain-text summary for screen readers: no colour or icon-only meaning, no markup. */
-export function describeForScreenReader(task, locale = 'en', catalogs = MESSAGES) {
-  const labelKey = task.finalLabel || task.suggestedLabel;
-  const label = labelKey ? translate(`label_${labelKey}`, locale, {}, catalogs) : translate('summary_unknown_label', locale, {}, catalogs);
-  return translate(
-    'summary',
-    locale,
-    {
-      taskId: task.taskId,
-      label,
-      severity: translate(`severity_${task.severity || 1}`, locale, {}, catalogs),
-      state: translate(`state_${task.state}`, locale, {}, catalogs),
-      notice: translate('advisory_notice', locale, {}, catalogs),
-    },
-    catalogs,
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 11. Orchestration: ingestion -> preprocessing -> inference -> policy -> review task
-// ---------------------------------------------------------------------------
-
-const TASK_ROUTES = Object.freeze(['manual_triage', 'standard_review', 'priority_review']);
 
 /**
- * Runs the stages in order for one submission. Only the routes that need a human create a
- * review task; a blocked or retake route returns no task. The model adapter, calibration
- * table, thresholds and domain context are all injected through `deps`.
+ * Plain-language explanation of a record. Locale falls back to English and says so,
+ * so a UI never shows a half-translated page without knowing. Only English text is
+ * shipped; further locales are added by extending MESSAGES.
  */
-export async function processSubmission(input, metrics, deps = {}) {
-  const now = deps.now === undefined ? Date.now() : deps.now;
-  const v = validateSubmission(input, { now });
-  if (!v.ok) return { ok: false, stage: 'validation', errors: v.errors };
-  const submission = v.value;
-  const quality = assessQuality(metrics, deps.qualityThresholds);
-  const inference = await runInference(deps.adapter, submission, {
-    timeoutMs: deps.timeoutMs,
-    calibration: deps.calibration === undefined ? null : deps.calibration,
+export function explainRecord(record, locale = 'en') {
+  const lang = String(locale).split('-')[0];
+  const cat = MESSAGES[lang] || MESSAGES.en;
+  const lines = [];
+  const add = (code, key, vars = {}) => lines.push({ code, text: fill(cat[key], vars) });
+  add('advisory', 'advisory');
+  if (record.status === TRIAGE_STATUS.REJECTED) add('reject', 'reject', { reasons: record.quality.rejectReasons.join(', ') });
+  if (record.status === TRIAGE_STATUS.BLOCKED) add('blocked', 'blocked');
+  if (record.versions.model) add('model', 'model', { id: record.versions.model.id, version: record.versions.model.version, ruleset: record.versions.ruleset });
+  for (const s of record.suggestions) add('suggestion', 'suggestion', { label: s.label, pct: round(s.adjustedScore * 100, 0), band: s.band, threshold: round(s.threshold * 100, 0) });
+  if (record.fallback) add('fallback', 'fallback', { reason: record.fallback.reason });
+  else if (!record.suggestions.length && ![TRIAGE_STATUS.REJECTED, TRIAGE_STATUS.BLOCKED].includes(record.status)) add('none', 'none');
+  if (record.quality && record.quality.flags.length) add('quality', 'quality', { flags: record.quality.flags.join(', ') });
+  if (record.review) add('review', 'review', { decision: record.review.decision, reason: record.review.reason || 'none given' });
+  if (record.status === TRIAGE_STATUS.DISMISSED || record.status === TRIAGE_STATUS.CORRECTED) add('appeal', 'appeal', { days: APPEAL_WINDOW_DAYS });
+  add('limits', 'limits');
+  return { locale: MESSAGES[lang] ? lang : 'en', localeFallback: !MESSAGES[lang], lines, summary: `${record.domain} report, ${STATUS_TEXT[record.status] || record.status}`, assessmentRules: record.assessment ? record.assessment.rules || [] : [] };
+}
+
+/**
+ * Status tracking for a reporter. Short steps with plain text and a state flag, so a
+ * screen reader can announce "step 2 of 4, current".
+ */
+export function statusTimeline(record) {
+  const order = ['received', 'checked', 'reviewed', 'closed'];
+  const closed = [TRIAGE_STATUS.CONFIRMED, TRIAGE_STATUS.CORRECTED, TRIAGE_STATUS.DISMISSED].includes(record.status);
+  let current = 'checked';
+  if (record.status === TRIAGE_STATUS.PENDING || record.status === TRIAGE_STATUS.MANUAL || record.status === TRIAGE_STATUS.APPEAL) current = 'reviewed';
+  if (closed) current = 'closed';
+  if (record.status === TRIAGE_STATUS.REJECTED || record.status === TRIAGE_STATUS.BLOCKED) current = 'checked';
+  const text = {
+    received: 'Report received.',
+    checked: record.status === TRIAGE_STATUS.REJECTED ? 'The photo could not be used. Please retake it.' : record.status === TRIAGE_STATUS.BLOCKED ? 'Waiting for faces and plates to be blurred.' : 'Photo checked.',
+    reviewed: 'A staff member is reviewing the report.',
+    closed: 'Review finished. See the outcome.',
+  };
+  const idx = order.indexOf(current);
+  return order.map((step, i) => ({
+    step,
+    position: i + 1,
+    of: order.length,
+    state: i < idx ? 'done' : i === idx ? 'current' : 'upcoming',
+    text: text[step],
+    ariaLabel: `Step ${i + 1} of ${order.length}: ${text[step]} ${i < idx ? 'Done.' : i === idx ? 'Current step.' : 'Not started.'}`,
+  }));
+}
+
+/* ====================================================================
+ * Water-leak rules
+ * ==================================================================== */
+
+/** Validates the asset map: [{ assetId, pipeClass: trunk|distribution|service, workDesk, points }]. Data comes from the utility. */
+export function validateAssetMap(ctx) {
+  const errors = [];
+  const assets = (ctx && ctx.assets) || [];
+  if (!assets.length) return { ok: false, errors: ['assets_empty'] };
+  const seen = new Set();
+  assets.forEach((a, i) => {
+    if (!a || typeof a.assetId !== 'string' || !OPAQUE_ID.test(a.assetId) || seen.has(a.assetId)) errors.push(`asset_${i}_id_invalid`);
+    else seen.add(a.assetId);
+    if (!a || !['trunk', 'distribution', 'service'].includes(a.pipeClass)) errors.push(`asset_${i}_pipe_class_invalid`);
+    if (!a || typeof a.workDesk !== 'string' || !a.workDesk) errors.push(`asset_${i}_desk_missing`);
+    if (!a || !Array.isArray(a.points) || a.points.length < 2 || !a.points.every((p) => p && isNum(p.lat) && isNum(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180)) errors.push(`asset_${i}_points_invalid`);
   });
-  const base = decideRoute({ submission, quality, inference, measures: deps.measures, thresholds: deps.thresholds });
-  const decision = refineDecision(base, submission, deps);
-  const task = TASK_ROUTES.includes(decision.route) ? createReviewTask(submission, decision, { now }) : null;
-  const chain = appendAudit(
-    deps.chain || createAuditChain(),
-    {
-      at: new Date(toMs(now)).toISOString(),
-      actorRole: 'system',
-      actorRef: 'pipeline',
-      action: 'route',
-      taskId: task ? task.taskId : null,
-      fromState: null,
-      toState: task ? task.state : null,
-    },
-    { hash: deps.hash || hashHex },
-  );
-  return { ok: true, stage: 'routed', submission, quality, inference, decision, task, chain };
+  return { ok: errors.length === 0, errors };
 }
 
-// ---------------------------------------------------------------------------
-// Domain: asset matching under location uncertainty, weather context, geotag correction
-// ---------------------------------------------------------------------------
-
-const HEAVY_RAIN_MM = 40;
-const MAJOR_MAIN_MM = 300;
+function distanceToPolylineM(lat, lng, points) {
+  const k = Math.cos(lat * RAD);
+  const px = (p) => (p.lng - lng) * RAD * k * EARTH_RADIUS_M;
+  const py = (p) => (p.lat - lat) * RAD * EARTH_RADIUS_M;
+  let best = Infinity;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const ax = px(points[i]); const ay = py(points[i]);
+    const dx = px(points[i + 1]) - ax; const dy = py(points[i + 1]) - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : clamp(-(ax * dx + ay * dy) / len2, 0, 1);
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
 
 /**
- * Finds registry assets that could be the source of a report. `assets`:
- * `{ assetId, kind, diameterMm, lat, lng }`. The search radius is 1.5 times the reported
- * GPS accuracy (at least 25 m, at most 300 m). With exactly one candidate the match is
- * `single_candidate`; several candidates are `multiple_candidates` and the operator
- * chooses. A weak GPS fix (worse than 50 m) is always reported as `uncertain`.
+ * Finds the pipes a report could belong to. The search distance is 30 m plus the
+ * reported location accuracy (capped at 100 m). If the accuracy is poor and the
+ * candidates belong to different work desks, the result is `uncertain` and the
+ * candidates are listed for an operator instead of guessing.
  */
-export function locateAssets(location, assets, { maxCandidates = 5 } = {}) {
-  if (!validLatLng(location) || !Array.isArray(assets)) {
-    return { status: 'no_asset_in_range', uncertain: true, searchRadiusM: null, candidates: [] };
+export function matchAsset(location, assets) {
+  if (!location) return { status: 'no_location', asset: null, candidates: [] };
+  if (location.accuracyM > DOMAIN.maxAccuracyM) return { status: 'too_uncertain', asset: null, candidates: [] };
+  const limit = DOMAIN.snapRadiusM + Math.min(location.accuracyM, DOMAIN.maxAccuracyM);
+  const near = (assets || [])
+    .map((a) => ({ a, d: distanceToPolylineM(location.lat, location.lng, a.points) }))
+    .filter((x) => x.d <= limit)
+    .sort((x, y) => x.d - y.d || (x.a.assetId < y.a.assetId ? -1 : 1));
+  if (!near.length) return { status: 'no_asset_in_range', asset: null, candidates: [] };
+  const candidates = near.slice(0, 5).map((x) => ({ assetId: x.a.assetId, pipeClass: x.a.pipeClass, distanceM: round(x.d, 1) }));
+  const desks = new Set(near.map((x) => x.a.workDesk));
+  if (near.length > 1 && location.accuracyM > DOMAIN.uncertainAccuracyM && desks.size > 1) return { status: 'uncertain', asset: null, candidates };
+  return { status: 'matched', asset: near[0].a, candidates: [candidates[0]] };
+}
+
+/** Weather input is only used when fresh. Heavy rain makes surface water an unreliable sign of a pipe break. */
+export function weatherContext(weather, now) {
+  if (!weather || !isNum(weather.rainfallMmPerHour) || weather.rainfallMmPerHour < 0 || typeof weather.observedAt !== 'string') return { used: false, reason: 'weather_missing', heavyRain: false };
+  const age = (toMs(now) - Date.parse(weather.observedAt)) / 3600000;
+  if (!isNum(age) || age < -0.1 || age > DOMAIN.weatherMaxAgeHours) return { used: false, reason: 'weather_stale', heavyRain: false };
+  return { used: true, reason: 'fresh', heavyRain: weather.rainfallMmPerHour >= DOMAIN.heavyRainMmPerHour, rainfallMmPerHour: weather.rainfallMmPerHour };
+}
+
+/**
+ * Severity rubric (1 low to 4 critical): base by class (leak 2, flooding 2, tap 1),
+ * +1 for a visible large water area (0.25 of the frame or more), +1 when the matched
+ * pipe is a trunk main (leak and flooding only), -1 for flooding during heavy rain
+ * (likely rainwater). Automatic severity is capped at 3.
+ */
+export function scoreSeverity({ suggestions, asset, weather }) {
+  const top = suggestions[0];
+  if (!top) return { severity: null, rules: [{ rule: 'no_suggestion', fired: true, effect: 'severity left for the operator' }] };
+  const base = top.class === 'damaged_tap' ? 1 : 2;
+  let sev = base;
+  const rules = [{ rule: `base_${top.class}`, fired: true, effect: `start at ${base}` }];
+  const large = top.areaFraction !== null && top.areaFraction >= 0.25;
+  rules.push({ rule: 'large_visible_water', fired: large, effect: large ? '+1' : 'no change' });
+  if (large) sev += 1;
+  const trunk = !!asset && asset.pipeClass === 'trunk' && top.class !== 'damaged_tap';
+  rules.push({ rule: 'trunk_main_nearby', fired: trunk, effect: trunk ? '+1' : 'no change' });
+  if (trunk) sev += 1;
+  const rain = top.class === 'street_flooding' && weather.heavyRain;
+  rules.push({ rule: 'heavy_rain_confounder', fired: rain, effect: rain ? '-1, surface water may be rainwater' : 'no change' });
+  if (rain) sev -= 1;
+  const capped = sev > DOMAIN.autoSeverityCap;
+  rules.push({ rule: 'automatic_severity_cap', fired: capped, effect: capped ? `capped at ${DOMAIN.autoSeverityCap}` : 'no change' });
+  return { severity: clamp(Math.min(DOMAIN.autoSeverityCap, sev), 1, 4), rules };
+}
+
+function assessDomain({ submission, suggestions, context, now }) {
+  const flags = [];
+  const match = matchAsset(submission.location, context && context.assets);
+  const wx = weatherContext(context && context.weather, now);
+  if (!wx.used) flags.push(wx.reason);
+  if (wx.heavyRain) flags.push('weather_confounder');
+  const sev = scoreSeverity({ suggestions, asset: match.asset, weather: wx });
+  let routing = null;
+  if (match.status === 'matched') {
+    routing = { target: match.asset.workDesk, category: `water_${match.asset.pipeClass}`, basis: 'asset_map', assetId: match.asset.assetId, deadlineHours: null };
+  } else {
+    flags.push(match.status === 'uncertain' ? 'location_uncertain' : `routing_${match.status}`);
   }
-  const accuracy = isNum(location.accuracyM) ? location.accuracyM : 100;
-  const radius = clamp(accuracy * 1.5, 25, 300);
-  const found = [];
-  for (const a of assets) {
-    if (!a || typeof a.assetId !== 'string' || !validLatLng(a)) continue;
-    const d = haversineMeters(location.lat, location.lng, a.lat, a.lng);
-    if (d <= radius) {
-      found.push({
-        assetId: a.assetId,
-        kind: typeof a.kind === 'string' ? a.kind : 'unknown',
-        diameterMm: isNum(a.diameterMm) ? a.diameterMm : null,
-        distanceM: round(d, 1),
-      });
+  const top = suggestions[0];
+  const suspectedMajorLeak = !!top && top.class !== 'damaged_tap' && sev.severity >= 3 && match.status === 'matched' && match.asset.pipeClass !== 'service' && !(top.class === 'street_flooding' && wx.heavyRain);
+  return {
+    assessment: { severity: sev.severity, severityLabel: sev.severity ? SEVERITY_LABELS[sev.severity] : null, rules: sev.rules, suspectedMajorLeak, assetMatch: { status: match.status, candidates: match.candidates }, weather: { used: wx.used, heavyRain: wx.heavyRain } },
+    routing,
+    flags,
+  };
+}
+
+/**
+ * Keeps a model suggestion apart from a confirmed incident. Only a human decision
+ * makes an incident `confirmed`. A suspected major leak is a queue priority label.
+ */
+export function incidentState(record) {
+  if (record.status === TRIAGE_STATUS.CONFIRMED || record.status === TRIAGE_STATUS.CORRECTED) return { state: 'confirmed', modelSuggestionOnly: false };
+  if (record.status === TRIAGE_STATUS.DISMISSED) return { state: 'dismissed', modelSuggestionOnly: false };
+  if ([TRIAGE_STATUS.REJECTED, TRIAGE_STATUS.BLOCKED].includes(record.status)) return { state: 'unverified', modelSuggestionOnly: false };
+  if (record.assessment && record.assessment.suspectedMajorLeak) return { state: 'suspected_major_leak', modelSuggestionOnly: true };
+  return { state: record.suggestions.length ? 'suspected' : 'unverified', modelSuggestionOnly: record.suggestions.length > 0 };
+}
+
+/** Operator queue order: suspected major leaks first, then severity, then oldest first. Stable and deterministic. */
+export function prioritizeQueue(records) {
+  const open = records.filter((r) => [TRIAGE_STATUS.PENDING, TRIAGE_STATUS.MANUAL].includes(r.status));
+  return open
+    .map((r) => ({ r, major: r.assessment && r.assessment.suspectedMajorLeak ? 1 : 0, sev: (r.assessment && r.assessment.severity) || 0 }))
+    .sort((a, b) => b.major - a.major || b.sev - a.sev || (a.r.createdAt < b.r.createdAt ? -1 : a.r.createdAt > b.r.createdAt ? 1 : a.r.recordId < b.r.recordId ? -1 : 1))
+    .map((x) => x.r.recordId);
+}
+
+/** Reports on the same pipe and class are one incident. */
+export function waterGroupKey(record) {
+  return `${recordClass(record) || 'unclassified'}|${(record.routing && record.routing.assetId) || 'no_asset'}`;
+}
+export function clusterWaterReports(records, options = {}) {
+  return clusterReports(records, { radiusM: DOMAIN.duplicateRadiusM, groupKey: waterGroupKey, ...options });
+}
+
+/* ------------------------------------------------------ offline submission */
+
+/** An empty offline queue. Queues are plain data and are returned new on every change. */
+export function createOfflineQueue() {
+  return { version: 1, items: [] };
+}
+
+/**
+ * Adds a submission captured offline. The submission is validated first, the queue is
+ * bounded, and a repeat (same submission id or same evidence hash) is not added twice.
+ */
+export function enqueueOffline(queue, submission, deviceNow) {
+  const checked = validateSubmission(submission, deviceNow);
+  if (!checked.ok) return { queue, status: 'invalid', errors: checked.errors };
+  if (queue.items.some((i) => i.submissionId === submission.submissionId || i.evidenceSha256 === checked.value.media.evidenceSha256)) return { queue, status: 'duplicate', errors: [] };
+  if (queue.items.length >= OFFLINE_LIMITS.maxItems) return { queue, status: 'queue_full', errors: [] };
+  const item = { submissionId: submission.submissionId, evidenceSha256: checked.value.media.evidenceSha256, capturedAt: checked.value.capturedAt, enqueuedAt: iso(toMs(deviceNow)), attempts: 0, submission: clone(submission) };
+  return { queue: { ...queue, items: [...queue.items, item] }, status: 'queued', errors: [] };
+}
+
+/**
+ * Sync step. `process(submission)` is the caller's upload or triage call and returns
+ * `{ ok: true, recordId }` or throws. Items older than the maximum age expire (the
+ * reporter should resubmit), failures stay queued and are retried up to
+ * `maxAttempts`. Items go out oldest capture first, so order is stable.
+ */
+export function syncOfflineQueue(queue, { now, process }) {
+  const nowMs = toMs(now);
+  const items = [...queue.items].sort((a, b) => (a.capturedAt < b.capturedAt ? -1 : a.capturedAt > b.capturedAt ? 1 : a.submissionId < b.submissionId ? -1 : 1));
+  const remaining = [];
+  const synced = [];
+  const expired = [];
+  const failed = [];
+  for (const item of items) {
+    if (nowMs - Date.parse(item.capturedAt) > OFFLINE_LIMITS.maxAgeHours * 3600000) { expired.push(item.submissionId); continue; }
+    let result;
+    try {
+      result = process(clone(item.submission));
+    } catch {
+      result = null;
     }
+    if (result && result.ok === true) { synced.push({ submissionId: item.submissionId, recordId: result.recordId || null }); continue; }
+    const attempts = item.attempts + 1;
+    if (attempts >= OFFLINE_LIMITS.maxAttempts) failed.push(item.submissionId);
+    else remaining.push({ ...item, attempts });
   }
-  found.sort((a, b) => a.distanceM - b.distanceM || (a.assetId < b.assetId ? -1 : 1));
-  const status = found.length === 0 ? 'no_asset_in_range' : found.length === 1 ? 'single_candidate' : 'multiple_candidates';
-  return {
-    status,
-    uncertain: status !== 'single_candidate' || accuracy > 50,
-    searchRadiusM: round(radius, 1),
-    candidates: found.slice(0, maxCandidates),
-  };
-}
-
-/** True when recent rainfall (mm in the last 24 h) or an alert makes flooding likely rain-driven. */
-export function isRainDriven(weather, { heavyRainMm = HEAVY_RAIN_MM } = {}) {
-  if (!weather || typeof weather !== 'object') return false;
-  return weather.rainfallAlert === true || (isNum(weather.rainMm24h) && weather.rainMm24h >= heavyRainMm);
-}
-
-/** Operator geotag correction. Same rules as any correction: at most 2 km, audited. */
-export function correctGeotag(task, newLocation, actor, ctx = {}) {
-  return applyReviewAction(task, 'correct', actor, { correction: { location: newLocation }, reason: 'wrong_location' }, ctx);
-}
-
-/**
- * Combines asset, weather and confidence. Rules (all advisory, a human confirms before
- * dispatch): a high-confidence visible leak on a single matched main of at least 300 mm
- * becomes a `major_suspected_leak` at priority 1; street flooding during heavy rain is
- * suggested for the stormwater team instead of water supply; an uncertain or ambiguous
- * location is flagged and never raises priority.
- */
-export function refineDecision(decision, submission, deps = {}) {
-  const reasons = [...decision.reasons];
-  const located = Array.isArray(deps.assets) ? locateAssets(submission.location, deps.assets) : null;
-  if (located) reasons.push(`asset_${located.status}`);
-  const label = decision.suggestedLabel;
-  let department = label ? 'water_supply' : null;
-  if (label === 'street_flooding' && isRainDriven(deps.weather)) {
-    department = 'stormwater';
-    reasons.push('rain_driven_flooding');
-  }
-  let { priority, route } = decision;
-  const top = located && located.status === 'single_candidate' ? located.candidates[0] : null;
-  if (
-    label === 'visible_leak' &&
-    decision.confidenceBand === 'high' &&
-    top &&
-    top.diameterMm !== null &&
-    top.diameterMm >= MAJOR_MAIN_MM
-  ) {
-    priority = 1;
-    reasons.push('major_suspected_leak');
-  }
-  if (priority <= 2 && (route === 'standard_review' || route === 'priority_review')) route = 'priority_review';
-  return {
-    ...decision,
-    priority,
-    route,
-    reasons,
-    suggestedDepartment: department,
-    assetMatch: located,
-    needsLocationConfirmation: decision.needsLocationConfirmation || Boolean(located && located.uncertain),
-  };
+  return { queue: { ...queue, items: remaining }, synced, expired, failed };
 }
