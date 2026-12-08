@@ -78,6 +78,7 @@ npx vitest run src/services/treeInventoryMigrations.test.js    # tree schema mig
 npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page public-projection tests (#749)
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
+npx vitest run src/services/formOcrCorrectionService.test.js # form OCR review and correction workflow tests (#2735)
 npx vitest run src/services/buildingAccessibilityWalkthroughService.test.js    # public-building accessibility audit tests (#2731)
 npx vitest run src/services/wasteCollectionVerificationService.test.js    # waste overflow and missed-collection verification tests (#2719)
 npx vitest run src/services/accessibilityConformanceRunnerService.test.js    # accessibility conformance runner tests (#2836)
