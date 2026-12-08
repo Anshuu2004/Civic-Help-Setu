@@ -79,6 +79,7 @@ npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page publi
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
 npx vitest run src/services/evidenceVaultService.test.js        # secure evidence vault, grants and derivatives tests (#2830)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
+npx vitest run src/services/signalCrossingMonitorService.test.js    # signal and crossing visibility monitor tests (#2723)
 npx vitest run src/services/geospatialJurisdictionResolverService.test.js    # geospatial jurisdiction resolver tests (#2834)
 npx vitest run src/services/seniorDoorstepServiceRequestService.test.js # senior doorstep service request and visit verification tests (#2813)
 npx vitest run src/services/semanticDuplicateGrievanceService.test.js # cross-channel duplicate grievance detection tests (#2733)
