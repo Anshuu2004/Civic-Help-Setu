@@ -264,7 +264,7 @@ function hasControlChars(text) {
   return false;
 }
 
-const normaliseKey = (key) => String(key).toLowerCase().replace(/[^a-z]/g, '');
+const normaliseKey = (key) => String(key).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export function findForbiddenFields(value, path = '', found = [], depth = 0) {
   if (value === null || typeof value !== 'object' || depth > 6) return found;

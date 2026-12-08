@@ -79,7 +79,7 @@ describe('infrastructure-only intake', () => {
 
   it('rejects fields about people, vehicles, risk scores and exact locations at any depth', () => {
     const { svc } = make();
-    const bad = [{ name: 'A' }, { phone: '1' }, { suspect: 'x' }, { victim: 'x' }, { vehicleNumber: 'x' }, { riskScore: 5 }, { dangerScore: 5 }, { meta: { exactLocation: 'x' } }, { deviceId: 'd' }, { ip: '1.1.1.1' }];
+    const bad = [{ name: 'A' }, { phone: '1' }, { suspect: 'x' }, { victim: 'x' }, { vehicleNumber: 'x' }, { riskScore: 5 }, { dangerScore: 5 }, { meta: { exactLocation: 'x' } }, { deviceId: 'd' }, { ip: '1.1.1.1' }, { base64: 'x' }];
     for (const b of bad) expect(() => svc.submitReport(report(b))).toThrow(SafetyReportError);
     expect(findForbiddenFields({ a: { gps: 1 } })).toEqual(['a.gps']);
   });
