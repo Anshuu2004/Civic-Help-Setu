@@ -29,7 +29,6 @@ const ResourceExchangePage = () => {
   const [filterState, setFilterState] = useState('');
   const [filterAvailability, setFilterAvailability] = useState('');
   const [creating, setCreating] = useState(false);
-  const [creatingRequest, setCreatingRequest] = useState(false);
   const [newListing, setNewListing] = useState({
     title: '',
     category: '',
@@ -95,7 +94,7 @@ const ResourceExchangePage = () => {
       } else {
         toast?.error(result.errors?.[0]?.reason || t('errors.submission_failed'));
       }
-    } catch (err) {
+    } catch {
       toast?.error(t('errors.submission_failed'));
     } finally {
       setCreating(false);
@@ -112,7 +111,6 @@ const ResourceExchangePage = () => {
       toast?.error(t('errors.select_listing'));
       return;
     }
-    setCreatingRequest(true);
     try {
       const result = await window.api
         .post('/neighbourhood-resource-exchange', {
@@ -139,7 +137,6 @@ const ResourceExchangePage = () => {
     } catch (err) {
       toast?.error(t('errors.submission_failed'));
     } finally {
-      setCreatingRequest(false);
     }
   };
 
