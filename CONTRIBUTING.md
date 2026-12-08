@@ -76,6 +76,7 @@ npx vitest run src/services/treeInventoryMigrations.test.js    # tree schema mig
 npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page public-projection tests (#749)
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
+npx vitest run src/services/sourceReliabilityService.test.js    # source reliability scoring and contradiction resolver tests (#2824)
 npx vitest run src/services/pedestrianBarrierService.test.js       # pedestrian barrier graph & service tests (#757)
 npx vitest run src/services/pedestrianBarrierMigrations.test.js    # pedestrian schema migration/rollback tests (#757)
 npx vitest run tests/pedestrian-barriers.test.js                   # pedestrian barrier API validation tests (#757)
