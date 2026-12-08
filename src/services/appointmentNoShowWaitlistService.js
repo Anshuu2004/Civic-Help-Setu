@@ -554,7 +554,7 @@ export function createWaitlistDesk(options = {}) {
     },
     exportAudit(actor) {
       need(actor, 'audit:read');
-      return audit.map((e) => ({ ...e }));
+      return audit.map((e) => JSON.parse(JSON.stringify(e)));
     },
     exportAggregate(actor, k = 5) {
       need(actor, 'audit:read');
