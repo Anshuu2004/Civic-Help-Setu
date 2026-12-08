@@ -621,6 +621,8 @@ function AppRoot() {
                             <Route path="/civic-contributions" element={<CivicContributionPipelineWorkspace />} />
                             <Route path="/contribution-pipeline" element={<CivicContributionPipelineWorkspace />} />
                             <Route path="/workspace-template-sources" element={<LegalSourceReviewWorkspace />} />
+                            <Route path="/evidence-bundles" element={<VerifiableEvidenceBundleWorkspace />} />
+                            <Route path="/verifiable-evidence-bundles" element={<VerifiableEvidenceBundleWorkspace />} />
                             <Route path="/evidence-dossier" element={<EvidenceDossierWorkspace />} />
                             <Route path="/verify-evidence" element={<EvidenceDossierWorkspace />} />
                             <Route path="/evidence-manifest" element={<EvidenceDossierWorkspace />} />
@@ -637,6 +639,9 @@ function AppRoot() {
                             <Route path="/services/jurisdiction" element={<JurisdictionSearchWorkspace />} />
                             <Route path="/preparation-packet" element={<ApplicationPreparationPacketWorkspace />} />
                             <Route path="/application-packet" element={<ApplicationPreparationPacketWorkspace />} />
+                            <Route path="/fee-evidence" element={<FeeEvidenceAssistant />} />
+                            <Route path="/fee-evidence-assistant" element={<FeeEvidenceAssistant />} />
+                            <Route path="/service-centre-fees" element={<FeeEvidenceAssistant />} />
                             <Route path="/fee-receipt-directory" element={<FeeReceiptDirectoryWorkspace />} />
                             <Route path="/fee-directory" element={<FeeReceiptDirectoryWorkspace />} />
                             <Route path="/grievance-sla-planner" element={<GrievanceSlaPlannerWorkspace />} />
