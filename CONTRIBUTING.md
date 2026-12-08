@@ -74,6 +74,7 @@ npm test -- --run src/services/counterDemandForecastingService.test.js # counter
 npm test -- --run src/services/serviceOutageForecastService.test.js # outage forecast and verified fallback recommender tests (#2832)
 npm test -- --run src/pages/CounterDemandForecastingWorkspace.test.jsx # counter demand workspace UI tests (#764)
 npx vitest run src/services/treeInventoryService.test.js       # tree inventory domain/security tests (#749)
+npx vitest run src/services/appointmentNoShowWaitlistService.test.js # appointment no-show forecast and waitlist optimizer (#2819)
 npx vitest run src/services/treeInventoryMigrations.test.js    # tree schema migration/rollback tests (#749)
 npx vitest run src/pages/TreeHealthInventory.test.jsx          # tree page public-projection tests (#749)
 npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree component/accessibility tests (#749)
