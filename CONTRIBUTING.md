@@ -119,6 +119,7 @@ npx vitest run src/services/childSafeHazardReportService.test.js # child-safe ha
 npx vitest run src/services/ruleScenarioSimulatorService.test.js    # rules-engine scenario simulator tests (#2826)
 npx vitest run src/services/drainHazardDetectionService.test.js   # drain blockage and sanitation hazard pipeline tests (#2741)
 npx vitest run src/services/waterLeakTriageService.test.js    # water-leak and pipeline-break visual triage tests (#2720)
+npx vitest run src/services/resolutionFeedbackService.test.js src/pages/ResolutionFeedbackWorkspace.test.jsx # post-resolution feedback survey service and workspace tests (#2857)
 npx vitest run src/services/handwrittenCounterIntakeService.test.js # handwritten counter intake tests (#2736)
 npx vitest run src/services/damageAssessmentTriageService.test.js    # damage assessment triage tests (#2837)
 npx vitest run src/services/footpathAccessibilityAuditService.test.js# footpath accessibility audit pipeline tests (#2742)
