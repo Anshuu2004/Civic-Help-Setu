@@ -144,6 +144,8 @@ npx vitest run src/pages/AccessibleRouteBarrierWorkspace.test.jsx  # accessible 
 Architecture, data model, state machine, graph routing rules, and verification integrity for the accessible pedestrian route barrier map are documented in [docs/ACCESSIBLE_PEDESTRIAN_ROUTE_BARRIERS.md](docs/ACCESSIBLE_PEDESTRIAN_ROUTE_BARRIERS.md).
 npx vitest run src/services/streetlightService.test.js        # streetlight clustering & repair service tests (#756)
 npx vitest run src/services/streetlightAccessControl.test.js  # streetlight RBAC & privacy scoping tests (#756)
+npx vitest run src/services/complaintStatusTimelineService.test.js # complaint status timeline, department handoff history, roles and corrections tests (#2846)
+npx vitest run src/pages/ComplaintStatusTimelineWorkspace.test.jsx # complaint status timeline workspace UI tests (#2846)
 npx vitest run src/services/streetlightMigrations.test.js     # streetlight schema migration & rollback tests (#756)
 npx vitest run src/pages/StreetlightOutageWorkspace.test.jsx   # streetlight workspace & accessible UI tests (#756)
 npx vitest run src/data/ghgInventoryContract.test.js          # GHG inventory calculation & projection contract tests (#753)
