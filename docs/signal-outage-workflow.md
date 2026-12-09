@@ -56,7 +56,7 @@ with a fixed list of allowed keys per endpoint; unknown keys are refused.
 | --- | --- | --- |
 | `GET /` | anyone | Form configuration: areas, asset types, conditions, listed locations (no coordinates), notices, storage kind |
 | `POST /reports` | signed in | Submit a report. Body: `jurisdiction`, `assetType`, `declaredCondition`, `observedAt` (UTC ISO), `clientRequestId`, and either `assetId` or `location` + `roadClass`; optional `note` (280 characters) |
-| `GET /reports/mine` | signed in | Own reports (latest 50) with status and whether an appeal is possible |
+| `GET /reports/mine` | signed in | Own reports with status and whether an appeal is possible: up to 50, newest first (with more than 50, which 50 is not guaranteed; there is no composite index) |
 | `GET /incidents?jurisdiction=&view=open\|closed` | staff | Review queue for one area, sorted by tier, score and age |
 | `POST /incidents/:id/claim` | reviewer, supervisor | Claim a pending review item |
 | `POST /incidents/:id/decide` | the reviewer who claimed it | `decision`: confirmed, corrected (with `finalLabel`) or dismissed; optional `note` |
@@ -121,6 +121,9 @@ signalOutageJurisdictions/{area}                 audit chain head { auditSeq, au
 signalOutageJurisdictions/{area}/audit/{seq}     hash-chained audit entries, stored exactly as hashed
 signalOutageJurisdictions/{area}/notifications/{id}
 ```
+
+The collections are written only through the Admin SDK. Browser clients are denied by the existing
+catch-all rule in `firebase/firestore.rules` (`match /{document=**} { allow read, write: if false; }`).
 
 Behaviour without Firestore:
 
