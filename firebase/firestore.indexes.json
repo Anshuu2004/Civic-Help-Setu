@@ -832,6 +832,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "streetlightOutages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "stateKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "closedAtMs",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

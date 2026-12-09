@@ -106,6 +106,8 @@ npx vitest run src/services/roadDefectTriageService.test.js    # road-surface de
 npx vitest run src/services/potholeDetectionService.test.js        # pothole and road-surface triage pipeline tests (#2738)
 npx vitest run src/services/womenSafetyInfrastructureReportService.test.js # women-safety infrastructure reporting tests (#2814)
 npx vitest run src/services/streetlightOutageService.test.js    # streetlight outage detection tests (#2724)
+npx vitest run src/services/streetlightOutageWorkflow.test.js api/_lib/streetlightOutageReportStore.test.js # streetlight outage reporting workflow and store tests (#2744)
+npx vitest run tests/streetlight-outage-reports.test.js src/pages/StreetlightOutageReportingWorkspace.test.jsx # streetlight outage reporting API and page tests (#2744)
 npx vitest run src/services/counterAppointmentService.test.js # counter appointment slots, booking, cancellation and capacity tests (#2844)
 npx vitest run tests/counter-appointments.test.js                 # counter appointments API auth, capacity and validation tests (#2844)
 npx vitest run src/pages/CounterAppointmentWorkspace.test.jsx     # counter appointment workspace UI tests (#2844)

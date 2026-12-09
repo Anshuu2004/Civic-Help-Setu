@@ -1,7 +1,10 @@
 # Streetlight outage detection with night-image enhancement (#2724)
 
-Status: core module only. `src/services/streetlightOutageService.js` is a pure, dependency-free library
-with tests. It is not wired into any page, route or store yet. Last verified: 2026-12-08.
+Status: core module. `src/services/streetlightOutageService.js` is a pure, dependency-free library
+with tests. Since #2744 its rules are used by a persistent reporting workflow with an API route and a page
+(`/streetlight-outage-reports`); see [streetlight-outage-reporting-workflow.md](streetlight-outage-reporting-workflow.md).
+That workflow takes reports without photos, so the night-frame preprocessing, inference contract and
+calibration described below are still not called by any route. Last verified: 2026-12-09.
 
 ## What is and is not included
 
@@ -12,8 +15,10 @@ geospatial grouping, outage-age rules with critical locations, an operator confi
 override and appeal, a hash-chained audit log, analytics with small-cell suppression, retention helpers,
 a message catalog and an evaluation harness.
 
-Not included: a camera or upload pipeline, OpenCV itself, any trained model or weights, real face and
-plate masking, persistence, HTTP routes, notification delivery, UI.
+Not included in this module: a camera or upload pipeline, OpenCV itself, any trained model or weights, real
+face and plate masking, persistence, HTTP routes, notification delivery, UI. The reporting workflow (#2744)
+adds Firestore persistence, the HTTP routes, in-app status notifications and the UI around this module;
+SMS, e-mail or push delivery is still not built.
 
 ## Data flow
 
@@ -107,8 +112,10 @@ journey and translations are UI work not covered here.
 
 ## Limits
 
-In memory, single process, store capped at 100000 outages. Fixed UTC offset per jurisdiction. Evaluation
-tests use seeded synthetic data and prove the harness, not any real model.
+This module's own store and review queue are in memory, single process, capped at 100000 outages. The
+reporting workflow (#2744) does not use them: it keeps records in Firestore and reuses the pure functions.
+Fixed UTC offset per jurisdiction. Evaluation tests use seeded synthetic data and prove the harness, not any
+real model.
 
 ## Rollout and rollback
 
@@ -118,5 +125,6 @@ one pilot ward, then wider use. Rollback is turning the flag off; the module has
 ## Remaining work before production
 
 Upload and masking pipeline, OpenCV plus an evaluated night-scene model and dataset, real pole inventory
-integration and persistence, authentication, notification delivery, mobile multilingual accessible UI,
-and legal and data-protection review.
+integration, notification delivery outside the app, translations of the new page, and legal and
+data-protection review. Persistence, authentication, a mobile-friendly accessible UI and in-app status
+tracking were added by #2744.
