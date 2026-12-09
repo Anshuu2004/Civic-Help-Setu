@@ -56,6 +56,7 @@ const JurisdictionSearchWorkspace = lazy(() => import('./pages/JurisdictionSearc
 const ApplicationPreparationPacketWorkspace = lazy(() => import('./pages/ApplicationPreparationPacketWorkspace'));
 const FeeReceiptDirectoryWorkspace = lazy(() => import('./pages/FeeReceiptDirectoryWorkspace'));
 const DepartmentEscalationGuideWorkspace = lazy(() => import('./pages/DepartmentEscalationGuideWorkspace'));
+const ComplaintAcknowledgementSlipWorkspace = lazy(() => import('./pages/ComplaintAcknowledgementSlipWorkspace'));
 const GrievanceSlaPlannerWorkspace = lazy(() => import('./pages/GrievanceSlaPlannerWorkspace'));
 const RtiCaseManagerWorkspace = lazy(() => import('./pages/RtiCaseManagerWorkspace'));
 const TenderWatchlistWorkspace = lazy(() => import('./pages/TenderWatchlistWorkspace'));
@@ -139,6 +140,7 @@ const DraftRetentionCleanupWorkspace = lazy(() => import('./pages/DraftRetention
 const ServiceCatalogExportWorkspace = lazy(() => import('./pages/ServiceCatalogExportWorkspace'));
 const StaleDataAlertsWorkspace = lazy(() => import('./pages/StaleDataAlertsWorkspace'));
 const AdminSourceCitationCheckerWorkspace = lazy(() => import('./pages/AdminSourceCitationCheckerWorkspace'));
+const ResolutionFeedbackWorkspace = lazy(() => import('./pages/ResolutionFeedbackWorkspace'));
 const ServiceNextStepGuideWorkspace = lazy(() => import('./pages/ServiceNextStepGuideWorkspace'));
 const RecommendationFeedbackLoopWorkspace = lazy(() => import('./pages/RecommendationFeedbackLoopWorkspace'));
 const SearchResultExplanationsWorkspace = lazy(() => import('./pages/SearchResultExplanationsWorkspace'));
@@ -168,6 +170,7 @@ const ReliefOperationsWorkspace = lazy(() => import('./pages/ReliefOperationsWor
 const DisasterReliefBoardWorkspace = lazy(() => import('./pages/DisasterReliefBoardWorkspace'));
 const GhgInventoryWorkspace = lazy(() => import('./pages/GhgInventoryWorkspace'));
 const OfflineEmergencyCardWorkspace = lazy(() => import('./pages/OfflineEmergencyCardWorkspace'));
+const PublicContactDirectoryPage = lazy(() => import('./pages/PublicContactDirectoryPage'));
 const WaterQualityRegister = lazy(() => import('./pages/WaterQualityRegister'));
 const PublicProjectsWorkspace = lazy(() => import('./pages/PublicProjectsWorkspace'));
 const WardIssueHeatmapWorkspace = lazy(() => import('./pages/WardIssueHeatmapWorkspace'));
@@ -226,6 +229,7 @@ const PublicNoticeArchiveWorkspace = lazy(() => import('./pages/PublicNoticeArch
 const UtilityOutageAssistanceWorkspace = lazy(() => import('./pages/UtilityOutageAssistanceWorkspace'));
 const AccessibilityAccommodationDirectoryWorkspace = lazy(() => import('./pages/AccessibilityAccommodationDirectoryWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
+const OfficeServiceHoursWorkspace = lazy(() => import('./pages/OfficeServiceHoursWorkspace'));
 const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueObservatoryWorkspace'));
 const TransportLostAndFoundWorkspace = lazy(() => import('./pages/TransportLostAndFoundWorkspace'));
 const BusStopAccessibilityAuditWorkspace = lazy(() => import('./pages/BusStopAccessibilityAuditWorkspace'));
@@ -482,6 +486,8 @@ function AppRoot() {
                             <Route path="/stale-data-alerts" element={<StaleDataAlertsWorkspace />} />
                             <Route path="/admin/citation-checker" element={<AdminSourceCitationCheckerWorkspace />} />
                             <Route path="/admin-citation-checker" element={<AdminSourceCitationCheckerWorkspace />} />
+                            <Route path="/resolution-feedback" element={<ResolutionFeedbackWorkspace />} />
+                            <Route path="/admin/resolution-feedback" element={<ResolutionFeedbackWorkspace initialIdentity="admin" />} />
                             <Route path="/next-step-guide" element={<ServiceNextStepGuideWorkspace />} />
                             <Route path="/service-next-steps" element={<ServiceNextStepGuideWorkspace />} />
                             <Route path="/recommendation-feedback" element={<RecommendationFeedbackLoopWorkspace />} />
@@ -633,6 +639,7 @@ function AppRoot() {
                             <Route path="/encrypted-locker" element={<DigitalEvidenceLockerWorkspace />} />
                             <Route path="/track" element={<Track />} />
                             <Route path="/office-closure-calendar" element={<OfficeClosureCalendarPage />} />
+                            <Route path="/office-service-hours" element={<OfficeServiceHoursWorkspace />} />
                             <Route path="/retention-verification" element={<RetentionVerificationPage />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
                             <Route path="/related-cases" element={<DuplicateCaseDetectorWorkspace />} />
@@ -647,6 +654,8 @@ function AppRoot() {
                             <Route path="/fee-directory" element={<FeeReceiptDirectoryWorkspace />} />
                             <Route path="/escalation-guide" element={<DepartmentEscalationGuideWorkspace />} />
                             <Route path="/department-escalation-guide" element={<DepartmentEscalationGuideWorkspace />} />
+                            <Route path="/complaint-slip" element={<ComplaintAcknowledgementSlipWorkspace />} />
+                            <Route path="/complaint-acknowledgement-slip" element={<ComplaintAcknowledgementSlipWorkspace />} />
                             <Route path="/grievance-sla-planner" element={<GrievanceSlaPlannerWorkspace />} />
                             <Route path="/grievance-escalation-planner" element={<GrievanceSlaPlannerWorkspace />} />
                             <Route path="/rti-case-manager" element={<RtiCaseManagerWorkspace />} />
@@ -713,6 +722,8 @@ function AppRoot() {
                             <Route path="/food-safety-workspace" element={<FoodSafetyWorkspace />} />
                             <Route path="/fssai-redressal" element={<FoodSafetyWorkspace />} />
                             <Route path="/food-adulteration-audit" element={<FoodSafetyWorkspace />} />
+                            <Route path="/contact-directory" element={<PublicContactDirectoryPage />} />
+                            <Route path="/public-contact-directory" element={<PublicContactDirectoryPage />} />
                             <Route path="/offline-emergency-card" element={<OfflineEmergencyCardWorkspace />} />
                             <Route path="/emergency-card" element={<OfflineEmergencyCardWorkspace />} />
                             <Route path="/services/offline-emergency-card" element={<OfflineEmergencyCardWorkspace />} />
