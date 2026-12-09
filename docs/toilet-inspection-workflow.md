@@ -238,7 +238,7 @@ checklist form, review queue, facility conditions and history, tickets, notifica
 - Demo mode, when Clerk is not configured: the same workflow runs inside the browser tab with synthetic
   facilities, synthetic seed data and a role selector. Nothing is sent to a server.
 - Offline: in live mode a submission that fails with a network error is kept in local storage
-  (`civic.toiletInspection.offlineQueue.v1`) and sent again when the browser is online, using the core
+  (`civic_toilet_inspection_queue_v1`, deleted by "Clear my data") and sent again when the browser is online, using the core
   service's retry schedule. The page must have loaded once while online to get the facility list. A
   resend of the same inspection is accepted once. A changed resend is reported as a conflict for a
   supervisor to look at.

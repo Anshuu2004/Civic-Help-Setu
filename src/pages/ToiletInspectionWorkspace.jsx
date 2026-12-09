@@ -24,7 +24,8 @@ import { DEFAULT_SCORING, computeScore, createOfflineQueue } from '../services/t
 import { CHECKLIST_SCHEMA_VERSION, checklistConfig, planTickets, workflowMessages } from '../services/toiletInspectionWorkflow';
 import { createDemoInspectionClient, createHttpInspectionClient } from '../services/toiletInspectionClient';
 
-export const OFFLINE_QUEUE_KEY = 'civic.toiletInspection.offlineQueue.v1';
+// Registered in privacyConsentService.js, so "Clear my data" deletes unsent drafts.
+export const OFFLINE_QUEUE_KEY = 'civic_toilet_inspection_queue_v1';
 const ROLE_LABELS = { inspector: 'Inspector', supervisor: 'Supervisor', maintenance: 'Maintenance staff', auditor: 'Auditor' };
 const GRADE_LABELS = { good: 'Good', fair: 'Fair', poor: 'Poor', critical_attention: 'Needs urgent attention', incomplete: 'Incomplete' };
 const STATUS_LABELS = { submitted: 'Waiting for review', confirmed: 'Confirmed', rejected: 'Rejected', open: 'Open', in_progress: 'In progress', done: 'Done' };
