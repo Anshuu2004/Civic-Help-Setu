@@ -847,6 +847,17 @@
       "fields": [
         { "fieldPath": "audience", "order": "ASCENDING" },
         { "fieldPath": "seq", "order": "DESCENDING" }
+      "collectionGroup": "streetlightOutages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "stateKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "closedAtMs",
+          "order": "DESCENDING"
+        }
       ]
     }
   ],
