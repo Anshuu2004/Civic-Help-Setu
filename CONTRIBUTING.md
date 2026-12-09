@@ -185,6 +185,7 @@ npx vitest run src/services/publicContactDirectoryService.test.js src/pages/Publ
 Architecture, data model, spatial clustering algorithms, explainability ruleset, and technician workflows for streetlight outages are documented in [docs/streetlight-outage-clustering.md](docs/streetlight-outage-clustering.md).
 
 Architecture, data model, calculation methodology, uncertainty bands, role/jurisdiction scoping, retention and rollback for the municipal greenhouse-gas inventory are documented in [docs/municipal-greenhouse-gas-inventory.md](docs/municipal-greenhouse-gas-inventory.md).
+npx vitest run src/services/civicIssueCategoryGuideService.test.js src/pages/CivicIssueCategoryGuidePage.test.jsx tests/civic-issue-category-guide.test.js # civic issue category guide rules, page and API tests (#2849)
 npx vitest run src/services/waterQualityService.test.js        # water quality domain & supersession tests (#754)
 npx vitest run src/services/waterQualityRulesEngine.test.js    # deterministic IS 10500 compliance tests (#754)
 npx vitest run src/services/waterQualityValidation.test.js     # anti-PII & schema validation tests (#754)

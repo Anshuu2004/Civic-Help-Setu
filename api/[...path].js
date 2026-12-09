@@ -167,6 +167,7 @@ import civicReleaseLedger from "./_lib/handlers/civic-release-ledger.js";
 import civicChaosEngineering from "./_lib/handlers/civic-chaos-engineering.js";
 import complaintQualityCoach from "./_lib/handlers/complaint-quality-coach.js";
 import grievanceCompletenessCoach from "./_lib/handlers/grievance-completeness-coach.js";
+import civicIssueCategoryGuide from "./_lib/handlers/civic-issue-category-guide.js";
 import civicEvidenceLocker from "./_lib/handlers/civic-evidence-locker.js";
 import journeyBenchmark from "./_lib/handlers/journey-benchmark.js";
 import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
@@ -345,6 +346,7 @@ const baseHandlers = {
   "civic-chaos-engineering": civicChaosEngineering,
   "complaint-quality-coach": complaintQualityCoach,
   "grievance-completeness-coach": grievanceCompletenessCoach,
+  "civic-issue-category-guide": civicIssueCategoryGuide,
   "civic-evidence-locker": civicEvidenceLocker,
   "service-change-sandbox": serviceChangeSandbox,
   "journey-benchmark": journeyBenchmark,
@@ -614,6 +616,7 @@ export function createApiDispatcher({
       "agent-approval-inbox",
       "grievance-department-routing",
       "grievance-completeness-coach",
+      "civic-issue-category-guide",
       "accessibility-barrier-sla",
       "accessibility-accommodation",
       "waterbody-restoration",
