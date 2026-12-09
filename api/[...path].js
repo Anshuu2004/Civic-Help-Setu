@@ -40,6 +40,7 @@ import catalogueVisualQa from "./_lib/handlers/catalogue-visual-qa.js";
 import certificateReadiness from "./_lib/handlers/certificate-readiness.js";
 import communityFacility from "./_lib/handlers/community-facility-corrections.js";
 import contactVerificationCampaign from "./_lib/handlers/contact-verification-campaign.js";
+import publicContactDirectory from "./_lib/handlers/public-contact-directory.js";
 import civicContributionPipeline from "./_lib/handlers/civic-contribution-pipeline.js";
 import counterDemandReports from "./_lib/handlers/counter-demand-reports.js";
 import crematorium from "./_lib/handlers/crematorium-corrections.js";
@@ -54,6 +55,7 @@ import pdsObservations from "./_lib/handlers/pds-observations.js";
 import pensionLifeCertificate from "./_lib/handlers/pension-life-certificate.js";
 import parkMaintenanceSchedule from "./_lib/handlers/park-maintenance-schedule.js";
 import counterAppointments from "./_lib/handlers/counter-appointments.js";
+import officeServiceHours from "./_lib/handlers/office-service-hours.js";
 import officeComparison from "./_lib/handlers/office-comparison.js";
 import officeVerificationCampaigns from "./_lib/handlers/office-verification-campaigns.js";
 import officeQueueObservatory from "./_lib/handlers/office-queue-observatory.js";
@@ -147,6 +149,7 @@ import pedestrianBarriers from "./_lib/handlers/pedestrian-barriers.js";
 import accessibilityBarrierSla from "./_lib/handlers/accessibility-barrier-sla.js";
 import waterQualityRegister from "./_lib/handlers/water-quality-register.js";
 import waterbodyRestoration from "./_lib/handlers/waterbody-restoration.js";
+import waterPointLocator from "./_lib/handlers/water-point-locator.js";
 import publicProjects from "./_lib/handlers/public-projects.js";
 import wardIssueHeatmap from "./_lib/handlers/ward-issue-heatmap.js";
 import tenantAdministration from "./_lib/handlers/tenant-administration.js";
@@ -165,6 +168,7 @@ import civicReleaseLedger from "./_lib/handlers/civic-release-ledger.js";
 import civicChaosEngineering from "./_lib/handlers/civic-chaos-engineering.js";
 import complaintQualityCoach from "./_lib/handlers/complaint-quality-coach.js";
 import grievanceCompletenessCoach from "./_lib/handlers/grievance-completeness-coach.js";
+import civicIssueCategoryGuide from "./_lib/handlers/civic-issue-category-guide.js";
 import civicEvidenceLocker from "./_lib/handlers/civic-evidence-locker.js";
 import journeyBenchmark from "./_lib/handlers/journey-benchmark.js";
 import civicKnowledgeGraph from "./_lib/handlers/civic-knowledge-graph.js";
@@ -240,6 +244,7 @@ const baseHandlers = {
 
   "catalogue-visual-qa": catalogueVisualQa,
   "contact-verification-campaign": contactVerificationCampaign,
+  "public-contact-directory": publicContactDirectory,
 
   "civic-surveys": civicSurveys,
   "accessibility-inspector": accessibilityInspector,
@@ -269,6 +274,7 @@ const baseHandlers = {
   "pds-observations": pdsObservations,
   "park-maintenance-schedule": parkMaintenanceSchedule,
   "counter-appointments": counterAppointments,
+  "office-service-hours": officeServiceHours,
   "pedestrian-barriers": pedestrianBarriers,
   "accessibility-barrier-sla": accessibilityBarrierSla,
   "accessibility-accommodation": accessibilityAccommodation,
@@ -317,6 +323,7 @@ const baseHandlers = {
   "ward-budget-proposals": wardBudgetProposals,
   "water-quality-register": waterQualityRegister,
   "waterbody-restoration": waterbodyRestoration,
+  "water-point-locator": waterPointLocator,
   "ward-issue-heatmap": wardIssueHeatmap,
   "water-tanker-reports": waterTankerReports,
   "workflow-completion-analytics": workflowCompletionAnalytics,
@@ -341,6 +348,7 @@ const baseHandlers = {
   "civic-chaos-engineering": civicChaosEngineering,
   "complaint-quality-coach": complaintQualityCoach,
   "grievance-completeness-coach": grievanceCompletenessCoach,
+  "civic-issue-category-guide": civicIssueCategoryGuide,
   "civic-evidence-locker": civicEvidenceLocker,
   "service-change-sandbox": serviceChangeSandbox,
   "journey-benchmark": journeyBenchmark,
@@ -610,17 +618,21 @@ export function createApiDispatcher({
       "agent-approval-inbox",
       "grievance-department-routing",
       "grievance-completeness-coach",
+      "civic-issue-category-guide",
       "accessibility-barrier-sla",
       "accessibility-accommodation",
       "waterbody-restoration",
+      "water-point-locator",
       "tree-plantation-survival",
       "park-maintenance-schedule",
       "counter-appointments",
+      "office-service-hours",
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
       "workflow-completion-analytics",
       "contact-verification-campaign",
+      "public-contact-directory",
       "public-notice-archive",
       "utility-outage-assistance",
       "office-queue-observatory",
