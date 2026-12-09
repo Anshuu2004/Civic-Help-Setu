@@ -55,6 +55,7 @@ const DuplicateCaseDetectorWorkspace = lazy(() => import('./pages/DuplicateCaseD
 const JurisdictionSearchWorkspace = lazy(() => import('./pages/JurisdictionSearchWorkspace'));
 const ApplicationPreparationPacketWorkspace = lazy(() => import('./pages/ApplicationPreparationPacketWorkspace'));
 const FeeReceiptDirectoryWorkspace = lazy(() => import('./pages/FeeReceiptDirectoryWorkspace'));
+const ComplaintAcknowledgementSlipWorkspace = lazy(() => import('./pages/ComplaintAcknowledgementSlipWorkspace'));
 const GrievanceSlaPlannerWorkspace = lazy(() => import('./pages/GrievanceSlaPlannerWorkspace'));
 const RtiCaseManagerWorkspace = lazy(() => import('./pages/RtiCaseManagerWorkspace'));
 const TenderWatchlistWorkspace = lazy(() => import('./pages/TenderWatchlistWorkspace'));
@@ -644,6 +645,8 @@ function AppRoot() {
                             <Route path="/service-centre-fees" element={<FeeEvidenceAssistant />} />
                             <Route path="/fee-receipt-directory" element={<FeeReceiptDirectoryWorkspace />} />
                             <Route path="/fee-directory" element={<FeeReceiptDirectoryWorkspace />} />
+                            <Route path="/complaint-slip" element={<ComplaintAcknowledgementSlipWorkspace />} />
+                            <Route path="/complaint-acknowledgement-slip" element={<ComplaintAcknowledgementSlipWorkspace />} />
                             <Route path="/grievance-sla-planner" element={<GrievanceSlaPlannerWorkspace />} />
                             <Route path="/grievance-escalation-planner" element={<GrievanceSlaPlannerWorkspace />} />
                             <Route path="/rti-case-manager" element={<RtiCaseManagerWorkspace />} />
