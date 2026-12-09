@@ -2,7 +2,9 @@
 
 Module: `src/services/floodDepthEstimationService.js`. Tests: `src/services/floodDepthEstimationService.test.js`.
 
-This is a pure, dependency-free core. It turns calibrated camera observations, gauge readings, rainfall and elevation into a graded, advisory flood alert that carries a depth range, sources, times and uncertainty. It has no storage, network access or UI. It is written so an API and a UI can be wired to it later. Nothing in the existing app imports it.
+This is a pure, dependency-free core. It turns calibrated camera observations, gauge readings, rainfall and elevation into a graded, advisory flood alert that carries a depth range, sources, times and uncertainty. The module itself has no storage, network access or UI.
+
+**Wired into the app since #2748.** The reporting workflow (`docs/flood-depth-reporting-workflow.md`) uses this module behind the API `/api/flood-depth-reports`, with storage, a resident report form, a public dashboard and an authority review screen at `/flood-depth-reports`. #2748 added, additively: `estimateDepthFromManualReading` (a person reads a calibrated marker on site; same calibration and geometry, no image), `manualEstimates` in `fuseEvidence` (kind `reference_reading`, counted as a calibrated depth kind in `gradeAdvisory`), `maxAgeMinutes.manual` (120 minutes), a shared geometry helper used by both estimators, and combining marks (for example Devanagari vowel signs) kept in `renderAlert` place labels. The camera path, the image quality gate and `infer` are not used by the workflow.
 
 ## Scope and honesty
 - The "estimator" is reference-object geometry (visible fraction of an object of known height). There are no learned weights in this change. A machine-learning model can be injected as `infer`; it is recorded and compared with the geometry but cannot change the level.
@@ -12,7 +14,8 @@ This is a pure, dependency-free core. It turns calibrated camera observations, g
 
 ## Data flow
 ```
-upload/API (not built)  ->  quality gate  ->  geometry estimate (needs valid calibration)
+camera input (not wired) -> quality gate -> geometry estimate (needs valid calibration)
+manual marker reading (#2748, /api/flood-depth-reports) -> estimateDepthFromManualReading (same geometry)
                                                       |
  gauge, rain, elevation, uncalibrated reports  ->  fuseEvidence  ->  gradeAdvisory (rules)
                                                       |                       |
@@ -30,7 +33,7 @@ Every result carries `versions: { model, rules, schema }`.
 - Advisory: `level` (`none`, `info`, `watch`, `warning`, `emergency_candidate`), `possibleLevel`, `depthRangeCm { lowCm, highCm, lowerBoundOnly }`, `publishState`, `requiredApproverRole`, `reasons`, `reviewFlags`, `issuedAt`, `validUntil`, `sources`, `excludedSources`, `versions`.
 
 ## Rules that are enforced in code
-1. No valid calibration means no depth. Expired, invalid or mismatched calibrations are reported, not used.
+1. No valid calibration means no depth. Expired, invalid or mismatched calibrations are reported, not used. This applies to camera observations and to manual marker readings (#2748).
 2. Depth is always a range, rounded outward to 5 cm. A fully submerged reference gives a lower bound only.
 3. A single uncalibrated photo never produces a depth and never exceeds `watch`. Many uncalibrated photos still cap at `watch` and go to review.
 4. The level uses the lower end of the fused range. If the upper end reaches a higher level, `possibleLevel` says so.
@@ -77,13 +80,13 @@ Every result carries `versions: { model, rules, schema }`.
 The module handles numbers and ids only. A deployment must redact faces and number plates before any image is stored, keep original images only as long as the review needs (suggested: delete within 30 days, shorter if not needed), keep audit events without image content, and publish only the range and level. Retention values here are suggestions that need local legal review.
 
 ## Accessibility notes
-Use the rendered `text` in a live region, show the level as text plus an icon, make the review queue keyboard operable, and keep the alert short enough to read aloud. The UI journey is not built here.
+Use the rendered `text` in a live region, show the level as text plus an icon, make the review queue keyboard operable, and keep the alert short enough to read aloud. The UI journey is built in #2748 (`src/pages/FloodDepthReportingWorkspace.jsx`), which also registers a draft Hindi alert catalog.
 
 ## Limits
 Geometry assumes the reference object is vertical, in the water plane and well measured; camera angle and waves widen error that the `pixelErrorPx` and `residualErrorFraction` inputs must capture. Rain and elevation only raise concern; they do not estimate depth. Placeholder thresholds are not validated against any real event.
 
 ## Rollout and rollback
-The module is additive and unused, so merging changes no behaviour. Suggested rollout: run in shadow beside existing manual reports, compare, calibrate thresholds with the local authority, then enable `info` and `watch` only, with human approval for everything higher. Rollback is turning the feature flag off; no data migration exists.
+When it was merged (#2728) the module was additive and unused. Since #2748 it is used by the flood reporting workflow; that workflow can be removed by taking out its route and page without changing this module. Suggested rollout: run in shadow beside existing manual reports, compare, calibrate thresholds with the local authority, then enable `info` and `watch` only, with human approval for everything higher. Rollback is turning the feature flag off; no data migration exists.
 
 ## Not covered here
-Upload API and storage, face and plate redaction of images, real OpenCV pipeline, a trained and evaluated model with a real dataset, deployed notification channels, translated alert text, the user interface, and legal review of thresholds.
+Face and plate redaction of images, real OpenCV pipeline, a trained and evaluated model with a real dataset, deployed notification channels (the #2748 workflow has in-app notifications only), reviewed translations (#2748 ships a draft Hindi catalog), camera upload, and legal review of thresholds. The report API, storage and user interface for manual readings are in #2748.

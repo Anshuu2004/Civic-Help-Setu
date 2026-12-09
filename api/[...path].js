@@ -130,6 +130,7 @@ import searchQueryRecovery from "./_lib/handlers/search-query-recovery.js";
 import civicDataCleanRoom from "./_lib/handlers/civic-data-clean-room.js";
 
 import floodIncidentReports from "./_lib/handlers/flood-incident-reports.js";
+import floodDepthReports from "./_lib/handlers/flood-depth-reports.js";
 import schoolZoneAudits from "./_lib/handlers/school-zone-audits.js";
 import civicDraftSync from "./_lib/handlers/civic-draft-sync.js";
 import schoolDefectRegister from "./_lib/handlers/school-defect-register.js";
@@ -266,6 +267,7 @@ const baseHandlers = {
   "fire-compliance-feedback": fireCompliance,
   "firewall-scan": firewallScan,
   "flood-incident-reports": floodIncidentReports,
+  "flood-depth-reports": floodDepthReports,
   "heat-relief-observations": heatReliefObservations,
   "heatwave-cooling-directory": heatReliefObservations,
   "knowledge-provenance": knowledgeProvenance,
@@ -644,6 +646,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "flood-depth-reports",
       "toilet-inspections",
       "illegal-dumping-hotspots",
       "signal-outage-reports",

@@ -174,6 +174,7 @@ const StreetlightOutageWorkspace = lazy(() => import('./pages/StreetlightOutageW
 const StreetlightOutageReportingWorkspace = lazy(() => import('./pages/StreetlightOutageReportingWorkspace'));
 const ReliefOperationsWorkspace = lazy(() => import('./pages/ReliefOperationsWorkspace'));
 const DisasterReliefBoardWorkspace = lazy(() => import('./pages/DisasterReliefBoardWorkspace'));
+const FloodDepthReportingWorkspace = lazy(() => import('./pages/FloodDepthReportingWorkspace'));
 const GhgInventoryWorkspace = lazy(() => import('./pages/GhgInventoryWorkspace'));
 const OfflineEmergencyCardWorkspace = lazy(() => import('./pages/OfflineEmergencyCardWorkspace'));
 const PublicContactDirectoryPage = lazy(() => import('./pages/PublicContactDirectoryPage'));
@@ -739,6 +740,8 @@ function AppRoot() {
                             <Route path="/services/relief-operations" element={<ReliefOperationsWorkspace />} />
                             <Route path="/disaster-relief-board" element={<DisasterReliefBoardWorkspace />} />
                             <Route path="/relief-camp-board" element={<DisasterReliefBoardWorkspace />} />
+                            <Route path="/flood-depth-reports" element={<FloodDepthReportingWorkspace />} />
+                            <Route path="/services/flood-depth-reports" element={<FloodDepthReportingWorkspace />} />
                             <Route path="/ghg-inventory" element={<GhgInventoryWorkspace />} />
                             <Route path="/emissions-inventory" element={<GhgInventoryWorkspace />} />
                             <Route path="/services/ghg-inventory" element={<GhgInventoryWorkspace />} />
