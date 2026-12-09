@@ -109,6 +109,7 @@ const FairPriceShopBoard = lazy(() => import('./pages/FairPriceShopBoard'));
 const TenderReadinessWorkspace = lazy(() => import('./pages/TenderReadinessWorkspace'));
 const CommunityFacilityDirectory = lazy(() => import('./pages/CommunityFacilityDirectory'));
 const RoadSafetyDashboard = lazy(() => import('./pages/RoadSafetyDashboard'));
+const RoadSignInspectionWorkspace = lazy(() => import('./pages/RoadSignInspectionWorkspace'));
 const UpSchoolZoneSafetyAudit = lazy(() => import('./pages/UpSchoolZoneSafetyAudit'));
 const LibraryDirectory = lazy(() => import('./pages/LibraryDirectory'));
 const PlainLanguageReviewPage = lazy(() => import('./pages/PlainLanguageReviewPage'));
@@ -725,6 +726,7 @@ function AppRoot() {
                             <Route path="/public-projects/:id" element={<PublicProjectsWorkspace />} />
                             <Route path="/road-safety" element={<RoadSafetyDashboard />} />
                             <Route path="/blackspots" element={<RoadSafetyDashboard />} />
+                            <Route path="/road-sign-inspections" element={<RoadSignInspectionWorkspace />} />
                             <Route path="/school-zone-safety" element={<UpSchoolZoneSafetyAudit />} />
                             <Route path="/school-safety" element={<UpSchoolZoneSafetyAudit />} />
                             <Route path="/up-school-safety" element={<UpSchoolZoneSafetyAudit />} />

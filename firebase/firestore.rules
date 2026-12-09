@@ -658,6 +658,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Road-sign inspection workflow (#2750): server API only (Admin SDK transactions).
+    match /roadSignInspectionReports/{reportId} {
+      allow read, write: if false;
+    }
+    match /roadSignInspectionTasks/{taskId} {
+      allow read, write: if false;
+    }
+    match /roadSignInventoryChanges/{changeId} {
+      allow read, write: if false;
+    }
+    match /roadSignInventoryAssets/{assetId} {
+      allow read, write: if false;
+    }
+    match /roadSignInspectionNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+
     // Public-asset damage reports (#2749): server API only (Admin SDK transactions).
     match /publicAssetDamageReports/{reportId} {
       allow read, write: if false;
