@@ -171,6 +171,7 @@ npx vitest run src/services/ghgInventoryMigrations.test.js    # GHG inventory mi
 npx vitest run src/services/ghgInventoryService.test.js       # GHG inventory workflow & state machine tests (#753)
 npx vitest run src/pages/GhgInventoryWorkspace.test.jsx       # GHG inventory workspace UI & accessibility tests (#753)
 npx vitest run tests/ghg-inventory.test.js                    # GHG submission API auth, idempotency & abuse tests (#753)
+npx vitest run src/services/publicContactDirectoryService.test.js src/pages/PublicContactDirectoryPage.test.jsx tests/public-contact-directory.test.js # public-service contact directory rules, page and API tests (#2848)
 ```
 
 Architecture, data model, spatial clustering algorithms, explainability ruleset, and technician workflows for streetlight outages are documented in [docs/streetlight-outage-clustering.md](docs/streetlight-outage-clustering.md).
