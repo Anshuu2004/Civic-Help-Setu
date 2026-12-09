@@ -138,6 +138,7 @@ export const ROUTE_PATTERNS = [
   '/blackspots',
   '/tree-health',
   '/tree-inventory',
+  '/tree-health-reports',
   '/streetlights',
   '/streetlight-outages',
   '/services/streetlight-outages',

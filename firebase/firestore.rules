@@ -641,6 +641,21 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Tree health reporting (#2747): server API only. Cases hold pseudonymous reporter
+    // references and precise locations; the audit chain must not be writable by clients.
+    match /treeHealthCases/{caseId} {
+      allow read, write: if false;
+    }
+    match /treeHealthAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /treeHealthAuditHead/{headId} {
+      allow read, write: if false;
+    }
+    match /treeHealthWeatherAlerts/{alertId} {
+      allow read, write: if false;
+    }
+
 
     // ---------- everything else ----------
     match /{document=**} {

@@ -30,6 +30,7 @@ firebase/
 | `users/{uid}/privacyAudit/{id}` | owner | owner | never | never | `action`, `category`, `createdAt` (server time) |
 | `privacyExports/{id}` | never | never | never | never | Temporary account-bound exports; Admin SDK only, `expiresAt` TTL |
 | `privacyExportAudit/{id}` | never | never | never | never | Metadata-only export audit; Admin SDK only |
+| `treeHealthCases/{id}`, `treeHealthAudit/{id}`, `treeHealthAuditHead/{id}`, `treeHealthWeatherAlerts/{id}` | never | never | never | never | Tree health reports, their hash-chained audit log and weather alerts; written only by `/api/tree-health-reports` with the Admin SDK ([tree-health-reporting-workflow.md](tree-health-reporting-workflow.md)) |
 | `services/{id}` | **public** | admin | admin | admin | `name` (1-200), `category`, optional `shortDescription`; at most 60 fields |
 | `notices/{id}` | public if `status == approved`, else admin | admin | admin | admin | `title`, `status` in `pending_review`, `approved`, `rejected`, `archived` |
 | `barrierInsights/{id}` | **public** | never | never | never | server only |

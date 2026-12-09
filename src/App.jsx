@@ -101,6 +101,7 @@ const CivicWorksBoard = lazy(() => import('./pages/CivicWorksBoard'));
 const AccessibleOfficeDirectoryPage = lazy(() => import('./pages/AccessibleOfficeDirectoryPage'));
 const MicroVolunteerTaskBoard = lazy(() => import('./pages/MicroVolunteerTaskBoard'));
 const TreeHealthInventory = lazy(() => import('./pages/TreeHealthInventory'));
+const TreeHealthReportingWorkspace = lazy(() => import('./pages/TreeHealthReportingWorkspace'));
 const CrematoriumDirectory = lazy(() => import('./pages/CrematoriumDirectory'));
 const FairPriceShopBoard = lazy(() => import('./pages/FairPriceShopBoard'));
 const TenderReadinessWorkspace = lazy(() => import('./pages/TenderReadinessWorkspace'));
@@ -690,6 +691,7 @@ function AppRoot() {
                             <Route path="/up-school-safety" element={<UpSchoolZoneSafetyAudit />} />
                             <Route path="/tree-health" element={<TreeHealthInventory />} />
                             <Route path="/tree-inventory" element={<TreeHealthInventory />} />
+                            <Route path="/tree-health-reports" element={<TreeHealthReportingWorkspace />} />
                             <Route path="/streetlights" element={<StreetlightOutageWorkspace />} />
                             <Route path="/streetlight-outages" element={<StreetlightOutageWorkspace />} />
                             <Route path="/services/streetlight-outages" element={<StreetlightOutageWorkspace />} />

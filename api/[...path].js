@@ -105,6 +105,7 @@ import voterRollAssistant from "./_lib/handlers/voter-roll-assistant.js";
 import digitalTwinSimulations from "./_lib/handlers/digital-twin-simulations.js";
 import temporalPolicy from "./_lib/handlers/temporal-policy.js";
 import treePlantationSurvival from "./_lib/handlers/tree-plantation-survival.js";
+import treeHealthReports from "./_lib/handlers/tree-health-reports.js";
 import utilityOutageAssistance from "./_lib/handlers/utility-outage-assistance.js";
 import udidJourneyNavigator from "./_lib/handlers/udid-journey-navigator.js";
 import portalChangeMonitor from "./_lib/handlers/portal-change-monitor.js";
@@ -300,6 +301,7 @@ const baseHandlers = {
   "share-by-email": shareByEmail,
   "temporal-policy": temporalPolicy,
   "tree-plantation-survival": treePlantationSurvival,
+  "tree-health-reports": treeHealthReports,
   "utility-outage-assistance": utilityOutageAssistance,
   "udid-journey-navigator": udidJourneyNavigator,
   "portal-change-monitor": portalChangeMonitor,
@@ -612,6 +614,7 @@ export function createApiDispatcher({
       "accessibility-accommodation",
       "waterbody-restoration",
       "tree-plantation-survival",
+      "tree-health-reports",
       "park-maintenance-schedule",
       "library-resource-directory",
       "anganwadi-calendar",

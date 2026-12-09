@@ -111,6 +111,16 @@ test('privacy export payloads and audit metadata are server-only', async () => {
   }
 });
 
+test('tree health reporting records are server-only (#2747)', async () => {
+  for (const collectionName of ['treeHealthCases', 'treeHealthAudit', 'treeHealthAuditHead', 'treeHealthWeatherAlerts']) {
+    const path = `${collectionName}/doc-1`;
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+  }
+});
+
 test('users/{uid}/{collection}: listing is limited to your own records', async () => {
   await seed('users/alice/saved/a', record({ updatedAt: Timestamp.now() }));
   await seed('users/bob/saved/b', record({ updatedAt: Timestamp.now() }));
