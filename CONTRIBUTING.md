@@ -85,6 +85,7 @@ npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded 
 npx vitest run src/services/wasteCollectionVerificationService.test.js# waste overflow and missed-collection verification tests (#2739)
 npx vitest run src/services/waterLeakTriageService.test.js        # water-leak visual triage pipeline tests (#2740)
 npx vitest run src/services/biometricGovernanceRegistryService.test.js # biometric governance and consent registry tests (#2764)
+npx vitest run src/services/assistiveReferralNavigatorService.test.js # assistive-service referral navigator tests (#2812)
 npx vitest run src/services/accountAutomationRiskService.test.js # synthetic account-abuse risk engine tests (#2765)
 npx vitest run src/services/wardResidencyAttestationService.test.js # selective-disclosure ward residency attestation tests (#2761)
 npx vitest run src/services/kioskLivenessRecoveryService.test.js # consent-based kiosk liveness recovery tests (#2762)
