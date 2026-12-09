@@ -167,6 +167,7 @@ const ReliefOperationsWorkspace = lazy(() => import('./pages/ReliefOperationsWor
 const DisasterReliefBoardWorkspace = lazy(() => import('./pages/DisasterReliefBoardWorkspace'));
 const GhgInventoryWorkspace = lazy(() => import('./pages/GhgInventoryWorkspace'));
 const OfflineEmergencyCardWorkspace = lazy(() => import('./pages/OfflineEmergencyCardWorkspace'));
+const PublicContactDirectoryPage = lazy(() => import('./pages/PublicContactDirectoryPage'));
 const WaterQualityRegister = lazy(() => import('./pages/WaterQualityRegister'));
 const PublicProjectsWorkspace = lazy(() => import('./pages/PublicProjectsWorkspace'));
 const WardIssueHeatmapWorkspace = lazy(() => import('./pages/WardIssueHeatmapWorkspace'));
@@ -710,6 +711,8 @@ function AppRoot() {
                             <Route path="/food-safety-workspace" element={<FoodSafetyWorkspace />} />
                             <Route path="/fssai-redressal" element={<FoodSafetyWorkspace />} />
                             <Route path="/food-adulteration-audit" element={<FoodSafetyWorkspace />} />
+                            <Route path="/contact-directory" element={<PublicContactDirectoryPage />} />
+                            <Route path="/public-contact-directory" element={<PublicContactDirectoryPage />} />
                             <Route path="/offline-emergency-card" element={<OfflineEmergencyCardWorkspace />} />
                             <Route path="/emergency-card" element={<OfflineEmergencyCardWorkspace />} />
                             <Route path="/services/offline-emergency-card" element={<OfflineEmergencyCardWorkspace />} />

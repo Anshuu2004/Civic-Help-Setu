@@ -40,6 +40,7 @@ import catalogueVisualQa from "./_lib/handlers/catalogue-visual-qa.js";
 import certificateReadiness from "./_lib/handlers/certificate-readiness.js";
 import communityFacility from "./_lib/handlers/community-facility-corrections.js";
 import contactVerificationCampaign from "./_lib/handlers/contact-verification-campaign.js";
+import publicContactDirectory from "./_lib/handlers/public-contact-directory.js";
 import civicContributionPipeline from "./_lib/handlers/civic-contribution-pipeline.js";
 import counterDemandReports from "./_lib/handlers/counter-demand-reports.js";
 import crematorium from "./_lib/handlers/crematorium-corrections.js";
@@ -239,6 +240,7 @@ const baseHandlers = {
 
   "catalogue-visual-qa": catalogueVisualQa,
   "contact-verification-campaign": contactVerificationCampaign,
+  "public-contact-directory": publicContactDirectory,
 
   "civic-surveys": civicSurveys,
   "accessibility-inspector": accessibilityInspector,
@@ -618,6 +620,7 @@ export function createApiDispatcher({
       "school-defect-register",
       "workflow-completion-analytics",
       "contact-verification-campaign",
+      "public-contact-directory",
       "public-notice-archive",
       "utility-outage-assistance",
       "office-queue-observatory",
