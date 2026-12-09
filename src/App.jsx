@@ -254,6 +254,7 @@ const AccessibilityBarrierSlaDashboard = lazy(() => import('./pages/Accessibilit
 const WaterbodyRestorationWorkspace = lazy(() => import('./pages/WaterbodyRestorationWorkspace'));
 const TreePlantationSurvivalWorkspace = lazy(() => import('./pages/TreePlantationSurvivalWorkspace'));
 const ParkMaintenanceScheduleWorkspace = lazy(() => import('./pages/ParkMaintenanceScheduleWorkspace'));
+const AttachmentSafeUploadWorkspace = lazy(() => import('./pages/AttachmentSafeUploadWorkspace'));
 const LibraryResourceDirectoryWorkspace = lazy(() => import('./pages/LibraryResourceDirectoryWorkspace'));
 const AnganwadiCalendarWorkspace = lazy(() => import('./pages/AnganwadiCalendarWorkspace'));
 const DocumentExpiryCalendarPage = lazy(() => import('./pages/DocumentExpiryCalendarPage'));
@@ -761,6 +762,8 @@ function AppRoot() {
                             <Route path="/green-asset-registry" element={<TreePlantationSurvivalWorkspace />} />
                             <Route path="/park-maintenance-schedule" element={<ParkMaintenanceScheduleWorkspace />} />
                             <Route path="/park-inspections" element={<ParkMaintenanceScheduleWorkspace />} />
+                            <Route path="/complaint-attachments" element={<AttachmentSafeUploadWorkspace />} />
+                            <Route path="/safe-upload" element={<AttachmentSafeUploadWorkspace />} />
                             <Route path="/library-resource-directory" element={<LibraryResourceDirectoryWorkspace />} />
                             <Route path="/community-learning-directory" element={<LibraryResourceDirectoryWorkspace />} />
                             <Route path="/anganwadi-calendar" element={<AnganwadiCalendarWorkspace />} />
