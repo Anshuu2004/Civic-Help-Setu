@@ -231,6 +231,7 @@ const PublicNoticeArchiveWorkspace = lazy(() => import('./pages/PublicNoticeArch
 const UtilityOutageAssistanceWorkspace = lazy(() => import('./pages/UtilityOutageAssistanceWorkspace'));
 const AccessibilityAccommodationDirectoryWorkspace = lazy(() => import('./pages/AccessibilityAccommodationDirectoryWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
+const CounterAppointmentWorkspace = lazy(() => import('./pages/CounterAppointmentWorkspace'));
 const OfficeServiceHoursWorkspace = lazy(() => import('./pages/OfficeServiceHoursWorkspace'));
 const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueObservatoryWorkspace'));
 const TransportLostAndFoundWorkspace = lazy(() => import('./pages/TransportLostAndFoundWorkspace'));
@@ -645,6 +646,7 @@ function AppRoot() {
                             <Route path="/encrypted-locker" element={<DigitalEvidenceLockerWorkspace />} />
                             <Route path="/track" element={<Track />} />
                             <Route path="/office-closure-calendar" element={<OfficeClosureCalendarPage />} />
+                            <Route path="/counter-appointments" element={<CounterAppointmentWorkspace />} />
                             <Route path="/office-service-hours" element={<OfficeServiceHoursWorkspace />} />
                             <Route path="/retention-verification" element={<RetentionVerificationPage />} />
                             <Route path="/duplicate-case-detector" element={<DuplicateCaseDetectorWorkspace />} />
