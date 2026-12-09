@@ -641,6 +641,20 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Public-asset damage reports (#2749): server API only (Admin SDK transactions).
+    match /publicAssetDamageReports/{reportId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageIntakeKeys/{keyId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageAudit/{auditId} {
+      allow read, write: if false;
+    }
+
 
     // ---------- everything else ----------
     match /{document=**} {

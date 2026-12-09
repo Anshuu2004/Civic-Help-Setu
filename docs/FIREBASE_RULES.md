@@ -42,6 +42,7 @@ firebase/
 | `roles/{uid}` | that user, admin | never | never | never | role changes happen in the identity provider |
 | `auditLogs/{id}` | admin | admin, with `actorId` equal to their own uid and server time | never | never | append-only |
 | `sourceConflicts/{id}`, `reviewOverrides/{id}` | admin | admin | admin | admin | admin-only workflow data |
+| `publicAssetDamageReports/{id}`, `publicAssetDamageIntakeKeys/{id}`, `publicAssetDamageNotifications/{id}`, `publicAssetDamageAudit/{id}` | never | never | never | never | Public-asset damage reports (#2749); written and read only by `/api/public-asset-damage` with Admin SDK transactions. See [public-asset-damage-workflow.md](public-asset-damage-workflow.md) |
 | anything else | no | no | no | no | catch-all `allow read, write: if false` |
 
 Reports and submissions can hold an e-mail address, so only the person who filed one and admins can read them. Public reads are limited to service guides, approved notices, published aggregates and community audits, which the site already shows to everyone.
