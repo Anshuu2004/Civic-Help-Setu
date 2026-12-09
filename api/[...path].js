@@ -149,6 +149,7 @@ import pedestrianBarriers from "./_lib/handlers/pedestrian-barriers.js";
 import accessibilityBarrierSla from "./_lib/handlers/accessibility-barrier-sla.js";
 import waterQualityRegister from "./_lib/handlers/water-quality-register.js";
 import waterbodyRestoration from "./_lib/handlers/waterbody-restoration.js";
+import roadworkNotices from "./_lib/handlers/roadwork-notices.js";
 import waterPointLocator from "./_lib/handlers/water-point-locator.js";
 import publicProjects from "./_lib/handlers/public-projects.js";
 import wardIssueHeatmap from "./_lib/handlers/ward-issue-heatmap.js";
@@ -323,6 +324,7 @@ const baseHandlers = {
   "ward-budget-proposals": wardBudgetProposals,
   "water-quality-register": waterQualityRegister,
   "waterbody-restoration": waterbodyRestoration,
+  "roadwork-notices": roadworkNotices,
   "water-point-locator": waterPointLocator,
   "ward-issue-heatmap": wardIssueHeatmap,
   "water-tanker-reports": waterTankerReports,
@@ -622,6 +624,7 @@ export function createApiDispatcher({
       "accessibility-barrier-sla",
       "accessibility-accommodation",
       "waterbody-restoration",
+      "roadwork-notices",
       "water-point-locator",
       "tree-plantation-survival",
       "park-maintenance-schedule",
