@@ -69,6 +69,7 @@ npm test -- --run tests/tenant-administration.test.js          # tenant administ
 npm test -- --run src/services/continuityPlannerService.test.js # continuity planner service & state machine tests (#780)
 npm test -- --run src/services/dependencyGraphEngine.test.js  # graph analysis, cycle detection & SPOF tests (#780)
 npm test -- --run src/services/serviceReferralGraphService.test.js # service dependency graph and referral handoff tests (#2831)
+npm test -- --run src/services/publicWorksInspectionLedgerService.test.js # public-works hash-linked inspection ledger, role separation & tamper tests (#2759)
 npm test -- --run src/pages/ContinuityPlannerWorkspace.test.jsx # incident response drill workspace & runbook tests (#780)
 npm test -- --run src/services/counterDemandForecastingService.test.js # counter demand forecasting tests (#764)
 npm test -- --run src/services/serviceOutageForecastService.test.js # outage forecast and verified fallback recommender tests (#2832)
