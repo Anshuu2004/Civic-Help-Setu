@@ -113,6 +113,7 @@ const MultilingualGlossaryPage = lazy(() => import('./pages/MultilingualGlossary
 const CorrectionBannerWorkflowPage = lazy(() => import('./pages/CorrectionBannerWorkflowPage'));
 const TransitConcessionsDirectory = lazy(() => import('./pages/TransitConcessionsDirectory'));
 const WaterTankerTracker = lazy(() => import('./pages/WaterTankerTracker'));
+const RoadworkNoticeboard = lazy(() => import('./pages/RoadworkNoticeboard'));
 const SeniorCitizenPathwayPage = lazy(() => import('./pages/SeniorCitizenPathwayPage'));
 const DocumentAuthenticityPage = lazy(() => import('./pages/DocumentAuthenticityPage'));
 const WaterNoticesPage = lazy(() => import('./pages/WaterNoticesPage'));
@@ -415,6 +416,7 @@ function AppRoot() {
                             <Route path="/neighbourhood-resource-exchange" element={<ResourceExchangePage />} />
                             <Route path="/water-tanker" element={<WaterTankerTracker />} />
                             <Route path="/water-tankers" element={<WaterTankerTracker />} />
+                            <Route path="/roadworks" element={<RoadworkNoticeboard />} />
                             <Route path="/complaint-evidence" element={<ComplaintEvidenceOrganizerPage />} />
 
                             <Route path="/flood-planner" element={<UpFloodRoutePlanner />} />
