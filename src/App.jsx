@@ -229,6 +229,7 @@ const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueOb
 const TransportLostAndFoundWorkspace = lazy(() => import('./pages/TransportLostAndFoundWorkspace'));
 const BusStopAccessibilityAuditWorkspace = lazy(() => import('./pages/BusStopAccessibilityAuditWorkspace'));
 const WasteCollectionReliabilityWorkspace = lazy(() => import('./pages/WasteCollectionReliabilityWorkspace'));
+const IllegalDumpingHotspotWorkspace = lazy(() => import('./pages/IllegalDumpingHotspotWorkspace'));
 const WaterMeterDisputeWorkspace = lazy(() => import('./pages/WaterMeterDisputeWorkspace'));
 const PropertyTaxObjectionWorkspace = lazy(() => import('./pages/PropertyTaxObjectionWorkspace'));
 const VoterRollAssistantWorkspace = lazy(() => import('./pages/VoterRollAssistantWorkspace'));
@@ -538,6 +539,8 @@ function AppRoot() {
                             <Route path="/bus-stop-audit" element={<BusStopAccessibilityAuditWorkspace />} />
                             <Route path="/waste-collection-reliability" element={<WasteCollectionReliabilityWorkspace />} />
                             <Route path="/missed-pickup-tracker" element={<WasteCollectionReliabilityWorkspace />} />
+                            <Route path="/illegal-dumping" element={<IllegalDumpingHotspotWorkspace />} />
+                            <Route path="/illegal-dumping-hotspots" element={<IllegalDumpingHotspotWorkspace />} />
                             <Route path="/water-meter-dispute" element={<WaterMeterDisputeWorkspace />} />
                             <Route path="/water-bill-dispute" element={<WaterMeterDisputeWorkspace />} />
                             <Route path="/property-tax-objection" element={<PropertyTaxObjectionWorkspace />} />
