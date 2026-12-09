@@ -72,6 +72,7 @@ npm test -- --run src/services/dependencyGraphEngine.test.js  # graph analysis, 
 npm test -- --run src/services/serviceReferralGraphService.test.js # service dependency graph and referral handoff tests (#2831)
 npm test -- --run src/services/participatoryBudgetSecretBallotService.test.js # participatory budget secret-ballot, secret-sharing tally, audit & recount tests (#2760)
 npm test -- --run src/services/publicWorksInspectionLedgerService.test.js # public-works hash-linked inspection ledger, role separation & tamper tests (#2759)
+npm test -- --run src/services/airQualityHotspotInspectionService.test.js # air-quality hotspot inspection zones, wind-sector candidates, privacy & audit tests (#2777)
 npm test -- --run src/pages/ContinuityPlannerWorkspace.test.jsx # incident response drill workspace & runbook tests (#780)
 npm test -- --run src/services/counterDemandForecastingService.test.js # counter demand forecasting tests (#764)
 npm test -- --run src/services/serviceOutageForecastService.test.js # outage forecast and verified fallback recommender tests (#2832)
