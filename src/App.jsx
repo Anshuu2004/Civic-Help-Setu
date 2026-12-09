@@ -120,6 +120,7 @@ const ScamTriagePage = lazy(() => import('./pages/ScamTriagePage'));
 const HealthDirectoryPage = lazy(() => import('./pages/HealthDirectoryPage'));
 const WasteCollectionPage = lazy(() => import('./pages/WasteCollectionPage'));
 const AlgorithmRegistryPage = lazy(() => import('./pages/AlgorithmRegistryPage'));
+const ComplaintDraftsPage = lazy(() => import('./pages/ComplaintDraftsPage'));
 const RecordsRequestTrackerPage = lazy(() => import('./pages/RecordsRequestTrackerPage'));
 const AddressChangePlanner = lazy(() => import('./pages/AddressChangePlanner'));
 const FloodPreparednessChecklistPage = lazy(() => import('./pages/FloodPreparednessChecklistPage'));
@@ -309,6 +310,11 @@ function AppRoot() {
                             <Route path="/services/property-tax-no-dues" element={<PropertyTaxNoDuesGuidePage />} />
                             <Route path="/property-tax-no-dues" element={<PropertyTaxNoDuesGuidePage />} />
 
+                            <Route path="/complaint-drafts" element={
+                                <ProtectedRoute>
+                                    <ComplaintDraftsPage />
+                                </ProtectedRoute>
+                            } />
                             <Route path="/wallet" element={
                                 <ProtectedRoute>
                                     <CitizenDataWallet />
