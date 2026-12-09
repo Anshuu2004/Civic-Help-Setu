@@ -7,6 +7,7 @@ import {
   evaluateHotspotRule, eligibleReports, wardHeatmap, createHotspotRegistry, explainTriage,
   metricsFingerprint, createDumpingHotspotService, DEFAULT_POLICY, ROLE_PERMISSIONS, MESSAGES,
   TASK_TYPES, WASTE_TYPES, VISION_LABELS,
+  validateCitizenReport, safeHexKey, INSPECTION_STATUS_FLOW, INSPECTION_OUTCOMES, CITIZEN_REPORT_SCHEMA_VERSION,
 } from './dumpingHotspotService.js';
 
 // All fixtures are SYNTHETIC: invented coordinates, wards, hashes and model scores.
@@ -369,5 +370,184 @@ describe('reproducible model metrics', () => {
     expect(Object.keys(e.groups)).toEqual(['drain_edge', 'street', 'vacant_lot']);
     expect(e.lowQuality.accuracy).toBeLessThan(e.goodQuality.accuracy);
     expect(e.overall.perLabel.map((p) => p.label)).toEqual(labels);
+  });
+});
+
+describe('application integration hooks (#2745)', () => {
+  // SYNTHETIC citizen-form reports: invented wards, places, buckets and descriptions.
+  const cit = (n, over = {}) => ({
+    reportId: `c-${n}`, wardId: 'W1', location: { lat: 30.7, lon: 76.7 }, observedOn: '2026-12-07', wasteType: 'bulk',
+    description: 'Pile of broken furniture near the bus stop.', ...over,
+  });
+  const vOpts = { wards: WARDS, nowMs: NOW_MS };
+  const errs = (over) => validateCitizenReport(cit(1, over), vOpts).errors.join('|');
+  const citizenCluster = (s) => {
+    const rows = [[1, 'b-1', '2026-12-06'], [2, 'b-2', '2026-12-06'], [3, 'b-3', '2026-12-07'], [4, 'b-4', '2026-12-07']];
+    for (const [n, bucket, day] of rows) expect(s.submitCitizenReport(cit(n, { observedOn: day }), { reporterBucket: bucket }).ok).toBe(true);
+  };
+  const confirmHotspot = (s) => {
+    for (const id of ['c-1', 'c-3']) expect(s.reviewReport(rev, id, 'dumping').ok).toBe(true);
+    const key = s.analyze().proposed[0].key;
+    s.queue.claim(rev, `rev-${key}`);
+    const d = s.queue.decide(rev, `rev-${key}`, { decision: 'confirmed', note: 'synthetic check' });
+    expect(s.registry.applyReview(key, d.item).hotspot.status).toBe('confirmed');
+    return key;
+  };
+
+  it('validates a citizen form report and coarsens the place', () => {
+    const v = validateCitizenReport(cit(1, { location: { lat: 30.70049, lon: 76.70051 }, schemaVersion: CITIZEN_REPORT_SCHEMA_VERSION }), vOpts);
+    expect(v.ok).toBe(true);
+    expect(v.report).toMatchObject({ location: { lat: 30.7, lon: 76.701 }, capturedAt: '2026-12-07T00:00:00Z', observedOn: '2026-12-07' });
+    // A reporter ahead of UTC may pick their own "today" (up to 14 hours ahead), not later.
+    expect(validateCitizenReport(cit(1, { observedOn: '2026-12-09' }), vOpts).ok).toBe(true);
+    expect(errs({ observedOn: '2026-12-10' })).toMatch(/future/);
+    expect(errs({ observedOn: '2026-10-01' })).toMatch(/too old/);
+    expect(errs({ observedOn: '2026-02-31' })).toMatch(/observedOn must be a date/);
+    expect(errs({ wardId: 'W9' })).toMatch(/wardId unknown/);
+    expect(errs({ wasteType: 'person' })).toMatch(/wasteType invalid/);
+    expect(errs({ description: 'short' })).toMatch(/shorter than 10/);
+    expect(errs({ description: 'x'.repeat(501) })).toMatch(/longer than 500/);
+    expect(errs({ location: { lat: 91, lon: 0 } })).toMatch(/location invalid/);
+    expect(errs({ schemaVersion: 'other/1' })).toMatch(/schemaVersion/);
+  });
+
+  it('rejects personal data and unknown fields in a citizen report', () => {
+    expect(errs({ description: 'Dumped again, call 98765 43210 for details' })).toMatch(/contact|forbidden/);
+    expect(errs({ description: 'Ask owner at someone@example.org about it' })).toMatch(/contact|forbidden/);
+    expect(errs({ phone: '1' })).toMatch(/forbidden content at \$\.phone/);
+    expect(errs({ vehicleNo: 'x' })).toMatch(/forbidden content/);
+    expect(errs({ image: { sha256: HASH(1) } })).toMatch(/unknown field: image/);
+  });
+
+  it('manual reports need human confirmation before they can propose a hotspot', () => {
+    const s = build();
+    citizenCluster(s);
+    expect(s.analyze().proposed).toHaveLength(0); // 4 reporters, 2 days, but nothing confirmed yet
+    expect(s.reports().every((r) => r.strong === false && r.suggestedLabel === null && r.source === 'citizen_form')).toBe(true);
+    s.reviewReport(rev, 'c-1', 'dumping');
+    expect(s.analyze().proposed).toHaveLength(0); // one confirmed report is not enough
+    s.reviewReport(rev, 'c-3', 'dumping');
+    const out = s.analyze();
+    expect(out.proposed).toHaveLength(1);
+    expect(out.proposed[0].rule).toMatchObject({ meets: true, distinctReporters: 4, distinctDays: 2, strongReports: 2 });
+    expect(out.reviewItems[0].status).toBe('pending');
+  });
+
+  it('refuses duplicate, anonymous and invalid citizen reports', () => {
+    const s = build();
+    expect(s.submitCitizenReport(cit(1), {}).code).toBe('reporter_bucket_required');
+    expect(s.submitCitizenReport(cit(1), { reporterBucket: 'b-1' }).ok).toBe(true);
+    expect(s.submitCitizenReport(cit(1), { reporterBucket: 'b-1' }).code).toBe('duplicate_report_id');
+    expect(s.submitCitizenReport(cit(2), { reporterBucket: 'b-1' }).code).toBe('duplicate_report'); // same place, day, type
+    expect(s.submitCitizenReport(cit(2), { reporterBucket: 'b-2' }).ok).toBe(true);
+    const bad = s.submitCitizenReport(cit(3, { description: 'call 9876543210' }), { reporterBucket: 'b-3' });
+    expect(bad.code).toBe('invalid_report');
+    expect(s.audit.entries().find((e) => e.type === 'report.rejected').data).toMatchObject({ privacy: true });
+    expect(JSON.stringify(s.audit.entries())).not.toContain('9876543210');
+    expect(JSON.stringify(s.audit.entries())).not.toContain('broken furniture'); // descriptions stay out of the audit log
+  });
+
+  it('continues a stored audit chain', () => {
+    const a = createAuditLog({ now: clock() });
+    a.append('a.one'); a.append('a.two');
+    const stored = a.entries();
+    const b = createAuditLog({ now: clock(), head: { seq: 2, hash: a.head() } });
+    b.append('a.three');
+    expect(b.entries()[0]).toMatchObject({ seq: 3, prevHash: a.head() });
+    expect(b.verify().ok).toBe(true);
+    expect(verifyAuditChain([...stored, ...b.entries()]).ok).toBe(true);
+    expect(verifyAuditChain(b.entries()).ok).toBe(false); // not a chain from GENESIS on its own
+    expect(createAuditLog({ head: { seq: 1, hash: 'not-a-hash' } }).head()).toBe('GENESIS');
+  });
+
+  it('round-trips state through exportState so a new instance continues review, task and audit', () => {
+    const s1 = build();
+    citizenCluster(s1);
+    for (const id of ['c-1', 'c-3']) s1.reviewReport(rev, id, 'dumping');
+    const key = s1.analyze().proposed[0].key;
+    const e1 = s1.exportState();
+    expect(e1.hotspots).toHaveLength(1);
+    expect(e1.reviewItems).toHaveLength(1);
+    const taskIdFor = (k) => `task-${k.slice(3)}`;
+    const s2 = build({ state: { auditHead: e1.auditHead, reports: e1.reports, hotspots: e1.hotspots, tasks: e1.tasks, reviewItems: e1.reviewItems }, taskIdFor });
+    expect(s2.reports()).toHaveLength(4);
+    expect(s2.analyze().proposed).toHaveLength(0); // already known, not proposed twice
+    s2.queue.claim(rev, `rev-${key}`);
+    const d = s2.queue.decide(rev, `rev-${key}`, { decision: 'confirmed' });
+    s2.registry.applyReview(key, d.item);
+    const task = s2.createInspectionTask(sup, key, { note: 'synthetic visit' });
+    expect(task.ok).toBe(true);
+    expect(task.task.id).toBe(`task-${key.slice(3)}`);
+    const e2 = s2.exportState();
+    expect(e2.auditEntries[0].seq).toBe(e1.auditHead.seq + 1);
+    expect(verifyAuditChain([...e1.auditEntries, ...e2.auditEntries]).ok).toBe(true);
+    // Loading the task again keeps the guard against a second task.
+    const s3 = build({ state: { auditHead: e2.auditHead, reports: e2.reports, hotspots: e2.hotspots, tasks: e2.tasks, reviewItems: e2.reviewItems }, taskIdFor });
+    expect(s3.createInspectionTask(sup, key).code).toBe('task_exists');
+  });
+
+  it('re-checks the threshold rule when a supervisor approves the task', () => {
+    const s = build();
+    citizenCluster(s);
+    const key = confirmHotspot(s);
+    expect(s.registry.get(key).rule.meets).toBe(true);
+    // Later evidence: a reviewer rejects one of the two confirmed reports.
+    s.reviewReport(rev, 'c-3', 'not_dumping');
+    expect(s.createInspectionTask(rev, key).code).toBe('forbidden'); // reviewers cannot approve tasks
+    const out = s.createInspectionTask(sup, key);
+    expect(out.code).toBe('rule_not_met');
+    expect(s.registry.get(key).rule.failures).toContain('too_few_strong_reports');
+    expect(s.audit.entries().some((e) => e.type === 'hotspot.rule_rechecked')).toBe(true);
+    expect(s.registry.tasks()).toHaveLength(0);
+    s.reviewReport(rev, 'c-2', 'dumping'); // new confirmed evidence restores the rule
+    expect(s.createInspectionTask(sup, key).ok).toBe(true);
+  });
+
+  it('tracks inspection status with legal moves, roles, outcomes and history', () => {
+    const s = build();
+    citizenCluster(s);
+    const key = confirmHotspot(s);
+    const id = s.createInspectionTask(sup, key).task.id;
+    const insp = { id: 'u-insp', role: 'inspector' };
+    const up = (actor, args) => s.registry.updateTaskStatus(actor, id, args);
+    expect(ROLE_PERMISSIONS.inspector).toEqual(['update_task']);
+    expect(up(rev, { status: 'scheduled' }).code).toBe('forbidden');
+    expect(up({ id: 'u-aud', role: 'auditor' }, { status: 'scheduled' }).code).toBe('forbidden');
+    expect(up(insp, { status: 'completed', outcome: 'site_cleared' }).code).toBe('invalid_transition');
+    expect(up(insp, { status: 'scheduled', scheduledFor: '2026-02-31' }).code).toBe('invalid_schedule_date');
+    expect(up(insp, { status: 'scheduled', outcome: 'site_cleared' }).code).toBe('outcome_not_allowed');
+    expect(up(insp, { status: 'scheduled', note: 'call 9876543210' }).code).toBe('invalid_note');
+    expect(up(insp, { status: 'scheduled', scheduledFor: '2026-12-10' }).task).toMatchObject({ status: 'scheduled', scheduledFor: '2026-12-10' });
+    expect(up(sup, { status: 'in_progress' }).ok).toBe(true);
+    expect(up(insp, { status: 'completed' }).code).toBe('outcome_required');
+    expect(up(insp, { status: 'completed', outcome: 'fine_issued' }).code).toBe('outcome_required');
+    const done = up(insp, { status: 'completed', outcome: 'cleanup_requested', note: 'crew informed' });
+    expect(done.task).toMatchObject({ status: 'completed', outcome: 'cleanup_requested' });
+    expect(done.task.history.map((h) => `${h.from}>${h.to}`)).toEqual(['open>scheduled', 'scheduled>in_progress', 'in_progress>completed']);
+    expect(up(sup, { status: 'cancelled', note: 'x' }).code).toBe('invalid_transition'); // completed is final
+    expect(s.audit.entries().filter((e) => e.type === 'task.status_changed')).toHaveLength(3);
+    expect(INSPECTION_STATUS_FLOW.completed).toEqual([]);
+    expect(INSPECTION_OUTCOMES.join()).not.toMatch(/fine|penalt|person/);
+    expect(s.audit.verify().ok).toBe(true);
+  });
+
+  it('a cancelled inspection needs a reason', () => {
+    const s = build();
+    citizenCluster(s);
+    const key = confirmHotspot(s);
+    const id = s.createInspectionTask(sup, key).task.id;
+    expect(s.registry.updateTaskStatus(sup, id, { status: 'cancelled' }).code).toBe('reason_required');
+    expect(s.registry.updateTaskStatus(sup, id, { status: 'cancelled', note: 'duplicate of another task' }).task.status).toBe('cancelled');
+    expect(s.registry.updateTaskStatus(sup, 'task-none', { status: 'scheduled' }).code).toBe('not_found');
+  });
+
+  it('hotspot keys never look like a phone number to the contact scan', () => {
+    const risky = `0123456789${'ab'.repeat(27)}`;
+    expect(findForbiddenContent({ hotspot: `hs-${risky.slice(0, 12)}` })).toHaveLength(1); // the problem
+    const safe = safeHexKey(risky);
+    expect(safe).toMatch(/^[0-9a-f]{12}$/);
+    expect(findForbiddenContent({ hotspot: `hs-${safe}` })).toEqual([]);
+    const plain = sha256Hex('synthetic-centroid');
+    expect(safeHexKey(plain)).toBe(plain.slice(0, 12)); // keys without a digit run are unchanged
   });
 });
