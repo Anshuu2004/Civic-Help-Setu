@@ -72,6 +72,7 @@ npm test -- --run src/services/dependencyGraphEngine.test.js  # graph analysis, 
 npm test -- --run src/services/serviceReferralGraphService.test.js # service dependency graph and referral handoff tests (#2831)
 npm test -- --run src/services/participatoryBudgetSecretBallotService.test.js # participatory budget secret-ballot, secret-sharing tally, audit & recount tests (#2760)
 npm test -- --run src/services/publicWorksInspectionLedgerService.test.js # public-works hash-linked inspection ledger, role separation & tamper tests (#2759)
+npm test -- --run src/services/tapUptimeWaterQualityCorrelationService.test.js # tap uptime and water-quality complaint correlation rules, privacy, audit & fallback tests (#2776)
 npm test -- --run src/pages/ContinuityPlannerWorkspace.test.jsx # incident response drill workspace & runbook tests (#780)
 npm test -- --run src/services/counterDemandForecastingService.test.js # counter demand forecasting tests (#764)
 npm test -- --run src/services/serviceOutageForecastService.test.js # outage forecast and verified fallback recommender tests (#2832)
@@ -84,6 +85,7 @@ npx vitest run src/components/trees/TreeInventoryComponents.test.jsx # tree comp
 npx vitest run src/services/evidenceVaultService.test.js        # secure evidence vault, grants and derivatives tests (#2830)
 npx vitest run src/services/geoShardedDiscoveryService.test.js    # geo-sharded nearby-service discovery tests (#1240)
 npx vitest run src/services/hearingTranscriptService.test.js        # public hearing transcription and captions tests (#2805)
+npx vitest run src/services/meetingActionItemTrackerService.test.js # meeting action-item extraction and follow-up tracker tests (#2801)
 npx vitest run src/services/wasteCollectionVerificationService.test.js# waste overflow and missed-collection verification tests (#2739)
 npx vitest run src/services/waterLeakTriageService.test.js        # water-leak visual triage pipeline tests (#2740)
 npx vitest run src/services/biometricGovernanceRegistryService.test.js # biometric governance and consent registry tests (#2764)
@@ -97,6 +99,7 @@ npx vitest run src/services/potholeDetectionService.test.js        # pothole and
 npx vitest run src/services/womenSafetyInfrastructureReportService.test.js # women-safety infrastructure reporting tests (#2814)
 npx vitest run src/services/streetlightOutageService.test.js    # streetlight outage detection tests (#2724)
 npx vitest run src/services/roadSignInventoryService.test.js    # road-sign readability and missing-sign inventory tests (#2730)
+npx vitest run src/services/encroachmentInspectionEvidenceService.test.js # encroachment inspection evidence manager tests (#2786)
 npx vitest run src/services/grievanceReviewerBalancingService.test.js # grievance reviewer workload balancing (#2820)
 npx vitest run src/services/citizenSensorTrustService.test.js    # citizen sensor calibration and trust scoring tests (#2835)
 npx vitest run src/services/versionedEligibilityPolicyService.test.js # versioned eligibility rules engine tests (#2734)
@@ -135,6 +138,7 @@ npx vitest run src/services/reliefDuplicateClaimReviewService.test.js # relief d
 npx vitest run src/services/pedestrianBarrierService.test.js       # pedestrian barrier graph & service tests (#757)
 npx vitest run src/services/fraudPatternAlertingService.test.js # fraud-pattern alerting and human investigation controls (#2821)
 npx vitest run src/services/assetMaintenancePassportService.test.js # asset QR/NFC maintenance passport (#2822)
+npx vitest run src/services/complaintRootCauseGraphService.test.js # complaint root-cause graph, entity resolution review and baseline evaluation (#2771)
 npx vitest run src/services/pedestrianBarrierMigrations.test.js    # pedestrian schema migration/rollback tests (#757)
 npx vitest run src/services/workflowEventBusService.test.js # workflow event bus, idempotency, DLQ and replay tests (#2829)
 npx vitest run tests/pedestrian-barriers.test.js                   # pedestrian barrier API validation tests (#757)
@@ -222,6 +226,7 @@ npx vitest run src/services/offlineEmergencyCardAccessControl.test.js # roles, c
 npx vitest run src/pages/OfflineEmergencyCardWorkspace.test.jsx       # workspace states and accessibility semantics
 npx vitest run src/components/offlineEmergencyCard/OfflineEmergencyCardContactForm.test.jsx # form validation
 npx vitest run src/components/offlineEmergencyCard/OfflineEmergencyCardViews.test.jsx # installed card and source form states
+npx vitest run src/services/wardDemandForecastService.test.js # ward-level weekly demand forecasting tests (#2768)
 ```
 
 Architecture, collections, state machine, role matrix, deterministic ruleset,
