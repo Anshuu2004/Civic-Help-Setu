@@ -89,6 +89,7 @@ npx vitest run src/services/biometricGovernanceRegistryService.test.js # biometr
 npx vitest run src/services/assistiveReferralNavigatorService.test.js # assistive-service referral navigator tests (#2812)
 npx vitest run src/services/accountAutomationRiskService.test.js # synthetic account-abuse risk engine tests (#2765)
 npx vitest run src/services/wardResidencyAttestationService.test.js # selective-disclosure ward residency attestation tests (#2761)
+npx vitest run src/services/hospitalFacilityFaultService.test.js # hospital facility fault and accessibility reporting tests (#2784)
 npx vitest run src/services/deviceLocalAttendanceAdapterService.test.js # device-local fingerprint attendance adapter tests (#2763)
 npx vitest run src/services/kioskLivenessRecoveryService.test.js # consent-based kiosk liveness recovery tests (#2762)
 npx vitest run src/services/roadDefectTriageService.test.js    # road-surface defect triage tests (#2718)
