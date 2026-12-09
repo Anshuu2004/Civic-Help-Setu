@@ -139,6 +139,7 @@ const DraftRetentionCleanupWorkspace = lazy(() => import('./pages/DraftRetention
 const ServiceCatalogExportWorkspace = lazy(() => import('./pages/ServiceCatalogExportWorkspace'));
 const StaleDataAlertsWorkspace = lazy(() => import('./pages/StaleDataAlertsWorkspace'));
 const AdminSourceCitationCheckerWorkspace = lazy(() => import('./pages/AdminSourceCitationCheckerWorkspace'));
+const ResolutionFeedbackWorkspace = lazy(() => import('./pages/ResolutionFeedbackWorkspace'));
 const ServiceNextStepGuideWorkspace = lazy(() => import('./pages/ServiceNextStepGuideWorkspace'));
 const RecommendationFeedbackLoopWorkspace = lazy(() => import('./pages/RecommendationFeedbackLoopWorkspace'));
 const SearchResultExplanationsWorkspace = lazy(() => import('./pages/SearchResultExplanationsWorkspace'));
@@ -483,6 +484,8 @@ function AppRoot() {
                             <Route path="/stale-data-alerts" element={<StaleDataAlertsWorkspace />} />
                             <Route path="/admin/citation-checker" element={<AdminSourceCitationCheckerWorkspace />} />
                             <Route path="/admin-citation-checker" element={<AdminSourceCitationCheckerWorkspace />} />
+                            <Route path="/resolution-feedback" element={<ResolutionFeedbackWorkspace />} />
+                            <Route path="/admin/resolution-feedback" element={<ResolutionFeedbackWorkspace initialIdentity="admin" />} />
                             <Route path="/next-step-guide" element={<ServiceNextStepGuideWorkspace />} />
                             <Route path="/service-next-steps" element={<ServiceNextStepGuideWorkspace />} />
                             <Route path="/recommendation-feedback" element={<RecommendationFeedbackLoopWorkspace />} />
