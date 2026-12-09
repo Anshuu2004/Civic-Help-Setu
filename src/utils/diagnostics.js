@@ -165,6 +165,8 @@ export const ROUTE_PATTERNS = [
   '/rte-quota-workspace',
   '/rte-admission-audit',
   '/rte-screening-redressal',
+  '/public-asset-damage',
+  '/report-damaged-bench',
   '/signal-outage-reports',
   '/traffic-signal-outages',
   '/saved',

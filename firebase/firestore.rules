@@ -527,7 +527,7 @@ service cloud.firestore {
         && enum('status', ['PENDING', 'PASSED', 'FAILED'])
         && maybeText('checkedBy', 100)
         && text('notes', 500)
-      && maybeEnum('rating', [1, 2, 3, 4, 5])
+        && maybeEnum('rating', [1, 2, 3, 4, 5])
         && maybeText('reviewerId', 100);
       allow update, delete: if false;
     }
@@ -655,6 +655,20 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /agent_tool_registry_audit/{auditId} {
+      allow read, write: if false;
+    }
+
+    // Public-asset damage reports (#2749): server API only (Admin SDK transactions).
+    match /publicAssetDamageReports/{reportId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageIntakeKeys/{keyId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageAudit/{auditId} {
       allow read, write: if false;
     }
 

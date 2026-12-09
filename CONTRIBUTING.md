@@ -122,6 +122,8 @@ npx vitest run src/services/citizenSensorTrustService.test.js    # citizen senso
 npx vitest run src/services/versionedEligibilityPolicyService.test.js # versioned eligibility rules engine tests (#2734)
 npx vitest run src/services/sourceReliabilityService.test.js    # source reliability scoring and contradiction resolver tests (#2824)
 npx vitest run src/services/publicAssetDamageService.test.js    # public-asset damage report workflow tests (#2729)
+npx vitest run src/services/publicAssetDamageWorkflow.test.js src/services/publicAssetRegistry.test.js src/services/publicAssetDamageI18n.test.js    # public-asset damage workflow, registry and translations (#2749)
+npx vitest run api/_lib/publicAssetDamageStore.test.js tests/public-asset-damage.test.js src/pages/PublicAssetDamageWorkspace.test.jsx    # public-asset damage storage, API and page (#2749)
 npx vitest run src/services/signalCrossingMonitorService.test.js    # signal and crossing visibility monitor tests (#2723)
 npx vitest run src/services/signalOutageWorkflowService.test.js    # signal outage reporting workflow rules tests (#2743)
 npx vitest run tests/signal-outage-store.test.js    # signal outage report storage tests (#2743)

@@ -111,6 +111,17 @@ test('privacy export payloads and audit metadata are server-only', async () => {
   }
 });
 
+test('public-asset damage reports, intake keys, notifications and audit are server-only (#2749)', async () => {
+  for (const collectionName of ['publicAssetDamageReports', 'publicAssetDamageIntakeKeys', 'publicAssetDamageNotifications', 'publicAssetDamageAudit']) {
+    const path = `${collectionName}/doc-1`;
+    await assertFails(getDoc(doc(signedOut(), path)));
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+  }
+});
+
 test('tree health reporting records are server-only (#2747)', async () => {
   for (const collectionName of ['treeHealthCases', 'treeHealthAudit', 'treeHealthAuditHead', 'treeHealthWeatherAlerts']) {
     const path = `${collectionName}/doc-1`;

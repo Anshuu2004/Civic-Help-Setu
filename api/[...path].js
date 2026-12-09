@@ -134,6 +134,7 @@ import floodDepthReports from "./_lib/handlers/flood-depth-reports.js";
 import schoolZoneAudits from "./_lib/handlers/school-zone-audits.js";
 import civicDraftSync from "./_lib/handlers/civic-draft-sync.js";
 import schoolDefectRegister from "./_lib/handlers/school-defect-register.js";
+import publicAssetDamage from "./_lib/handlers/public-asset-damage.js";
 import illegalDumpingHotspots from "./_lib/handlers/illegal-dumping-hotspots.js";
 import streetlightOutageReports from "./_lib/handlers/streetlight-outage-reports.js";
 import signalOutageReports from "./_lib/handlers/signal-outage-reports.js";
@@ -346,6 +347,7 @@ const baseHandlers = {
   "school-zone-audits": schoolZoneAudits,
   "civic-draft-sync": civicDraftSync,
   "school-defect-register": schoolDefectRegister,
+  "public-asset-damage": publicAssetDamage,
   "illegal-dumping-hotspots": illegalDumpingHotspots,
   "streetlight-outage-reports": streetlightOutageReports,
   "signal-outage-reports": signalOutageReports,
@@ -646,6 +648,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "public-asset-damage",
       "flood-depth-reports",
       "toilet-inspections",
       "illegal-dumping-hotspots",
