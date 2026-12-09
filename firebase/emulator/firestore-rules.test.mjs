@@ -73,7 +73,7 @@ test('users/{uid}: cannot grant yourself privileged fields or send unexpected, o
 
 test('users/{uid}: createdAt cannot be rewritten later', async () => {
   await assertSucceeds(setDoc(doc(citizen('alice'), 'users/alice'), { displayName: 'A', createdAt: serverTimestamp() }));
-  await assertFails(updateDoc(doc(citizen('alice'), 'users/alice'), { createdAt: Timestamp.fromDate(new Date('2001-01-01')) }));
+  await assertFails(updateDoc(doc(citizen('alice'), 'users/alice'), { createdAt: Timestamp.fromDate(new Date('2020-01-01')) }));
   await assertSucceeds(updateDoc(doc(citizen('alice'), 'users/alice'), { displayName: 'Alice V' }));
 });
 
@@ -118,6 +118,24 @@ test('tree health reporting records are server-only (#2747)', async () => {
     await assertFails(setDoc(doc(citizen('alice'), path), record()));
     await assertFails(getDoc(doc(admin(), path)));
     await assertFails(setDoc(doc(admin(), path), record()));
+    await assertFails(getDoc(doc(signedOut(), path)));
+  }
+});
+
+test('toilet inspection records are server-only (#2746)', async () => {
+  for (const collectionName of [
+    'toiletInspections',
+    'toiletMaintenanceTickets',
+    'toiletInspectionNotifications',
+    'toiletInspectionAudit',
+    'toiletInspectionMeta',
+  ]) {
+    const path = `${collectionName}/record-1`;
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+    await assertFails(getDoc(doc(signedOut(), path)));
   }
 });
 
