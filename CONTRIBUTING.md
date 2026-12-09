@@ -134,6 +134,7 @@ npx vitest run src/services/reliefDuplicateClaimReviewService.test.js # relief d
 npx vitest run src/services/pedestrianBarrierService.test.js       # pedestrian barrier graph & service tests (#757)
 npx vitest run src/services/fraudPatternAlertingService.test.js # fraud-pattern alerting and human investigation controls (#2821)
 npx vitest run src/services/assetMaintenancePassportService.test.js # asset QR/NFC maintenance passport (#2822)
+npx vitest run src/services/excavationPermitConflictService.test.js # roadwork excavation permit conflict detection, review workflow and rescheduling (#2773)
 npx vitest run src/services/pedestrianBarrierMigrations.test.js    # pedestrian schema migration/rollback tests (#757)
 npx vitest run src/services/workflowEventBusService.test.js # workflow event bus, idempotency, DLQ and replay tests (#2829)
 npx vitest run tests/pedestrian-barriers.test.js                   # pedestrian barrier API validation tests (#757)
