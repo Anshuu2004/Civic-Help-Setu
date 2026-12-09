@@ -142,6 +142,7 @@ npx vitest run src/services/reliefDuplicateClaimReviewService.test.js # relief d
 npx vitest run src/services/pedestrianBarrierService.test.js       # pedestrian barrier graph & service tests (#757)
 npx vitest run src/services/fraudPatternAlertingService.test.js # fraud-pattern alerting and human investigation controls (#2821)
 npx vitest run src/services/assetMaintenancePassportService.test.js # asset QR/NFC maintenance passport (#2822)
+npx vitest run src/services/excavationPermitConflictService.test.js # roadwork excavation permit conflict detection, review workflow and rescheduling (#2773)
 npx vitest run src/services/civicApiContractRegistryService.test.js # department API contract registry and integration health monitor (#2793)
 npx vitest run src/services/municipalAssetTwinService.test.js # municipal asset digital twin: ownership, history, condition index and forecast evaluation (#2772)
 npx vitest run src/services/ussdSmsGatewayService.test.js # USSD/SMS status and complaint intake gateway (#2790)
