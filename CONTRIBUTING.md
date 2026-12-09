@@ -93,6 +93,7 @@ npx vitest run src/services/hearingTranscriptService.test.js        # public hea
 npx vitest run src/services/meetingActionItemTrackerService.test.js # meeting action-item extraction and follow-up tracker tests (#2801)
 npx vitest run src/services/wasteCollectionVerificationService.test.js# waste overflow and missed-collection verification tests (#2739)
 npx vitest run src/services/waterLeakTriageService.test.js        # water-leak visual triage pipeline tests (#2740)
+npx vitest run src/services/complaintAcknowledgementSlipService.test.js src/pages/ComplaintAcknowledgementSlipWorkspace.test.jsx # complaint acknowledgement PDF slip (#2851)
 npx vitest run src/services/biometricGovernanceRegistryService.test.js # biometric governance and consent registry tests (#2764)
 npx vitest run src/services/assistiveReferralNavigatorService.test.js # assistive-service referral navigator tests (#2812)
 npx vitest run src/services/accountAutomationRiskService.test.js # synthetic account-abuse risk engine tests (#2765)
