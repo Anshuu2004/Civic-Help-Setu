@@ -53,6 +53,7 @@ import libraryResourceDirectory from "./_lib/handlers/library-resource-directory
 import pdsObservations from "./_lib/handlers/pds-observations.js";
 import pensionLifeCertificate from "./_lib/handlers/pension-life-certificate.js";
 import parkMaintenanceSchedule from "./_lib/handlers/park-maintenance-schedule.js";
+import counterAppointments from "./_lib/handlers/counter-appointments.js";
 import officeComparison from "./_lib/handlers/office-comparison.js";
 import officeVerificationCampaigns from "./_lib/handlers/office-verification-campaigns.js";
 import officeQueueObservatory from "./_lib/handlers/office-queue-observatory.js";
@@ -267,6 +268,7 @@ const baseHandlers = {
   "open-contracting-analytics": openContractingAnalytics,
   "pds-observations": pdsObservations,
   "park-maintenance-schedule": parkMaintenanceSchedule,
+  "counter-appointments": counterAppointments,
   "pedestrian-barriers": pedestrianBarriers,
   "accessibility-barrier-sla": accessibilityBarrierSla,
   "accessibility-accommodation": accessibilityAccommodation,
@@ -613,6 +615,7 @@ export function createApiDispatcher({
       "waterbody-restoration",
       "tree-plantation-survival",
       "park-maintenance-schedule",
+      "counter-appointments",
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
