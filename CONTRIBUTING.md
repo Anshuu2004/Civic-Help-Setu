@@ -229,6 +229,7 @@ npx vitest run src/services/offlineEmergencyCardAccessControl.test.js # roles, c
 npx vitest run src/pages/OfflineEmergencyCardWorkspace.test.jsx       # workspace states and accessibility semantics
 npx vitest run src/components/offlineEmergencyCard/OfflineEmergencyCardContactForm.test.jsx # form validation
 npx vitest run src/components/offlineEmergencyCard/OfflineEmergencyCardViews.test.jsx # installed card and source form states
+npx vitest run src/services/wardResourceAllocationService.test.js # ward crew/equipment allocation optimizer tests (#2769)
 npx vitest run src/services/wardDemandForecastService.test.js # ward-level weekly demand forecasting tests (#2768)
 ```
 
