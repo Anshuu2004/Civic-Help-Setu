@@ -633,11 +633,43 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Toilet inspection workflow (#2746): server API only (Clerk staff roles, Admin SDK transactions).
+    match /toiletInspections/{inspectionId} {
+      allow read, write: if false;
+    }
+    match /toiletMaintenanceTickets/{ticketId} {
+      allow read, write: if false;
+    }
+    match /toiletInspectionNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /toiletInspectionAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /toiletInspectionMeta/{metaId} {
+      allow read, write: if false;
+    }
+
     // Governed Agent Tool Registry (#1146): server-only audit & revocation records.
     match /agent_tool_registry_revocations/{revocationId} {
       allow read, write: if false;
     }
     match /agent_tool_registry_audit/{auditId} {
+      allow read, write: if false;
+    }
+
+    // Tree health reporting (#2747): server API only. Cases hold pseudonymous reporter
+    // references and precise locations; the audit chain must not be writable by clients.
+    match /treeHealthCases/{caseId} {
+      allow read, write: if false;
+    }
+    match /treeHealthAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /treeHealthAuditHead/{headId} {
+      allow read, write: if false;
+    }
+    match /treeHealthWeatherAlerts/{alertId} {
       allow read, write: if false;
     }
 

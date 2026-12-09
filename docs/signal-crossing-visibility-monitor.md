@@ -1,7 +1,10 @@
 # Traffic-signal outage and pedestrian-crossing visibility monitor (#2723)
 
-Status: core module only. `src/services/signalCrossingMonitorService.js` is a pure, dependency-free
-library with tests. It is not wired into any page, route or store yet. Last verified: 2026-12-08.
+Status: core module. `src/services/signalCrossingMonitorService.js` is a pure, dependency-free library
+with tests. Since #2743 it is used by an end-to-end citizen and municipal workflow (page, API, storage,
+review, status and escalation) described in `docs/signal-outage-workflow.md`. That workflow uses the rules,
+review queue and audit chain from this module but not its image, model or calibration parts: citizens
+report without a photo. Last verified: 2026-12-09.
 
 ## What is and is not included
 
@@ -11,8 +14,20 @@ threshold bands, deterministic priority and SLA escalation rules, municipal asse
 de-duplication, incident history, a human review queue with correction and appeal, a hash-chained audit
 log, a retention schedule helper, a message catalog and an evaluation harness.
 
-Not included (see "Remaining work"): a camera or upload pipeline, OpenCV itself, any trained model or
-weights, real face and plate masking, persistence, HTTP routes, notification delivery, UI.
+Not included in this module (see "Remaining work"): a camera or upload pipeline, OpenCV itself, any
+trained model or weights, real face and plate masking. Persistence, HTTP routes, in-app notifications and a
+UI now exist in the #2743 workflow (`docs/signal-outage-workflow.md`); e-mail, SMS or push delivery do not.
+
+Additive options used by that workflow (all default to the previous behaviour):
+
+- `createAuditLog({ head })` and `verifyAuditChain(list, { startSeq, prevHash })` continue a chain from a
+  stored head, so the audit log can be persisted in windows.
+- `createReviewQueue({ initialItems })`, `createIncidentStore({ initialIncidents, newId })` and the matching
+  `createSignalCrossingMonitor` options (`auditHead`, `initialIncidents`, `initialReviewItems`,
+  `newIncidentId`) rebuild the engine from stored state for one request.
+- `validateReport(raw, { imageOptional: true })` and `createSignalCrossingMonitor({ imageOptional: true })`
+  accept a report without an image; image fields are then null. Without the option an image is still
+  required.
 
 ## Data flow
 
@@ -139,7 +154,8 @@ that is not part of this module. No claim of accuracy is made in any message.
 
 ## Limits
 
-In-memory only (store capped at 100000 incidents). Single process. No timezone database, so the
+The module itself is in-memory (store capped at 100000 incidents); the #2743 workflow persists its
+state and rebuilds the engine per request. No timezone database, so the
 jurisdiction supplies a fixed UTC offset. Evaluation tests use seeded synthetic data and prove the harness
 is correct and reproducible, not that any real model is accurate.
 
@@ -152,6 +168,8 @@ migration.
 
 ## Remaining work before production
 
-Upload and masking pipeline, an actual OpenCV and model service with an evaluated dataset, persistence and
-authentication, notification delivery, mobile and multilingual UI with accessibility testing, real
-municipal asset registry integration, and legal and data-protection review.
+Upload and masking pipeline, an actual OpenCV and model service with an evaluated dataset, e-mail, SMS or
+push notification delivery, a scheduled escalation job, a retention purge job, multilingual UI and
+accessibility testing with real users, real municipal asset registry integration, and legal and
+data-protection review. Persistence, authentication, a mobile-friendly English UI and in-app notifications
+were added in #2743 (`docs/signal-outage-workflow.md`).
