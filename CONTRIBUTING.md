@@ -75,6 +75,7 @@ npm test -- --run src/services/publicWorksInspectionLedgerService.test.js # publ
 npm test -- --run src/pages/ContinuityPlannerWorkspace.test.jsx # incident response drill workspace & runbook tests (#780)
 npm test -- --run src/services/counterDemandForecastingService.test.js # counter demand forecasting tests (#764)
 npm test -- --run src/services/serviceOutageForecastService.test.js # outage forecast and verified fallback recommender tests (#2832)
+npx vitest run src/services/constructionProgressEstimationService.test.js # construction progress estimation from dated site images tests (#2785)
 npm test -- --run src/pages/CounterDemandForecastingWorkspace.test.jsx # counter demand workspace UI tests (#764)
 npx vitest run src/services/treeInventoryService.test.js       # tree inventory domain/security tests (#749)
 npx vitest run src/services/appointmentNoShowWaitlistService.test.js # appointment no-show forecast and waitlist optimizer (#2819)
