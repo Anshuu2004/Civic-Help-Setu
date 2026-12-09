@@ -84,6 +84,7 @@ npx vitest run src/services/wasteCollectionVerificationService.test.js# waste ov
 npx vitest run src/services/waterLeakTriageService.test.js        # water-leak visual triage pipeline tests (#2740)
 npx vitest run src/services/biometricGovernanceRegistryService.test.js # biometric governance and consent registry tests (#2764)
 npx vitest run src/services/wardResidencyAttestationService.test.js # selective-disclosure ward residency attestation tests (#2761)
+npx vitest run src/services/deviceLocalAttendanceAdapterService.test.js # device-local fingerprint attendance adapter tests (#2763)
 npx vitest run src/services/roadDefectTriageService.test.js    # road-surface defect triage tests (#2718)
 npx vitest run src/services/potholeDetectionService.test.js        # pothole and road-surface triage pipeline tests (#2738)
 npx vitest run src/services/womenSafetyInfrastructureReportService.test.js # women-safety infrastructure reporting tests (#2814)
