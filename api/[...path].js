@@ -40,6 +40,7 @@ import catalogueVisualQa from "./_lib/handlers/catalogue-visual-qa.js";
 import certificateReadiness from "./_lib/handlers/certificate-readiness.js";
 import communityFacility from "./_lib/handlers/community-facility-corrections.js";
 import contactVerificationCampaign from "./_lib/handlers/contact-verification-campaign.js";
+import publicContactDirectory from "./_lib/handlers/public-contact-directory.js";
 import civicContributionPipeline from "./_lib/handlers/civic-contribution-pipeline.js";
 import counterDemandReports from "./_lib/handlers/counter-demand-reports.js";
 import crematorium from "./_lib/handlers/crematorium-corrections.js";
@@ -53,6 +54,7 @@ import libraryResourceDirectory from "./_lib/handlers/library-resource-directory
 import pdsObservations from "./_lib/handlers/pds-observations.js";
 import pensionLifeCertificate from "./_lib/handlers/pension-life-certificate.js";
 import parkMaintenanceSchedule from "./_lib/handlers/park-maintenance-schedule.js";
+import officeServiceHours from "./_lib/handlers/office-service-hours.js";
 import officeComparison from "./_lib/handlers/office-comparison.js";
 import officeVerificationCampaigns from "./_lib/handlers/office-verification-campaigns.js";
 import officeQueueObservatory from "./_lib/handlers/office-queue-observatory.js";
@@ -240,6 +242,7 @@ const baseHandlers = {
 
   "catalogue-visual-qa": catalogueVisualQa,
   "contact-verification-campaign": contactVerificationCampaign,
+  "public-contact-directory": publicContactDirectory,
 
   "civic-surveys": civicSurveys,
   "accessibility-inspector": accessibilityInspector,
@@ -268,6 +271,7 @@ const baseHandlers = {
   "open-contracting-analytics": openContractingAnalytics,
   "pds-observations": pdsObservations,
   "park-maintenance-schedule": parkMaintenanceSchedule,
+  "office-service-hours": officeServiceHours,
   "pedestrian-barriers": pedestrianBarriers,
   "accessibility-barrier-sla": accessibilityBarrierSla,
   "accessibility-accommodation": accessibilityAccommodation,
@@ -616,11 +620,13 @@ export function createApiDispatcher({
       "water-point-locator",
       "tree-plantation-survival",
       "park-maintenance-schedule",
+      "office-service-hours",
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
       "workflow-completion-analytics",
       "contact-verification-campaign",
+      "public-contact-directory",
       "public-notice-archive",
       "utility-outage-assistance",
       "office-queue-observatory",
