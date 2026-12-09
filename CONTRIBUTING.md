@@ -72,6 +72,7 @@ npm test -- --run src/services/dependencyGraphEngine.test.js  # graph analysis, 
 npm test -- --run src/services/serviceReferralGraphService.test.js # service dependency graph and referral handoff tests (#2831)
 npm test -- --run src/services/participatoryBudgetSecretBallotService.test.js # participatory budget secret-ballot, secret-sharing tally, audit & recount tests (#2760)
 npm test -- --run src/services/publicWorksInspectionLedgerService.test.js # public-works hash-linked inspection ledger, role separation & tamper tests (#2759)
+npm test -- --run src/services/potholeRepairVerificationService.test.js # pothole repair before-after verification, evidence integrity, sign-off & appeal tests (#2780)
 npm test -- --run src/services/busStopVisionAuditService.test.js # bus-stop photo, OCR route-board and measurement audit workflow, review & appeal tests (#2779)
 npm test -- --run src/services/transitCrowdingEdgeEstimationService.test.js # transit crowding edge-count estimation, privacy refusals, override & robustness tests (#2778)
 npm test -- --run src/services/airQualityHotspotInspectionService.test.js # air-quality hotspot inspection zones, wind-sector candidates, privacy & audit tests (#2777)
