@@ -2,7 +2,7 @@
 
 Module: `src/services/publicAssetDamageService.js`. Tests: `src/services/publicAssetDamageService.test.js`.
 
-A pure, dependency-free core for the workflow around a citizen photo report: validate and minimise the report, take an optional model suggestion, match to an asset registry, detect and merge duplicates, route by ownership and urgency, and keep a lifecycle history with staff validation. It has no storage, network access or UI and nothing imports it yet.
+A pure, dependency-free core for the workflow around a citizen photo report: validate and minimise the report, take an optional model suggestion, match to an asset registry, detect and merge duplicates, route by ownership and urgency, and keep a lifecycle history with staff validation. It has no storage, network access or UI of its own. Since #2749 the app uses it through `src/services/publicAssetDamageWorkflow.js`; see `docs/public-asset-damage-workflow.md` for the form, API, storage and staff dashboard.
 
 ## Scope and honesty
 - No image model is included. A replaceable `infer` function can supply `{ assetClass, classConfidence, defects[{ code, confidence }], modelVersion }`. Its output is advisory.
@@ -11,14 +11,14 @@ A pure, dependency-free core for the workflow around a citizen photo report: val
 
 ## Data flow
 ```
-upload/API (not built) -> validateReport -> interpretSuggestion (optional infer)
+form/API (#2749)       -> validateReport -> interpretSuggestion (optional infer)
    -> matchToRegistry -> findDuplicates -> routeReport (rules)
    -> transitionReport(triage)  -> staff queue (createReviewQueue) -> validated -> assigned -> in_repair -> resolved -> closed
 ```
 
 ## Data model
 Report: opaque `reportId`, salted `reporterHash` (no contact details), location rounded to about 1 m, `locationAccuracyM`, `capturedAt`, citizen-chosen class and defects, free-text length only, media hash plus redaction status and quality result, `suggestion`, `assetId`, `urgency`, `route`, `mergedFrom`, `evidenceHashes`, `history`.
-Taxonomy: classes `bench`, `bus_stop`, `shelter`; defects `broken_slat`, `missing_part`, `structural_damage`, `broken_glass`, `sharp_edge`, `loose_anchor`, `corrosion`, `graffiti`, `other`.
+Taxonomy: classes `bench`, `bus_stop`, `shelter`, `public_fixture` (added in #2749 for fixed street furniture such as drinking-water posts, railings and bollards); defects `broken_slat`, `missing_part`, `structural_damage`, `broken_glass`, `sharp_edge`, `loose_anchor`, `corrosion`, `graffiti`, `other`.
 
 ## Rules enforced in code
 1. A suggestion never sets status, owner or urgency. Staff validate every report before assignment.
@@ -54,13 +54,13 @@ Inference down: citizen input used and flagged. No registry match: `unregistered
 Minimised fields only. Suggested retention (needs local legal review): original media not kept after redaction, derivative deleted 30 days after close, audit events without content kept per local record rules.
 
 ## Accessibility and languages
-`describeStatus` gives short plain-language status lines with a `status` role. Only English ships; `registerStatusLocale` accepts complete catalogs only. The mobile UI journey is not built.
+`describeStatus` gives short plain-language status lines with a `status` role. This module ships English only; `registerStatusLocale` accepts complete catalogs only. #2749 registers a Hindi catalog and adds the mobile page.
 
 ## Limits
 Matching uses straight-line distance and class only. Urgency rules are generic placeholders and need the owning bodies' input.
 
 ## Rollout and rollback
-Additive and unused. Roll out in shadow beside the manual intake, compare matches and routes, then enable behind a flag. Rollback is turning the flag off; no migration exists.
+Additive. Roll out in shadow beside the manual intake, compare matches and routes, then enable behind a flag. Rollback is turning the flag off; no migration exists.
 
 ## Not covered here
-Upload API and storage, image redaction, a trained and evaluated detection model with real data, notification delivery, translations, the user and staff interfaces, a real asset registry, and legal review.
+Image upload and redaction, a trained and evaluated detection model with real data, notification delivery outside the app (email, SMS), translations beyond English and Hindi, a real asset registry, and legal review. The form, API, storage, staff dashboard and in-app notifications from #2749 are described in `docs/public-asset-damage-workflow.md`.

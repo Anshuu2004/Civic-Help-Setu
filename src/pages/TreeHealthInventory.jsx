@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   Bot,
@@ -555,6 +556,11 @@ export default function TreeHealthInventory() {
             human expert to confirm.
           </p>
         </div>
+
+        <p style={{ margin: '0 0 1rem', fontSize: '0.92rem' }}>
+          A damaged tree or a fallen or hanging branch can also be reported to the arborist team, with status updates, on the{' '}
+          <Link to="/tree-health-reports">tree health reporting page</Link>.
+        </p>
 
         {!isOnline && <TreeOfflineNotice />}
 
