@@ -142,6 +142,7 @@ import {
 import accessibilityInspector from "./_lib/handlers/accessibility-inspector.js";
 
 import publicToilets from "./_lib/handlers/public-toilets.js";
+import toiletInspections from "./_lib/handlers/toilet-inspections.js";
 import pedestrianBarriers from "./_lib/handlers/pedestrian-barriers.js";
 import accessibilityBarrierSla from "./_lib/handlers/accessibility-barrier-sla.js";
 import waterQualityRegister from "./_lib/handlers/water-quality-register.js";
@@ -294,6 +295,7 @@ const baseHandlers = {
   "certificate-readiness": certificateReadiness,
   "official-url-validator": officialUrlValidator,
   "public-toilets": publicToilets,
+  "toilet-inspections": toiletInspections,
   "rental-checklist-corrections": rentalChecklist,
   "send-email": sendEmail,
   "senior-proxy-assistance": seniorProxyAssistance,
@@ -616,6 +618,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "toilet-inspections",
       "workflow-completion-analytics",
       "contact-verification-campaign",
       "public-notice-archive",
