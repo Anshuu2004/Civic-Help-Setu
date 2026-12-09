@@ -218,7 +218,9 @@ latest hash if one is needed.
 
 The composite indexes for the list queries are in `firebase/firestore.indexes.json`. A test checks that
 every query the store can make has an index. All five collections are server only: the Admin SDK writes
-them, and browsers are refused by the catch-all deny rule at the end of `firebase/firestore.rules`.
+them, and `firebase/firestore.rules` refuses every browser read and write with an explicit
+`allow read, write: if false` block for each (listed in [FIREBASE_RULES.md](FIREBASE_RULES.md), with an
+emulator test case).
 
 Without Firestore (no `FIREBASE_SERVICE_ACCOUNT`):
 
