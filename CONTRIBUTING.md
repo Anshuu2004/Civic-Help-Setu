@@ -197,6 +197,7 @@ npx vitest run src/services/waterQualityRulesEngine.test.js    # deterministic I
 npx vitest run src/services/waterQualityValidation.test.js     # anti-PII & schema validation tests (#754)
 npx vitest run tests/water-quality-register.test.js            # serverless API abuse guard tests (#754)
 npx vitest run src/pages/WaterQualityRegister.test.jsx         # water register UI & accessibility tests (#754)
+npx vitest run src/services/complaintDraftService.test.js src/pages/ComplaintDraftsPage.test.jsx # complaint draft save, resume and explicit submit tests (#2850)
 npx vitest run src/services/publicProjectService.test.js       # public project domain & state transition tests (#752)
 npx vitest run src/services/evidenceVerificationService.test.js # evidence integrity & CV advisory tests (#752)
 npx vitest run tests/public-projects.test.js                 # public project serverless API & abuse tests (#752)
