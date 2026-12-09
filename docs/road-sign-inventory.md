@@ -2,7 +2,7 @@
 
 Module: `src/services/roadSignInventoryService.js`. Tests: `src/services/roadSignInventoryService.test.js`.
 
-A pure, dependency-free core for an inspection mode. It takes sign detections from a replaceable detector, scores readability and occlusion deterministically, matches detections to a geospatial sign inventory, flags signs that are likely missing, damaged or hard to read, and ranks them for human inspection. It has no storage, network access or UI and nothing imports it yet.
+A pure, dependency-free core for an inspection mode. It takes sign detections from a replaceable detector, scores readability and occlusion deterministically, matches detections to a geospatial sign inventory, flags signs that are likely missing, damaged or hard to read, and ranks them for human inspection. It has no storage, network access or UI of its own. The manual inspection workflow from #2750 uses it; see `docs/road-sign-inspection-workflow.md`.
 
 ## Scope and honesty
 - No detector or model weights are included. A detector supplies detections; this module validates and uses them. Readability uses measured visibility values (occlusion fraction, contrast, blur variance, tilt, apparent size), not detector confidence.
@@ -54,13 +54,13 @@ Detector unavailable: survey result is flagged as possibly incomplete. Low-quali
 Keep only needed crops, delete after 30 days (suggested, needs local legal review), keep the audit trail without image content, and keep no personal data.
 
 ## Accessibility and languages
-The module returns structured codes for a UI to render in plain language and in the user's language. No UI or translations are included.
+The module returns structured codes for a UI to render in plain language and in the user's language. The inspection workspace from #2750 renders them in English, Hindi, Bengali and Tamil.
 
 ## Limits
 Missing-sign inference uses straight-line geometry and a simple coverage model; it can miss signs hidden by terrain or buildings and cannot tell a removed sign from a stolen one. Facing checks assume the inventory heading is accurate.
 
 ## Rollout and rollback
-Additive and unused. Run in shadow on past surveys, compare with manual inspection, tune weights with the authority, then enable behind a flag. Rollback is turning the flag off; there is no migration.
+Additive. The manual inspection workflow (#2750) uses the scoring, matching, priority, review and task rules; the detector and survey path is still unused. Run in shadow on past surveys, compare with manual inspection, tune weights with the authority, then enable behind a flag. Rollback is turning the flag off; there is no migration.
 
 ## Not covered here
-A trained and benchmarked detector, OpenCV preprocessing and redaction, image upload and storage, real inventory data, inspector and supervisor interfaces, translations, and legal review of the sign taxonomy.
+A trained and benchmarked detector, OpenCV preprocessing and redaction, image upload and storage, real inventory data, and legal review of the sign taxonomy. Manual inspection records, inspector and supervisor screens, storage and translations are in #2750 (`docs/road-sign-inspection-workflow.md`).
