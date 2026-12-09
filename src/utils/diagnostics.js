@@ -104,6 +104,8 @@ export const ROUTE_PATTERNS = [
   '/public-toilets',
   '/toilet-directory',
   '/toilets',
+  '/duplicate-grievances',
+  '/complaint-duplicates',
   '/pedestrian-barrier-map',
   '/accessible-routes',
   '/pedestrian-routes',

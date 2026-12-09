@@ -443,6 +443,35 @@ export const ROLE_PERMISSIONS = Object.freeze({
   citizen: Object.freeze(['appeal']),
 });
 
+const CASE_STATUSES = Object.freeze(['pending', 'confirmed', 'rejected', 'undone']);
+const CASE_FIELDS = Object.freeze([
+  'caseId', 'complaintId', 'matchedId', 'score', 'band', 'components', 'modelVersion', 'ruleVersion',
+  'status', 'createdAt', 'decidedBy', 'decisionReason', 'appeal', 'history',
+]);
+
+/**
+ * Load one case that an earlier store returned (snapshot(), get() or an action) and that the
+ * caller kept in persistent storage (#2753). Only the case fields are copied; anything else the
+ * caller stored next to them is ignored. Throws DuplicateGrievanceError('bad_case') when the
+ * record does not look like a case this module produced.
+ */
+function restoreCase(saved) {
+  const s = saved && typeof saved === 'object' ? saved : {};
+  const ids = [s.complaintId, s.matchedId];
+  const ok =
+    ids.every((id) => typeof id === 'string' && ID_RE.test(id)) &&
+    s.complaintId !== s.matchedId &&
+    s.caseId === `dup-${[...ids].sort().join('--')}` &&
+    CASE_STATUSES.includes(s.status) &&
+    typeof s.score === 'number' && s.score >= 0 && s.score <= 1 &&
+    Array.isArray(s.history) &&
+    (s.appeal === null || s.appeal === undefined || (typeof s.appeal === 'object' && !Array.isArray(s.appeal)));
+  if (!ok) throw new DuplicateGrievanceError('bad_case', 'saved case is not valid');
+  const c = {};
+  for (const field of CASE_FIELDS) c[field] = s[field] === undefined ? null : JSON.parse(JSON.stringify(s[field]));
+  return c;
+}
+
 function cleanReason(reason) {
   const r = typeof reason === 'string' ? reason.trim() : '';
   if (r.length < REASON_MIN || r.length > REASON_MAX) {
@@ -454,11 +483,19 @@ function cleanReason(reason) {
 /**
  * Create an in-memory case store. Persistence is the caller's job: `snapshot()` returns
  * plain data and `auditLog()` can be exported and checked with `verifyAuditLog`.
+ *
+ * `options.cases` (optional, #2753): cases saved from an earlier store, loaded before any
+ * action so a persistent caller can apply the same rules to stored records. Default: none,
+ * so the store starts empty exactly as before.
  */
 export function createDuplicateCaseStore(options = {}) {
   const cfg = resolveConfig(options);
   const now = options.now || (() => Date.now());
   const cases = new Map();
+  for (const saved of Array.isArray(options.cases) ? options.cases : []) {
+    const restored = restoreCase(saved);
+    cases.set(restored.caseId, restored);
+  }
   const audit = [];
   const outbox = [];
   let seq = 0;
