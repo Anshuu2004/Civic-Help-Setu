@@ -30,6 +30,7 @@ firebase/
 | `users/{uid}/privacyAudit/{id}` | owner | owner | never | never | `action`, `category`, `createdAt` (server time) |
 | `privacyExports/{id}` | never | never | never | never | Temporary account-bound exports; Admin SDK only, `expiresAt` TTL |
 | `privacyExportAudit/{id}` | never | never | never | never | Metadata-only export audit; Admin SDK only |
+| `toiletInspections/{id}`, `toiletMaintenanceTickets/{id}`, `toiletInspectionNotifications/{id}`, `toiletInspectionAudit/{id}`, `toiletInspectionMeta/{id}` | never | never | never | never | Toilet inspection workflow (#2746); `/api/toilet-inspections` with the Admin SDK only. See [toilet-inspection-workflow.md](toilet-inspection-workflow.md) |
 | `services/{id}` | **public** | admin | admin | admin | `name` (1-200), `category`, optional `shortDescription`; at most 60 fields |
 | `notices/{id}` | public if `status == approved`, else admin | admin | admin | admin | `title`, `status` in `pending_review`, `approved`, `rejected`, `archived` |
 | `barrierInsights/{id}` | **public** | never | never | never | server only |
