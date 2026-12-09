@@ -223,6 +223,7 @@ const WorkflowCompletionAnalyticsWorkspace = lazy(() => import('./pages/Workflow
 const ContactVerificationCampaignWorkspace = lazy(() => import('./pages/ContactVerificationCampaignWorkspace'));
 const PublicNoticeArchiveWorkspace = lazy(() => import('./pages/PublicNoticeArchiveWorkspace'));
 const UtilityOutageAssistanceWorkspace = lazy(() => import('./pages/UtilityOutageAssistanceWorkspace'));
+const SignalOutageReportWorkspace = lazy(() => import('./pages/SignalOutageReportWorkspace'));
 const AccessibilityAccommodationDirectoryWorkspace = lazy(() => import('./pages/AccessibilityAccommodationDirectoryWorkspace'));
 const OfficeClosureCalendarPage = lazy(() => import('./pages/OfficeClosureCalendarPage'));
 const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueObservatoryWorkspace'));
@@ -514,6 +515,8 @@ function AppRoot() {
                             <Route path="/notice-archive" element={<PublicNoticeArchiveWorkspace />} />
                             <Route path="/utility-outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
                             <Route path="/outage-assistance" element={<UtilityOutageAssistanceWorkspace />} />
+                            <Route path="/signal-outage-reports" element={<SignalOutageReportWorkspace />} />
+                            <Route path="/traffic-signal-outages" element={<SignalOutageReportWorkspace />} />
                             <Route path="/accessibility-accommodation" element={<AccessibilityAccommodationDirectoryWorkspace />} />
                             <Route path="/accommodation-directory" element={<AccessibilityAccommodationDirectoryWorkspace />} />
                             <Route path="/citizen-drafts" element={<CitizenDraftSyncWorkspace />} />
