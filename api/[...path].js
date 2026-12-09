@@ -129,6 +129,7 @@ import floodIncidentReports from "./_lib/handlers/flood-incident-reports.js";
 import schoolZoneAudits from "./_lib/handlers/school-zone-audits.js";
 import civicDraftSync from "./_lib/handlers/civic-draft-sync.js";
 import schoolDefectRegister from "./_lib/handlers/school-defect-register.js";
+import streetlightOutageReports from "./_lib/handlers/streetlight-outage-reports.js";
 import heatReliefObservations from "./_lib/handlers/heat-relief-observations.js";
 
 import { GET as graphGET, POST as graphPOST } from "./_lib/graphRoute.js";
@@ -326,6 +327,7 @@ const baseHandlers = {
   "school-zone-audits": schoolZoneAudits,
   "civic-draft-sync": civicDraftSync,
   "school-defect-register": schoolDefectRegister,
+  "streetlight-outage-reports": streetlightOutageReports,
   "public-projects": publicProjects,
   "tenant-administration": tenantAdministration,
   "ghg-inventory": ghgInventory,
@@ -641,6 +643,7 @@ export function createApiDispatcher({
       "import-batches",
       "neighbourhood-resource-exchange",
       "road-hazards",
+      "streetlight-outage-reports",
     ];
     const delegatedRoute = delegatedApiRoutes.find(
       (route) => targetRoute === route || targetRoute.startsWith(`${route}/`)
