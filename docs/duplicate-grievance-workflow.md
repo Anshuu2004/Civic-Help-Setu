@@ -227,8 +227,10 @@ supervisor runs it, or a cron can call it.
 Every control has a visible label; errors are announced (`role="alert"`) and results are
 announced politely (`role="status"`). Decisions and appeal outcomes are radio buttons in a
 fieldset with a legend. Scores are always given as text with the band and an explanation, never
-by colour. Tables have column headers and scroll sideways on small screens; forms wrap. The page
-was tested with jsdom only, not with a screen reader or a real browser.
+by colour. Tables have column headers and scroll sideways on small screens; forms wrap. In demo
+mode the page was checked in headless Chromium at 1280 and 390 px wide as a citizen, a reviewer,
+a supervisor and in Hindi: no horizontal page scroll, no unlabelled control, no button or field
+under 44 px high and no console errors. It has not been tested with a screen reader.
 
 ## Setting it up
 
