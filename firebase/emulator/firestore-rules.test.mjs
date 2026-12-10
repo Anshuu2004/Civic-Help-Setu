@@ -302,6 +302,18 @@ test('barrierReports: filed by any session; read by filer and admins; moderated 
   await assertFails(updateDoc(doc(admin(), 'barrierReports/b1'), { description: 'edited' }));
 });
 
+test('complaint triage records are server-only (#2752)', async () => {
+  const collections = ['complaintTriageComplaints', 'complaintTriageReceipts', 'complaintTriageNotifications', 'complaintTriageAuditEntries', 'complaintTriageAuditHeads'];
+  for (const collectionName of collections) {
+    for (const db of [signedOut(), anonymous('anon1'), citizen('alice'), admin()]) {
+      await assertFails(getDoc(doc(db, `${collectionName}/x1`)));
+      await assertFails(getDocs(collection(db, collectionName)));
+      await assertFails(setDoc(doc(db, `${collectionName}/x1`), { status: 'awaiting_review', version: 1 }));
+      await assertFails(deleteDoc(doc(db, `${collectionName}/x1`)));
+    }
+  }
+});
+
 test('bottleneckFeedback: only server API may access shared intake and audits', async () => {
   for (const db of [signedOut(), anonymous('anon1'), citizen('alice'), admin()]) {
     await assertFails(setDoc(doc(db, 'bottleneckFeedback/f1'), { serviceId: 'driving-license', status: 'new' }));

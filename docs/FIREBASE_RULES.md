@@ -30,6 +30,7 @@ firebase/
 | `users/{uid}/privacyAudit/{id}` | owner | owner | never | never | `action`, `category`, `createdAt` (server time) |
 | `privacyExports/{id}` | never | never | never | never | Temporary account-bound exports; Admin SDK only, `expiresAt` TTL |
 | `privacyExportAudit/{id}` | never | never | never | never | Metadata-only export audit; Admin SDK only |
+| `complaintTriageComplaints/{id}`, `complaintTriageReceipts/{id}`, `complaintTriageNotifications/{id}`, `complaintTriageAuditEntries/{id}`, `complaintTriageAuditHeads/{id}` | never | never | never | never | Complaint triage workflow ([complaint-triage-workflow.md](complaint-triage-workflow.md)); Admin SDK transactions from `/api/complaint-triage` only, after the Clerk role and area check. Redacted text, pseudonymous references; retention in the workflow doc |
 | `services/{id}` | **public** | admin | admin | admin | `name` (1-200), `category`, optional `shortDescription`; at most 60 fields |
 | `notices/{id}` | public if `status == approved`, else admin | admin | admin | admin | `title`, `status` in `pending_review`, `approved`, `rejected`, `archived` |
 | `barrierInsights/{id}` | **public** | never | never | never | server only |

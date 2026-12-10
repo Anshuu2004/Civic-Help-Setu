@@ -172,6 +172,8 @@ export const ROUTE_PATTERNS = [
   '/tenants',
   '/tenants/:tenantId',
   '/tenant-workspace',
+  '/complaint-triage',
+  '/report-complaint',
 ];
 
 export const UNKNOWN_ROUTE = '/[other]';
