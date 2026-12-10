@@ -633,6 +633,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Document transparency log (#2757): server API only (Clerk log roles, Admin SDK transactions).
+    // The log is public through /api/document-verification read endpoints, never through direct reads.
+    match /documentLogEntries/{entryId} {
+      allow read, write: if false;
+    }
+    match /documentLogCheckpoints/{checkpointId} {
+      allow read, write: if false;
+    }
+    match /documentLogMeta/{metaId} {
+      allow read, write: if false;
+    }
+    match /documentLogAudit/{eventId} {
     // Duplicate grievance workflow (#2753): server API only. Complaints, candidate pairs,
     // notifications and the audit chain are written in Admin SDK transactions after the
     // API has checked the Clerk role and ward jurisdiction.

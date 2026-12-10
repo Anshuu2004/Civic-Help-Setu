@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { X, ShieldCheck, Calendar, Trash2, Building, Hash, FileText } from 'lucide-react';
 import FilePreviewPanel from './FilePreviewPanel';
 import { getExpiryStatus } from '../../services/vaultStorage';
@@ -161,6 +162,12 @@ const DocumentPreviewModal = ({ doc, isOpen, onClose, onDelete }) => {
         </div>
 
         <FilePreviewPanel doc={doc} />
+
+        <p style={{ marginBottom: '1.25rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+          If the issuing office publishes document records, you can{' '}
+          <Link to="/document-verification" onClick={onClose}>check the original file against the issuer&apos;s record</Link>.
+          The vault keeps no copy of the file, so choose it again; it is fingerprinted on your device and not uploaded.
+        </p>
 
         {doc.notes && (
           <div style={{ marginBottom: '1.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', padding: '0.75rem', background: 'var(--glass-bg)', borderRadius: '0.5rem' }}>

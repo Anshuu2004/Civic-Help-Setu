@@ -154,6 +154,7 @@ import {
 import accessibilityInspector from "./_lib/handlers/accessibility-inspector.js";
 
 import publicToilets from "./_lib/handlers/public-toilets.js";
+import documentVerification from "./_lib/handlers/document-verification.js";
 import duplicateGrievances from "./_lib/handlers/duplicate-grievances.js";
 import toiletInspections from "./_lib/handlers/toilet-inspections.js";
 import pedestrianBarriers from "./_lib/handlers/pedestrian-barriers.js";
@@ -314,6 +315,7 @@ const baseHandlers = {
   "property-tax-objection": propertyTaxObjection,
   "catalog-completeness-score": catalogCompletenessScore,
   "certificate-readiness": certificateReadiness,
+  "document-verification": documentVerification,
   "official-url-validator": officialUrlValidator,
   "public-toilets": publicToilets,
   "duplicate-grievances": duplicateGrievances,
@@ -679,6 +681,7 @@ export function createApiDispatcher({
       "birth-death-correction",
       "pension-life-certificate",
       "certificate-readiness",
+      "document-verification",
       "udid-journey-navigator",
       "scholarship-delay-tracker",
       "civic-agent-policy",
