@@ -15,6 +15,8 @@
  *   5. Review queue + audit   createReviewQueue, createAuditLog (human approval, appeal)
  *   6. Accessible alert text  renderAlert, registerLocale
  *   7. Evaluation helper      evaluateEstimates (precision/recall, subgroup, low quality)
+ *   8. Manual reading         estimateDepthFromManualReading (#2748): a person reads a
+ *      calibrated reference marker on site; same calibration and geometry, no image
  *
  * Safety rules enforced in code:
  *   - A single uncalibrated photo never yields a depth and never exceeds `watch`.
@@ -39,7 +41,7 @@ export const DEFAULT_POLICY = Object.freeze({
   levelDepthCm: Object.freeze({ info: 5, watch: 15, warning: 30, emergency_candidate: 60 }),
   heavyRainMmPerHour: 30,
   lowLyingRelativeM: -0.5,
-  maxAgeMinutes: Object.freeze({ camera: 30, sensor: 20, rain: 60 }),
+  maxAgeMinutes: Object.freeze({ camera: 30, sensor: 20, rain: 60, manual: 120 }),
   advisoryValidMinutes: 30,
   sensorToleranceCm: 3,
   minMlConfidence: 0.7,
@@ -199,6 +201,20 @@ function roundOutward(lowCm, highCm, step) {
 }
 
 /**
+ * Shared reference-object geometry. `visible`, `full` and `error` use one unit (pixels
+ * for a camera, centimetres for a manual reading). Returns the outward-rounded range and
+ * whether the object is fully under water (then the range has no upper end).
+ */
+function rangeFromVisiblePart(heightCm, residualFraction, visible, full, error, step) {
+  const visibleHigh = Math.min(1, (visible + error) / full);
+  const visibleLow = Math.max(0, (visible - error) / full);
+  const lowRaw = heightCm * (1 - visibleHigh) - heightCm * residualFraction;
+  const saturated = visibleLow <= 0;
+  const highRaw = saturated ? null : Math.min(heightCm, heightCm * (1 - visibleLow) + heightCm * residualFraction);
+  return { ...roundOutward(lowRaw, highRaw, step), saturated };
+}
+
+/**
  * Estimate water depth from the visible part of a reference object of known height.
  * Output is always a range. If the object is fully hidden the answer is a lower
  * bound only (`highCm: null`, `lowerBoundOnly: true`). Without a valid calibration
@@ -247,21 +263,81 @@ export function estimateDepthFromReference(obs, calibration, now, policyOverride
     out.reasons.push('invalid_pixel_measurements');
     return out;
   }
-  const H = ref.heightCm;
-  const r = calibration.residualErrorFraction;
-  const visibleHigh = Math.min(1, (v + e) / f);
-  const visibleLow = Math.max(0, (v - e) / f);
-  const lowRaw = H * (1 - visibleHigh) - H * r;
-  const saturated = visibleLow <= 0;
-  const highRaw = saturated ? null : Math.min(H, H * (1 - visibleLow) + H * r);
-  const range = roundOutward(lowRaw, highRaw, policy.outwardRoundingCm);
+  const range = rangeFromVisiblePart(ref.heightCm, calibration.residualErrorFraction, v, f, e, policy.outwardRoundingCm);
   return {
     ...out,
     ok: true,
     reasons: [],
     lowCm: range.lowCm,
     highCm: range.highCm,
-    lowerBoundOnly: saturated,
+    lowerBoundOnly: range.saturated,
+    referenceObjectId: ref.id,
+    calibrationVersion: calibration.version,
+    modelVersion: MODEL_VERSION,
+  };
+}
+
+/**
+ * Depth from a manual reading of a calibrated reference marker (#2748). A person at a
+ * registered reference site reads how many centimetres of the marker are still above the
+ * water. There is no image, so there is no quality gate; everything else is the same as
+ * for a camera: a valid calibration is required (the calibration's `cameraId` holds the
+ * site id), the reference object must be known, stale readings are refused, and the
+ * answer is always an outward-rounded range (a lower bound only if fully submerged).
+ * reading: { readingId, siteId, referenceObjectId, visibleAboveWaterCm, readingToleranceCm, observedAt }
+ */
+export function estimateDepthFromManualReading(reading, calibration, now, policyOverrides) {
+  const policy = policyOf(policyOverrides);
+  const nowMs = toMs(now, 'now');
+  const out = {
+    source: 'reference_reading',
+    ok: false,
+    reasons: [],
+    siteId: reading && reading.siteId,
+    readingId: (reading && reading.readingId) || null,
+  };
+  if (!reading || typeof reading !== 'object') {
+    out.reasons.push('reading_missing');
+    return out;
+  }
+  const cal = validateCalibration(calibration, nowMs);
+  if (cal.status !== 'valid' || calibration.cameraId !== reading.siteId) {
+    out.reasons.push(cal.status !== 'valid' ? `calibration_${cal.status}` : 'calibration_site_mismatch');
+    out.calibrationStatus = cal.status;
+    return out;
+  }
+  const ref = calibration.referenceObjects.find((r) => r.id === reading.referenceObjectId);
+  if (!ref) {
+    out.reasons.push('unknown_reference_object');
+    return out;
+  }
+  const observedMs = Date.parse(reading.observedAt);
+  if (!Number.isFinite(observedMs) || observedMs > nowMs + MS_MIN) {
+    out.reasons.push('invalid_capture_time');
+    return out;
+  }
+  const ageMin = (nowMs - observedMs) / MS_MIN;
+  out.observedAt = iso(observedMs);
+  out.ageMinutes = Math.round(ageMin * 10) / 10;
+  if (ageMin > policy.maxAgeMinutes.manual) {
+    out.reasons.push('stale');
+    out.stale = true;
+    return out;
+  }
+  const H = ref.heightCm;
+  const { visibleAboveWaterCm: v, readingToleranceCm: e } = reading;
+  if (!isFiniteNum(v) || v < 0 || v > H * 1.02 || !isFiniteNum(e) || e < 0 || e > H / 4) {
+    out.reasons.push('invalid_reading_measurements');
+    return out;
+  }
+  const range = rangeFromVisiblePart(H, calibration.residualErrorFraction, v, H, e, policy.outwardRoundingCm);
+  return {
+    ...out,
+    ok: true,
+    reasons: [],
+    lowCm: range.lowCm,
+    highCm: range.highCm,
+    lowerBoundOnly: range.saturated,
     referenceObjectId: ref.id,
     calibrationVersion: calibration.version,
     modelVersion: MODEL_VERSION,
@@ -302,9 +378,10 @@ export function fuseDepthRanges(ranges) {
 
 /**
  * Fuse everything that is fresh and valid; list everything that was dropped.
- * Inputs: `cameraEstimates` (outputs of estimateDepthFromReference), `sensors`
- * [{ sensorId, depthCm, observedAt }], `rain` { mmPerHour, observedAt },
- * `elevation` { siteM, localMeanM }, `uncalibratedReports` [{ reportId, observedAt }].
+ * Inputs: `cameraEstimates` (outputs of estimateDepthFromReference), `manualEstimates`
+ * (outputs of estimateDepthFromManualReading), `sensors` [{ sensorId, depthCm, observedAt }],
+ * `rain` { mmPerHour, observedAt }, `elevation` { siteM, localMeanM },
+ * `uncalibratedReports` [{ reportId, observedAt }].
  */
 export function fuseEvidence(input, now, policyOverrides) {
   const policy = policyOf(policyOverrides);
@@ -319,6 +396,15 @@ export function fuseEvidence(input, now, policyOverrides) {
       used.push({ kind: 'calibrated_camera', id: est.cameraId, observedAt: est.observedAt });
     } else {
       dropped.push({ kind: 'calibrated_camera', id: est && est.cameraId, reasons: est ? est.reasons : ['missing'] });
+    }
+  }
+  for (const est of input.manualEstimates || []) {
+    const id = (est && (est.readingId || est.siteId)) || null;
+    if (est && est.ok) {
+      ranges.push({ lowCm: est.lowCm, highCm: est.highCm });
+      used.push({ kind: 'reference_reading', id, observedAt: est.observedAt });
+    } else {
+      dropped.push({ kind: 'reference_reading', id, reasons: est ? est.reasons : ['missing'] });
     }
   }
   for (const s of input.sensors || []) {
@@ -371,6 +457,9 @@ export function fuseEvidence(input, now, policyOverrides) {
   return { depth: fuseDepthRanges(ranges), rain, lowLying, photoReports, used, dropped };
 }
 
+/** Evidence kinds that carry a calibrated depth. A manual reference reading counts (#2748). */
+const CALIBRATED_KINDS = Object.freeze(['calibrated_camera', 'sensor', 'reference_reading']);
+
 function levelForDepth(depthCm, t) {
   if (depthCm >= t.emergency_candidate) return 'emergency_candidate';
   if (depthCm >= t.warning) return 'warning';
@@ -393,7 +482,7 @@ export function gradeAdvisory(fused, now, policyOverrides) {
   let possibleLevel = null;
   const depth = fused.depth;
 
-  const calibratedKinds = new Set(fused.used.filter((u) => u.kind === 'calibrated_camera' || u.kind === 'sensor').map((u) => u.kind));
+  const calibratedKinds = new Set(fused.used.filter((u) => CALIBRATED_KINDS.includes(u.kind)).map((u) => u.kind));
   const independentKinds = new Set([...calibratedKinds, ...(fused.rain && fused.rain.heavy ? ['rainfall'] : [])]);
 
   if (depth) {
@@ -676,7 +765,8 @@ export function renderAlert(published, { locale = 'en', placeLabel = 'the monito
   const base = locale.split('-')[0];
   const cat = catalogs[locale] || catalogs[base] || catalogs.en;
   const localeFallback = cat === catalogs.en && locale !== 'en' && base !== 'en';
-  const safePlace = String(placeLabel).replace(/[^\p{L}\p{N} .,'-]/gu, '').slice(0, 80);
+  // \p{M} keeps combining marks (for example Devanagari vowel signs) in translated place names.
+  const safePlace = String(placeLabel).replace(/[^\p{L}\p{M}\p{N} .,'-]/gu, '').slice(0, 80);
   const levelWord = cat[`level.${published.level}`];
   const r = published.depthRangeCm;
   let depthLine;

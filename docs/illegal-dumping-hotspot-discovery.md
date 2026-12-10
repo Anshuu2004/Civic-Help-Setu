@@ -1,7 +1,25 @@
 # Illegal-dumping hotspot discovery with human-reviewed evidence (#2725)
 
-Status: core module only. `src/services/dumpingHotspotService.js` is a pure, dependency-free library with
-tests. It is not wired into any page, route or store yet. Last verified: 2026-12-08.
+Status: core module. `src/services/dumpingHotspotService.js` is a pure, dependency-free library with
+tests. Since #2745 it is used by the citizen reporting and inspection workflow (page `/illegal-dumping`,
+API `/api/illegal-dumping-hotspots`, Firestore store); see `docs/illegal-dumping-hotspot-workflow.md`.
+Last verified: 2026-12-09.
+
+## Additions for #2745 (additive)
+
+- `validateCitizenReport` and `submitCitizenReport`: a form report (ward, location, waste category, date
+  seen, description) with no image. It goes through manual triage, so it is never strong evidence until a
+  reviewer marks it as dumping.
+- State hooks for persistence: `createAuditLog({ head })` and `verifyAuditChain(list, start)` continue a
+  stored chain; the queue and registry accept initial items; `exportState()` returns new audit entries and
+  the current records.
+- Inspection tracking: `updateTaskStatus` with `INSPECTION_STATUS_FLOW` (open, scheduled, in_progress,
+  completed, cancelled) and `INSPECTION_OUTCOMES`. New `inspector` role (task updates only); supervisors
+  can also update tasks.
+- `createInspectionTask` re-checks the rule on the hotspot's current members before creating a task.
+- Fix: a hotspot key could contain a run of 10 or more digits, which the phone-number check then refused
+  in audit data. `safeHexKey` picks a hex window without such a run; the `hs-` plus 12 hex format is
+  unchanged.
 
 ## What is and is not included
 
@@ -11,8 +29,8 @@ boundary suggestion, threshold rules, a human review queue for hotspots and repo
 tracking, boundary correction, appeal, auditable inspection-task creation, a ward heatmap with small-cell
 suppression, retention helpers, a message catalog and a metrics fingerprint for reproducible evaluation.
 
-Not included: a camera or upload pipeline, a trained vision model or weights, real face and plate masking,
-persistence, HTTP routes, map UI, notification delivery.
+Not included: a camera or upload pipeline, a trained vision model or weights, real face and plate masking.
+Persistence, HTTP routes, a ward overview and in-app notifications are added by #2745 outside this module.
 
 ## Data flow
 

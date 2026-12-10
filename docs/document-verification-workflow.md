@@ -126,7 +126,7 @@ A mirror is the same app deployed with `DOCUMENT_LOG_MODE=mirror`, its own Fires
 
 `node scripts/document-log-monitor.mjs --primary <url> --mirror <url> [--keyring published.json]` compares two views with `compareTreeHeads`: both heads must verify against the published keyring, belong to the same log, and the smaller must be a prefix of the larger (core consistency proof). It reports `consistent`, `lagging` (mirror behind by up to 1000 entries or 6 hours), `stale` (a head older than 24 hours), `inconsistent` (different roots at the same size, or the newer tree is not an extension: a possible fork) or `unverifiable`/`unreachable`, and exits 0, 1 or 2 for alerting. Run it from an account the log operator does not control.
 
-The citizen page compares with a mirror when `VITE_DOCUMENT_LOG_MIRROR_URL` is set, and shows "The log copies do not agree" (never "forged") when the views are inconsistent.
+The citizen page compares with a mirror when `VITE_DOCUMENT_LOG_MIRROR_URL` is set, and shows "The log copies do not agree" (never "forged") when the views are inconsistent. The page reads the mirror with plain GET requests (no custom headers, no credentials), but a mirror on another origin still needs two settings: the app's Content-Security-Policy `connect-src` (in `vercel.json`) must list the mirror's origin, and the mirror deployment must allow the app's origin for CORS (`APP_ALLOWED_ORIGINS`). Neither is set in this change, because no mirror exists yet.
 
 ## Issuers and document types
 
