@@ -107,6 +107,8 @@ export const ROUTE_PATTERNS = [
   '/pedestrian-barrier-map',
   '/accessible-routes',
   '/pedestrian-routes',
+  '/building-accessibility-audits',
+  '/public-building-accessibility-audit',
   '/stray-animal-workspace',
   '/rabies-pep-tracker',
   '/animal-birth-control',

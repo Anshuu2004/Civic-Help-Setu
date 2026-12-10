@@ -30,6 +30,7 @@ firebase/
 | `users/{uid}/privacyAudit/{id}` | owner | owner | never | never | `action`, `category`, `createdAt` (server time) |
 | `privacyExports/{id}` | never | never | never | never | Temporary account-bound exports; Admin SDK only, `expiresAt` TTL |
 | `privacyExportAudit/{id}` | never | never | never | never | Metadata-only export audit; Admin SDK only |
+| `buildingAccessibilityAudits/{id}`, `buildingAccessibilityAuditNotifications/{id}`, `buildingAccessibilityAuditLog/{id}`, `buildingAccessibilityAuditMeta/{id}` | never | never | never | never | Public-building accessibility audits (#2751); `/api/building-accessibility-audits` with the Admin SDK only. See [building-accessibility-audit-workflow.md](building-accessibility-audit-workflow.md) |
 | `services/{id}` | **public** | admin | admin | admin | `name` (1-200), `category`, optional `shortDescription`; at most 60 fields |
 | `notices/{id}` | public if `status == approved`, else admin | admin | admin | admin | `title`, `status` in `pending_review`, `approved`, `rejected`, `archived` |
 | `barrierInsights/{id}` | **public** | never | never | never | server only |

@@ -633,6 +633,20 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Public-building accessibility audits (#2751): server API only (Clerk staff roles, Admin SDK transactions).
+    match /buildingAccessibilityAudits/{auditId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditLog/{entryId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditMeta/{metaId} {
+      allow read, write: if false;
+    }
+
     // Governed Agent Tool Registry (#1146): server-only audit & revocation records.
     match /agent_tool_registry_revocations/{revocationId} {
       allow read, write: if false;
