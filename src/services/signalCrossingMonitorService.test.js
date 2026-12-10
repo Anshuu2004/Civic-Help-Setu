@@ -699,3 +699,76 @@ describe('evaluation report on a synthetic labelled set', () => {
     expect(sha256Hex(stableStringify(a))).toHaveLength(64);
   });
 });
+
+describe('persistence hooks used by the workflow (#2743)', () => {
+  const noImage = (over = {}) => { const r = rawReport(over); delete r.image; return r; };
+
+  it('continues an audit chain from a stored head and verifies against that anchor', () => {
+    const first = createAuditLog({ now: clock() });
+    first.append('a.one'); first.append('a.two');
+    const stored = first.entries();
+    const next = createAuditLog({ now: clock(), head: { seq: 2, hash: first.head() } });
+    const e = next.append('a.three', { subjectId: 's-1' });
+    expect(e.seq).toBe(3);
+    expect(e.prevHash).toBe(first.head());
+    expect(next.verify().ok).toBe(true);
+    expect(verifyAuditChain([...stored, ...next.entries()]).ok).toBe(true);
+    expect(verifyAuditChain(next.entries()).ok).toBe(false);
+    expect(verifyAuditChain(next.entries(), { startSeq: 3, prevHash: first.head() }).ok).toBe(true);
+    expect(() => createAuditLog({ head: { seq: 4, hash: 'not-a-hash' } })).toThrow('invalid audit head');
+    expect(createAuditLog({ head: { seq: 0, hash: 'x' } }).head()).toBe('GENESIS');
+  });
+
+  it('loads stored incidents and review items and uses a caller id factory', () => {
+    const audit = createAuditLog({ now: clock() });
+    const stored = { id: 'inc-STORED', assetType: 'traffic_signal', status: 'verified', reports: [], history: [] };
+    const store = createIncidentStore({ audit, jurisdiction: JURISDICTION, initialIncidents: [stored, { id: 'bad id' }], newId: () => 'inc-NEW' });
+    expect(store.get('inc-STORED')).toEqual(stored);
+    expect(store.list()).toHaveLength(1);
+    const report = validateReport(rawReport(), { nowMs: NOW_MS }).report;
+    const triage = { effectiveCondition: 'dark', modelVersion: null };
+    expect(store.ingest(report, triage, { assetId: 'sig-001', reason: 'matched' }).incident.id).toBe('inc-NEW');
+    expect(() => store.ingest({ ...report, reportId: 'r-9', assetType: 'road_sign' }, triage, null)).toThrow('invalid or duplicate incident id');
+
+    const queue = createReviewQueue({ audit, permissions: ROLE_PERMISSIONS, initialItems: [{ id: 'rev-x', subjectId: 'inc-x', priority: 1, status: 'pending', enqueuedAt: '2026-12-08T10:00:00Z', reviewer: null, decision: null, appeal: null }] });
+    expect(queue.claim({ id: 'u-rev', role: 'reviewer' }, 'rev-x').item.status).toBe('in_review');
+    expect(queue.enqueue({ id: 'rev-x', subjectId: 'inc-x' }).code).toBe('invalid_or_duplicate_id');
+  });
+
+  it('accepts a report without a photo only when asked to, and still checks a photo that is sent', () => {
+    expect(validateReport(noImage(), { nowMs: NOW_MS }).errors).toContain('image metadata required');
+    const ok = validateReport(noImage(), { nowMs: NOW_MS, imageOptional: true });
+    expect(ok.ok).toBe(true);
+    expect(ok.report).toMatchObject({ imageSha256: null, maskVersion: null });
+    const unmasked = rawReport(); unmasked.image.privacy.facesMasked = false;
+    expect(validateReport(unmasked, { nowMs: NOW_MS, imageOptional: true }).ok).toBe(false);
+    expect(validateReport(rawReport({ image: null }), { nowMs: NOW_MS, imageOptional: true }).ok).toBe(false);
+  });
+
+  it('merges photo-less reports by reporter and moves the last report time forward', async () => {
+    const m = createSignalCrossingMonitor({ jurisdiction: JURISDICTION, assets: ASSETS, now: clock(), nowMs: () => NOW_MS, imageOptional: true });
+    await m.submit(noImage());
+    const second = await m.submit(noImage({ reportId: 'r-2', reporterBucket: 'b-2', capturedAt: '2026-12-08T11:50:00Z' }));
+    expect(second.merged).toBe(true);
+    expect(second.incident.distinctReports).toBe(2);
+    expect(second.incident.lastReportAt).toBe('2026-12-08T11:50:00Z');
+    const same = await m.submit(noImage({ reportId: 'r-3', capturedAt: '2026-12-08T11:55:00Z' }));
+    expect(same.incident.distinctReports).toBe(2);
+    expect(m.audit.verify().ok).toBe(true);
+  });
+
+  it('continues from persisted state through the facade', async () => {
+    const a = createSignalCrossingMonitor({ jurisdiction: JURISDICTION, assets: ASSETS, now: clock(), nowMs: () => NOW_MS, newIncidentId: () => 'inc-PERSIST' });
+    const r = await a.submit(rawReport());
+    const b = createSignalCrossingMonitor({
+      jurisdiction: JURISDICTION, assets: ASSETS, now: clock(), nowMs: () => NOW_MS,
+      auditHead: { seq: a.audit.entries().length, hash: a.audit.head() },
+      initialIncidents: a.incidents.list(), initialReviewItems: [a.queue.get(r.review.id)],
+    });
+    const merged = await b.submit(rawReport({ reportId: 'r-2', reporterBucket: 'b-2', image: { ...rawReport().image, sha256: HASH(2) } }));
+    expect(merged.merged).toBe(true);
+    expect(merged.incident.id).toBe('inc-PERSIST');
+    expect(b.queue.claim({ id: 'u-rev', role: 'reviewer' }, r.review.id).ok).toBe(true);
+    expect(verifyAuditChain([...a.audit.entries(), ...b.audit.entries()]).ok).toBe(true);
+  });
+});

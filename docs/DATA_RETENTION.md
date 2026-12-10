@@ -115,6 +115,7 @@ Retention for all of these: until deleted by the person (no automatic expiry).
 | `civicbridge_form_drafts` | `dataPortabilityService.js` | Form drafts prepared by citizen | Drafts and in-progress work |
 | `civicbridge_citizen_drafts_v1` | `citizenDraftSyncEngine.js` | Citizen draft workflows (checklists, applications, saved notes) | Drafts and in-progress work |
 | `civicbridge_offline_operations_v1` | `citizenDraftSyncEngine.js` | Local queue of sync mutations staged offline | Drafts and in-progress work |
+| `civic_toilet_inspection_queue_v1` | `ToiletInspectionWorkspace.jsx` | Staff toilet inspections (facility id, checklist states, optional note) waiting to be sent while offline; removed once the API accepts them (#2746) | Drafts and in-progress work |
 | `civicbridge_sync_sessions_v1` | `citizenDraftSyncEngine.js` | Offline synchronization session telemetry and logs | Drafts and in-progress work |
 | `civicbridge_record_revisions_v1` | `citizenDraftSyncEngine.js` | Local revision snapshot cache for 3-way conflict diffing | Drafts and in-progress work |
 | `civicbridge_conflict_records_v1` | `citizenDraftSyncEngine.js` | Local conflict records waiting for user merge resolution | Drafts and in-progress work |

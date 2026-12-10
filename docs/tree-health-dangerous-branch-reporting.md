@@ -1,7 +1,8 @@
 # Tree-health and dangerous-branch citizen reporting (#2727)
 
-Status: core module only. `src/services/treeHealthReportingService.js` is a pure, dependency-free library
-with tests. It is not wired into any page, route or store yet. Last verified: 2026-12-08.
+Status: core module. `src/services/treeHealthReportingService.js` is a pure, dependency-free library
+with tests. Since #2747 it is used by the tree health reporting page, API and store: see
+[tree-health-reporting-workflow.md](tree-health-reporting-workflow.md). Last verified: 2026-12-09.
 
 ## What is and is not included
 
@@ -12,8 +13,9 @@ correction with reviewer approval, an arborist review queue, assessment with a s
 protected or unregistered trees, a traceable decision record, a hash-chained audit log, retention helpers
 and a message catalog.
 
-Not included: an image segmentation or classification model, a camera pipeline, storage, HTTP routes,
-authentication, notification delivery, UI.
+Not included in this module: an image segmentation or classification model, a camera pipeline, storage,
+HTTP routes, authentication, notification delivery, UI. Storage, routes, authentication, in-app notices
+and the UI are in the #2747 layer.
 
 ## Data flow
 
@@ -131,6 +133,9 @@ pilot ward, then wider use. Rollback is turning the flag off; the module holds n
 
 ## Remaining work before production
 
-An evaluated segmentation and classification model with seasonal validation on real data, upload and
-masking pipeline, tree registry and weather feed integration, persistence and authentication, notification
-delivery, multilingual accessible UI, and arboricultural, legal and data-protection review.
+Done in #2747: persistence, authentication, a multilingual accessible UI (English and Hindi), in-app
+status notices, the demo tree register and manually entered weather alerts.
+
+Still open: an evaluated segmentation and classification model with seasonal validation on real data,
+upload and masking pipeline, a real tree registry and weather feed, notification delivery outside the
+app, and arboricultural, legal and data-protection review.

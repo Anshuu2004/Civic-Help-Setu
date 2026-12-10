@@ -23,6 +23,11 @@
  * SHA-256 of the already-masked image plus an attestation that faces and number
  * plates were masked upstream. Output is advisory; a person confirms every incident
  * before escalation.
+ *
+ * Wiring (#2743): signalOutageWorkflowService.js, api/_lib/signalOutageStore.js and
+ * api/_lib/handlers/signal-outage-reports.js use this module as their rule engine. The
+ * optional `head`, `initialIncidents`, `initialItems`, `newId` and `imageOptional`
+ * hooks below let a caller load persisted state into it; without them it behaves as before.
  */
 // ---------------------------------------------------------------------------
 // Shared building blocks (self-contained copy; no cross-module import so this
@@ -173,9 +178,16 @@ export function isOpaqueId(value) {
  * Append-only, hash-chained audit log. Tamper evidence only: it is not a
  * signature, and the chain head should be anchored off-box (signed record or a
  * non-identifying hash) in a real deployment.
+ *
+ * `head` ({ seq, hash } of the last stored entry) continues a chain that was
+ * persisted elsewhere: new entries get the next sequence numbers and link to that
+ * hash, and verify() checks them against it.
  */
-export function createAuditLog({ now = () => new Date().toISOString() } = {}) {
+export function createAuditLog({ now = () => new Date().toISOString(), head = null } = {}) {
   const entries = [];
+  const baseSeq = head && Number.isInteger(head.seq) && head.seq > 0 ? head.seq : 0;
+  const baseHash = baseSeq ? head.hash : 'GENESIS';
+  if (baseSeq && !/^[0-9a-f]{64}$/.test(String(baseHash))) throw new Error('invalid audit head');
   const hashOf = (e) => sha256Hex(stableStringify({ ...e, hash: undefined }));
   return {
     append(type, { actorId = 'system', actorRole = 'system', subjectId = null, data = {} } = {}) {
@@ -184,14 +196,14 @@ export function createAuditLog({ now = () => new Date().toISOString() } = {}) {
       const bad = findForbiddenContent(data);
       if (bad.length) throw new Error(`audit data rejected: ${bad[0]}`);
       const entry = {
-        seq: entries.length + 1,
+        seq: baseSeq + entries.length + 1,
         at: now(),
         type,
         actorId,
         actorRole,
         subjectId,
         data: JSON.parse(JSON.stringify(data)),
-        prevHash: entries.length ? entries[entries.length - 1].hash : 'GENESIS',
+        prevHash: entries.length ? entries[entries.length - 1].hash : baseHash,
       };
       entry.hash = hashOf(entry);
       entries.push(entry);
@@ -199,18 +211,22 @@ export function createAuditLog({ now = () => new Date().toISOString() } = {}) {
     },
     entries: () => entries.map((e) => JSON.parse(JSON.stringify(e))),
     forSubject: (id) => entries.filter((e) => e.subjectId === id).map((e) => JSON.parse(JSON.stringify(e))),
-    head: () => (entries.length ? entries[entries.length - 1].hash : 'GENESIS'),
+    head: () => (entries.length ? entries[entries.length - 1].hash : baseHash),
     /** Returns { ok } or { ok:false, brokenAt } for a copied list of entries. */
-    verify: (list = entries) => verifyAuditChain(list),
+    verify: (list = entries) => verifyAuditChain(list, { startSeq: baseSeq + 1, prevHash: baseHash }),
   };
 }
 
-export function verifyAuditChain(list) {
-  let prev = 'GENESIS';
+/**
+ * Verify a list of audit entries. By default the list must start at the genesis
+ * entry; `startSeq` and `prevHash` check a later window against a known anchor.
+ */
+export function verifyAuditChain(list, { startSeq = 1, prevHash = 'GENESIS' } = {}) {
+  let prev = prevHash;
   for (let i = 0; i < list.length; i += 1) {
     const e = list[i];
     const expected = sha256Hex(stableStringify({ ...e, hash: undefined }));
-    if (e.seq !== i + 1 || e.prevHash !== prev || e.hash !== expected) return { ok: false, brokenAt: i + 1 };
+    if (e.seq !== startSeq + i || e.prevHash !== prev || e.hash !== expected) return { ok: false, brokenAt: i + 1 };
     prev = e.hash;
   }
   return { ok: true, length: list.length };
@@ -410,8 +426,9 @@ const REVIEW_STATUS = Object.freeze(['pending', 'in_review', 'confirmed', 'corre
  * four-eyes rule on appeals (the appeal reviewer must differ from the original
  * reviewer). Every transition writes an audit event. `permissions` maps a role to
  * the list of actions it may perform: list, claim, decide, appeal, resolve_appeal.
+ * `initialItems` loads items that were persisted earlier (same shape as get()).
  */
-export function createReviewQueue({ audit, permissions, now = () => new Date().toISOString(), validateDecision }) {
+export function createReviewQueue({ audit, permissions, now = () => new Date().toISOString(), validateDecision, initialItems = [] }) {
   const items = new Map();
   const can = (actor, action) => !!actor && isOpaqueId(actor.id) && (permissions[actor.role] || []).includes(action);
   const deny = (action, actor, id) => {
@@ -419,6 +436,9 @@ export function createReviewQueue({ audit, permissions, now = () => new Date().t
     return { ok: false, code: 'forbidden' };
   };
   const copy = (it) => JSON.parse(JSON.stringify(it));
+  for (const it of initialItems) {
+    if (it && isOpaqueId(it.id) && !items.has(it.id)) items.set(it.id, copy(it));
+  }
   return {
     enqueue({ id, subjectId, priority = 0, suggestion = null, reason = 'review_required' }) {
       if (!isOpaqueId(id) || items.has(id)) return { ok: false, code: 'invalid_or_duplicate_id' };
@@ -559,8 +579,10 @@ const PRIVACY_KEYS = new Set(['facesMasked', 'platesMasked', 'maskVersion']);
  * Strictly validate a report. Unknown keys are rejected (not ignored) so that a
  * client cannot smuggle identifying data into storage. The image must be
  * represented by a hash plus a masking attestation, never by pixels.
+ * With `imageOptional`, a report without any `image` field is accepted (a text and
+ * location report from a form, #2743); an image that is present is still checked.
  */
-export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60000, maxAgeDays = 14 } = {}) {
+export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60000, maxAgeDays = 14, imageOptional = false } = {}) {
   const errors = [];
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['report must be an object'] };
   const forbidden = findForbiddenContent(input);
@@ -579,7 +601,9 @@ export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60
   if (input.declaredCondition !== undefined && !(CONDITIONS[input.assetType] || []).includes(input.declaredCondition)) errors.push('declaredCondition invalid for assetType');
   if (input.reporterBucket !== undefined && !isOpaqueId(input.reporterBucket)) errors.push('reporterBucket must be an opaque id');
   const img = input.image;
-  if (!img || typeof img !== 'object') errors.push('image metadata required');
+  if (img === undefined && imageOptional) {
+    // No photo was sent; nothing image-related to check or store.
+  } else if (!img || typeof img !== 'object') errors.push('image metadata required');
   else {
     for (const k of Object.keys(img)) if (!IMAGE_KEYS.has(k)) errors.push(`unknown image field: ${k}`);
     if (!HEX64_RE.test(img.sha256 || '')) errors.push('image.sha256 must be 64 hex characters');
@@ -603,9 +627,9 @@ export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60
       location: coarsenLatLon(loc.lat, loc.lon, 4),
       capturedAt: input.capturedAt,
       declaredCondition: input.declaredCondition ?? null,
-      imageSha256: img.sha256,
+      imageSha256: img ? img.sha256 : null,
       reporterBucket: input.reporterBucket ?? null,
-      maskVersion: img.privacy.maskVersion,
+      maskVersion: img ? img.privacy.maskVersion : null,
     },
   };
 }
@@ -805,11 +829,16 @@ const TIER_RANK = { none: 0, routine: 1, priority: 2, urgent: 3 };
  * asset is unknown) inside the de-duplication window merge into one incident;
  * distinct reporters are counted once each, identical image hashes count once, so
  * repeating a report cannot inflate priority.
+ * `initialIncidents` loads incidents persisted earlier (same shape as get()), and
+ * `newId` replaces the in-process counter so ids stay unique across processes.
  */
-export function createIncidentStore({ audit, jurisdiction, policy = DEFAULT_POLICY, permissions = ROLE_PERMISSIONS, now = () => new Date().toISOString() }) {
+export function createIncidentStore({ audit, jurisdiction, policy = DEFAULT_POLICY, permissions = ROLE_PERMISSIONS, now = () => new Date().toISOString(), initialIncidents = [], newId = null }) {
   const incidents = new Map();
   let counter = 0;
   const copy = (x) => JSON.parse(JSON.stringify(x));
+  for (const inc of initialIncidents) {
+    if (inc && isOpaqueId(inc.id) && !incidents.has(inc.id)) incidents.set(inc.id, copy(inc));
+  }
   const canDo = (actor, action) => !!actor && isOpaqueId(actor.id) && (permissions[actor.role] || []).includes(action);
 
   const reprioritise = (inc) => {
@@ -835,7 +864,8 @@ export function createIncidentStore({ audit, jurisdiction, policy = DEFAULT_POLI
       const assetId = link && link.assetId ? link.assetId : null;
       let inc = findOpen(report, assetId);
       if (inc) {
-        const seenImage = inc.reports.some((r) => r.imageSha256 === report.imageSha256);
+        // A report without a photo has no image hash, so it never counts as an already-seen image.
+        const seenImage = !!report.imageSha256 && inc.reports.some((r) => r.imageSha256 === report.imageSha256);
         const seenReport = inc.reports.some((r) => r.reportId === report.reportId);
         if (seenReport) return { ok: false, code: 'duplicate_report_id' };
         inc.reports.push({ reportId: report.reportId, at: report.capturedAt, bucket: report.reporterBucket, imageSha256: report.imageSha256 });
@@ -850,8 +880,10 @@ export function createIncidentStore({ audit, jurisdiction, policy = DEFAULT_POLI
         return { ok: true, merged: true, incident: copy(inc) };
       }
       counter += 1;
+      const id = newId ? newId() : `inc-${String(counter).padStart(6, '0')}`;
+      if (!isOpaqueId(id) || incidents.has(id)) throw new Error('invalid or duplicate incident id');
       inc = {
-        id: `inc-${String(counter).padStart(6, '0')}`,
+        id,
         assetType: report.assetType, assetId, roadClass: report.roadClass, location: report.location,
         condition: triage.effectiveCondition || 'unknown',
         status: 'open_unverified',
@@ -964,16 +996,23 @@ export function buildNotification(action, incidentId, { locale = 'en', catalog =
 /**
  * Wire the pieces together. `inferFn(input)` is the replaceable model: it gets only
  * { assetType, imageSha256, quality } and returns { modelVersion, condition, score }.
- * Everything is in memory; persistence and transport are left to the caller.
+ * Everything is in memory; persistence and transport are left to the caller. A
+ * caller that persists state passes it back in through `auditHead`,
+ * `initialIncidents`, `initialReviewItems` and `newIncidentId` (see
+ * signalOutageWorkflowService.js); `imageOptional` accepts reports without a photo.
  */
-export function createSignalCrossingMonitor({ jurisdiction, assets = [], inferFn = null, calibrationSteps = null, policy = DEFAULT_POLICY, now = () => new Date().toISOString(), nowMs = () => Date.now() } = {}) {
-  const audit = createAuditLog({ now });
-  const incidents = createIncidentStore({ audit, jurisdiction, policy, now });
-  const queue = createReviewQueue({ audit, permissions: ROLE_PERMISSIONS, now });
+export function createSignalCrossingMonitor({
+  jurisdiction, assets = [], inferFn = null, calibrationSteps = null, policy = DEFAULT_POLICY,
+  now = () => new Date().toISOString(), nowMs = () => Date.now(),
+  auditHead = null, initialIncidents = [], initialReviewItems = [], newIncidentId = null, imageOptional = false,
+} = {}) {
+  const audit = createAuditLog({ now, head: auditHead });
+  const incidents = createIncidentStore({ audit, jurisdiction, policy, now, initialIncidents, newId: newIncidentId });
+  const queue = createReviewQueue({ audit, permissions: ROLE_PERMISSIONS, now, initialItems: initialReviewItems });
   return {
     audit, incidents, queue,
     async submit(rawReport, { grayImage = null } = {}) {
-      const v = validateReport(rawReport, { nowMs: nowMs() });
+      const v = validateReport(rawReport, { nowMs: nowMs(), imageOptional });
       if (!v.ok) {
         const privacy = v.errors.some((e) => e.includes('masked'));
         audit.append('report.rejected', { data: { privacy, errorCount: v.errors.length } });
