@@ -6,6 +6,7 @@ import {
   validateReport, validateModelOutput, summarizeUncertainty, seasonalAssessability, seasonalValidation,
   activeAlerts, matchTree, computeUrgency, evaluateEscalation, createTreeCaseService, explainTriage,
   createTreeReportingService, DEFAULT_POLICY, ROLE_PERMISSIONS, MESSAGES, CLASSES, ACTIONS, RECOMMENDATIONS,
+  createReviewQueue,
 } from './treeHealthReportingService.js';
 
 // All fixtures are SYNTHETIC: invented tree ids, species, alerts, hashes and model probabilities.
@@ -416,5 +417,55 @@ describe('end to end', () => {
   });
   it('haversine sanity for the synthetic registry spacing', () => {
     expect(haversineM(TREES[0], TREES[1])).toBeGreaterThan(100);
+  });
+});
+
+describe('additive hooks for stored cases (#2747)', () => {
+  it('validateReport accepts a report without photo metadata only when asked', () => {
+    const { image, ...noImage } = mk(1);
+    expect(image).toBeTruthy();
+    expect(validateReport(noImage, { nowMs: NOW_MS }).errors).toContain('image metadata required');
+    const v = validateReport(noImage, { nowMs: NOW_MS, requireImage: false });
+    expect(v.ok).toBe(true);
+    expect(v.report).toMatchObject({ imageSha256: null, maskVersion: null });
+    const unmasked = mk(1, { image: { sha256: HASH(1), widthPx: 8, heightPx: 8, privacy: { facesMasked: false, platesMasked: true, maskVersion: 'm' } } });
+    expect(validateReport(unmasked, { nowMs: NOW_MS, requireImage: false }).ok).toBe(false);
+  });
+
+  it('createTreeCaseService rehydrates stored cases and uses the supplied case id', () => {
+    const audit = createAuditLog({ now: clock() });
+    const first = createTreeCaseService({ audit, trees: TREES, now: clock(), newCaseId: (r) => `stored-${r.reportId}` });
+    const triage = { suggestedIssue: null, provisionalIssue: null, modelVersion: null, seasonal: { assessable: true } };
+    const report = validateReport(mk(1), { nowMs: NOW_MS }).report;
+    const created = first.ingest(report, triage, matchTree(report, TREES), NOW_MS);
+    expect(created.case.id).toBe('stored-r-1');
+    const stored = JSON.parse(JSON.stringify(created.case));
+    const second = createTreeCaseService({ audit, trees: TREES, now: clock(), initialCases: [stored], newCaseId: () => 'stored-r-1' });
+    const report2 = validateReport(mk(2), { nowMs: NOW_MS }).report;
+    const merged = second.ingest(report2, triage, matchTree(report2, TREES), NOW_MS);
+    expect(merged).toMatchObject({ ok: true, merged: true });
+    expect(merged.case.distinctReports).toBe(2);
+    const far = validateReport(mk(3, { treeCode: undefined, location: { lat: 30.75, lon: 76.75 } }), { nowMs: NOW_MS }).report;
+    expect(second.ingest(far, triage, matchTree(far, TREES), NOW_MS).code).toBe('invalid_or_duplicate_case_id');
+    expect(stored.reports).toHaveLength(1);
+  });
+
+  it('createReviewQueue rehydrates items and keeps its permission checks', () => {
+    const audit = createAuditLog({ now: clock() });
+    const q1 = createReviewQueue({ audit, permissions: ROLE_PERMISSIONS, now: clock() });
+    const item = q1.enqueue({ id: 'rev-1', subjectId: 'case-1' }).item;
+    const q2 = createReviewQueue({ audit, permissions: ROLE_PERMISSIONS, now: clock(), initialItems: [item] });
+    expect(q2.claim(rep, 'rev-1').code).toBe('forbidden');
+    expect(q2.claim(arb, 'rev-1').item.status).toBe('in_review');
+    expect(q1.get('rev-1').status).toBe('pending');
+  });
+
+  it('verifyAuditChain checks a segment that continues a stored chain', () => {
+    const a = createAuditLog({ now: clock() });
+    ['a.1', 'a.2', 'a.3'].forEach((t) => a.append(t));
+    const [first, ...tail] = a.entries();
+    expect(verifyAuditChain(tail).ok).toBe(false);
+    expect(verifyAuditChain(tail, { prevHash: first.hash, startSeq: 2 })).toEqual({ ok: true, length: 2 });
+    expect(verifyAuditChain(tail, { prevHash: 'other', startSeq: 2 })).toEqual({ ok: false, brokenAt: 2 });
   });
 });

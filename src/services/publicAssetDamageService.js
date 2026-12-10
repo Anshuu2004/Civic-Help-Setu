@@ -5,7 +5,8 @@
  * validate the report, take an optional model suggestion of asset class and visible
  * defects, match the report to an asset registry, merge duplicates, route by
  * ownership and urgency, and keep a lifecycle history with human validation.
- * It has no storage, network or UI and nothing imports it yet.
+ * It has no storage, network or UI. The application workflow in
+ * publicAssetDamageWorkflow.js (#2749) wires it to the API, storage and pages.
  *
  * Layers (kept separate on purpose):
  *   1. Report validation and minimisation   validateReport
@@ -33,7 +34,8 @@ export const MODEL_VERSION_NONE = 'none';
 export const RULES_VERSION = 'public-asset-rules-1.0.0';
 export const SCHEMA_VERSION = 1;
 
-export const ASSET_CLASSES = Object.freeze(['bench', 'bus_stop', 'shelter']);
+/** `public_fixture` (#2749) covers fixed street furniture such as drinking-water posts, railings and bollards. */
+export const ASSET_CLASSES = Object.freeze(['bench', 'bus_stop', 'shelter', 'public_fixture']);
 export const DEFECT_CODES = Object.freeze([
   'broken_slat',
   'missing_part',
