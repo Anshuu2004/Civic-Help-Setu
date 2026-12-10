@@ -30,6 +30,8 @@ firebase/
 | `users/{uid}/privacyAudit/{id}` | owner | owner | never | never | `action`, `category`, `createdAt` (server time) |
 | `privacyExports/{id}` | never | never | never | never | Temporary account-bound exports; Admin SDK only, `expiresAt` TTL |
 | `privacyExportAudit/{id}` | never | never | never | never | Metadata-only export audit; Admin SDK only |
+| `treeHealthCases/{id}`, `treeHealthAudit/{id}`, `treeHealthAuditHead/{id}`, `treeHealthWeatherAlerts/{id}` | never | never | never | never | Tree health reports, their hash-chained audit log and weather alerts; written only by `/api/tree-health-reports` with the Admin SDK ([tree-health-reporting-workflow.md](tree-health-reporting-workflow.md)) |
+| `toiletInspections/{id}`, `toiletMaintenanceTickets/{id}`, `toiletInspectionNotifications/{id}`, `toiletInspectionAudit/{id}`, `toiletInspectionMeta/{id}` | never | never | never | never | Toilet inspection workflow (#2746); `/api/toilet-inspections` with the Admin SDK only. See [toilet-inspection-workflow.md](toilet-inspection-workflow.md) |
 | `eligibilityPolicyServices/{id}`, `eligibilityPolicyVersions/{id}`, `eligibilityPolicyCases/{id}`, `eligibilityPolicyNotifications/{id}`, `eligibilityPolicyAudit/{id}`, `eligibilityPolicyMeta/{id}` | never | never | never | never | Eligibility rules workflow (#2754): policies, versions, citizen requests, notifications and the hash-chained audit log; Admin SDK only through `/api/eligibility-policies` ([eligibility-policy-workflow.md](eligibility-policy-workflow.md)) |
 | `services/{id}` | **public** | admin | admin | admin | `name` (1-200), `category`, optional `shortDescription`; at most 60 fields |
 | `notices/{id}` | public if `status == approved`, else admin | admin | admin | admin | `title`, `status` in `pending_review`, `approved`, `rejected`, `archived` |
@@ -43,6 +45,7 @@ firebase/
 | `roles/{uid}` | that user, admin | never | never | never | role changes happen in the identity provider |
 | `auditLogs/{id}` | admin | admin, with `actorId` equal to their own uid and server time | never | never | append-only |
 | `sourceConflicts/{id}`, `reviewOverrides/{id}` | admin | admin | admin | admin | admin-only workflow data |
+| `publicAssetDamageReports/{id}`, `publicAssetDamageIntakeKeys/{id}`, `publicAssetDamageNotifications/{id}`, `publicAssetDamageAudit/{id}` | never | never | never | never | Public-asset damage reports (#2749); written and read only by `/api/public-asset-damage` with Admin SDK transactions. See [public-asset-damage-workflow.md](public-asset-damage-workflow.md) |
 | anything else | no | no | no | no | catch-all `allow read, write: if false` |
 
 Reports and submissions can hold an e-mail address, so only the person who filed one and admins can read them. Public reads are limited to service guides, approved notices, published aggregates and community audits, which the site already shows to everyone.
