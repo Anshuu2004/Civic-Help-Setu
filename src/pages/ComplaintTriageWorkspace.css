@@ -248,7 +248,9 @@
   cursor: pointer;
 }
 
-.ct-choice--block {
+.ct-choice--block,
+.ct-field label.ct-choice--block {
+  display: flex;
   align-items: flex-start;
   font-weight: 400;
 }

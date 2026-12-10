@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { errorText, fieldErrors, formatDay, formatWhen, labelFor, scoreText } from './complaintTriageUi.js';
 import { Facts, FieldMessage, Notice } from './ComplaintTriageParts.jsx';
+import { COMPLAINT_UI_LANGUAGES } from '../../data/complaintTriageStrings.js';
 
 function useAction(t, onUpdated) {
   const [busy, setBusy] = useState(false);
@@ -369,7 +370,7 @@ export default function StaffComplaintDetail({ complaint, config, client, t, lan
           { label: t('detail.landmark'), value: labelFor(t, 'landmark', c.form.landmarkType) },
           { label: t('detail.started'), value: labelFor(t, 'started', c.form.startedWhen) },
           { label: t('detail.danger'), value: c.form.danger ? t('yes') : t('no') },
-          { label: t('form.notifyLanguage'), value: c.form.notifyLanguage },
+          { label: t('form.notifyLanguage'), value: COMPLAINT_UI_LANGUAGES.find((l) => l.code === c.form.notifyLanguage)?.label || c.form.notifyLanguage },
         ]}
       />
 
