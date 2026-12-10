@@ -85,6 +85,19 @@ export const STATUTORY_EVIDENCE_DISCLAIMER =
   'Civic Help Setu Verifiable Evidence Bundles establish mathematical data integrity, chronological provenance, and tamper detection for citizen records. This tool does NOT provide legal advice, official sovereign attestation, or guaranteed grievance resolution. To lodge a formal grievance, submit your records to official departmental channels.';
 
 /**
+ * What hashes and signatures do and do not prove (#2766). Shown next to every custody
+ * verification result so a valid chain is never read as proof of identity or of the facts.
+ */
+export const IDENTITY_AND_AUTHENTICITY_NOTICE =
+  'A valid SHA-256 hash chain shows only that the recorded content has not changed since it was recorded. It does not show who recorded it, and it does not show that the reported civic event happened. A valid signature from a trusted key shows only that the holder of that key signed the event; it is not proof of legal identity or of the facts reported.';
+
+/** Signature algorithm for optional custody event signatures (#2766): ECDSA P-256 with SHA-256 (WebCrypto). */
+export const CUSTODY_SIGNATURE_ALGORITHM = 'ECDSA_P256_SHA256';
+
+// Domain separation: a custody signature can never be replayed as a signature over some other message.
+const CUSTODY_SIGNATURE_CONTEXT = 'civic-help-setu/custody-event/v1:';
+
+/**
  * Deterministic JSON Canonicalization (RFC 8785 compatible).
  * Sorts object keys lexicographically and strips all optional whitespace.
  *
@@ -576,4 +589,107 @@ export function createInitialBundleManifest(complaint = {}, options = {}) {
     },
     entries: [],
   };
+}
+
+// ---------------------------------------------------------------------------
+// OPTIONAL CUSTODY EVENT SIGNATURES (#2766)
+// ---------------------------------------------------------------------------
+// The hash chain above detects changes. It cannot say who wrote an event. These helpers let a
+// reviewer or an operator sign the custody event hash with an ECDSA P-256 key, so a verifier that
+// holds a trusted list of public keys can check which key signed it. No new dependency: WebCrypto only.
+
+async function getSubtleCrypto() {
+  if (globalThis.crypto?.subtle) return globalThis.crypto.subtle;
+  try {
+    const nodeCrypto = await import(/* @vite-ignore */ 'crypto');
+    if (nodeCrypto.webcrypto?.subtle) return nodeCrypto.webcrypto.subtle;
+  } catch {
+    // fall through to the error below
+  }
+  throw new Error('No WebCrypto engine available for custody event signatures.');
+}
+
+function bytesToBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(value) {
+  const normalized = String(value).replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+const HEX_DIGEST = /^[a-f0-9]{64}$/;
+const BASE64URL = /^[A-Za-z0-9_-]{16,200}$/;
+
+function signedBytes(hexDigest) {
+  return new TextEncoder().encode(`${CUSTODY_SIGNATURE_CONTEXT}${hexDigest}`);
+}
+
+/**
+ * Generates an ECDSA P-256 key pair for signing custody events. The private key is not extractable.
+ *
+ * @returns {Promise<{ privateKey: CryptoKey, publicKey: CryptoKey, publicKeyJwk: { kty: string, crv: string, x: string, y: string } }>}
+ */
+export async function generateCustodySigningKeyPair() {
+  const subtle = await getSubtleCrypto();
+  const pair = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+  const jwk = await subtle.exportKey('jwk', pair.publicKey);
+  return {
+    privateKey: pair.privateKey,
+    publicKey: pair.publicKey,
+    publicKeyJwk: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y },
+  };
+}
+
+/**
+ * Signs a 64-character hex digest (a custody event hash).
+ *
+ * @param {CryptoKey} privateKey ECDSA P-256 private key with the `sign` usage
+ * @param {string} hexDigest
+ * @returns {Promise<string>} base64url signature (IEEE P1363, 64 bytes)
+ */
+export async function signCustodyDigest(privateKey, hexDigest) {
+  if (!HEX_DIGEST.test(String(hexDigest || ''))) {
+    throw new Error('Only a 64-character lowercase hex digest can be signed.');
+  }
+  const subtle = await getSubtleCrypto();
+  const signature = await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, signedBytes(hexDigest));
+  return bytesToBase64Url(new Uint8Array(signature));
+}
+
+/**
+ * Checks a custody digest signature against a public JWK. Never throws: malformed input is `false`.
+ *
+ * @param {{ kty: string, crv: string, x: string, y: string }} publicKeyJwk
+ * @param {string} hexDigest
+ * @param {string} signatureValue base64url
+ * @returns {Promise<boolean>}
+ */
+export async function verifyCustodyDigestSignature(publicKeyJwk, hexDigest, signatureValue) {
+  try {
+    if (!HEX_DIGEST.test(String(hexDigest || '')) || !BASE64URL.test(String(signatureValue || ''))) return false;
+    if (!publicKeyJwk || publicKeyJwk.kty !== 'EC' || publicKeyJwk.crv !== 'P-256') return false;
+    const subtle = await getSubtleCrypto();
+    const key = await subtle.importKey(
+      'jwk',
+      { kty: 'EC', crv: 'P-256', x: publicKeyJwk.x, y: publicKeyJwk.y, ext: true },
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify']
+    );
+    return await subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
+      base64UrlToBytes(signatureValue),
+      signedBytes(hexDigest)
+    );
+  } catch {
+    return false;
+  }
 }

@@ -602,11 +602,36 @@ export function benchmarkByScript(samples, { minSamples = DEFAULT_CONFIG.minBenc
 // Offline queue
 // ---------------------------------------------------------------------------
 
+const QUEUE_STATUSES = ['pending', 'failed', 'synced', 'needs_attention'];
+
+/** True for one persisted queue item as returned by `snapshot()`. */
+function isRestorableItem(i) {
+  if (!i || typeof i !== 'object' || typeof i.id !== 'string' || !ID_RE.test(i.id) || !QUEUE_STATUSES.includes(i.status)) return false;
+  if (!Number.isInteger(i.attempts) || i.attempts < 0 || !Number.isFinite(i.createdAt) || !Number.isFinite(i.nextAttemptAt)) return false;
+  if (i.lastError !== null && typeof i.lastError !== 'string') return false;
+  // A synced item has no payload left; every other item must still hold its sealed payload.
+  return i.status === 'synced' ? i.sealed === null : i.sealed !== null && i.sealed !== undefined;
+}
+
 /**
  * Offline queue for completed records. Payloads are sealed by the injected `seal`
  * function (use real encryption in production). Without `seal` and `unseal` the queue
  * refuses to start, so plaintext never lands in a store by accident.
  * Items are never dropped silently: stale items turn into `needs_attention`.
+ *
+ * Optional additions for persistent storage (#2756). Callers that do not use them get
+ * the original behaviour:
+ *  - `seal(text, id)` and `unseal(sealed, id)` also receive the item id, so a sealing
+ *    function can bind the ciphertext to its item. `unseal` may return a promise.
+ *  - `enqueueAsync` for a `seal` that returns a promise (for example Web Crypto).
+ *  - `snapshot()` returns the items in their sealed form for a device store, and
+ *    `options.restore` loads them again. Entries that fail validation are not loaded and
+ *    are counted in `restored().rejected`, so the caller can tell staff about them.
+ *  - `remove(id)` deletes a synced item, or an item a person has looked at
+ *    (`needs_attention`). Pending and failed items cannot be removed.
+ *  - `sync(send, { ignoreBackoff: true })` sends items whose backoff has not ended (a
+ *    person pressed "send now"), and a sender result with `permanent: true` moves the
+ *    item straight to `needs_attention` (for example the server refused it).
  */
 export function createOfflineQueue(options = {}) {
   const { seal, unseal } = options;
@@ -614,19 +639,63 @@ export function createOfflineQueue(options = {}) {
   const cfg = { ...DEFAULT_CONFIG, ...(options.config || {}) };
   const now = options.now || (() => Date.now());
   const items = new Map();
+  const restoreReport = { loaded: 0, rejected: 0 };
+  for (const entry of Array.isArray(options.restore) ? options.restore : []) {
+    if (isRestorableItem(entry) && !items.has(entry.id) && items.size < cfg.maxQueue) {
+      items.set(entry.id, { id: entry.id, status: entry.status, attempts: entry.attempts, createdAt: entry.createdAt, nextAttemptAt: entry.nextAttemptAt, lastError: entry.lastError, sealed: entry.sealed });
+      restoreReport.loaded += 1;
+    } else {
+      restoreReport.rejected += 1;
+    }
+  }
 
   const meta = (i) => ({ id: i.id, status: i.status, attempts: i.attempts, createdAt: i.createdAt, nextAttemptAt: i.nextAttemptAt, lastError: i.lastError });
+  const checkEnqueue = (completed, idempotencyKey) => {
+    if (!completed || !completed.values || completed.disclaimer !== DISCLAIMER) throw new CounterIntakeError('bad_record', 'a completed, verified record is required');
+    if (typeof idempotencyKey !== 'string' || !ID_RE.test(idempotencyKey)) throw new CounterIntakeError('bad_key', 'idempotency key required');
+  };
+  const isThenable = (v) => v !== null && (typeof v === 'object' || typeof v === 'function') && typeof v.then === 'function';
 
   return {
     /** Queue a completed record. Same idempotency key returns the existing item. */
     enqueue(completed, idempotencyKey) {
-      if (!completed || !completed.values || completed.disclaimer !== DISCLAIMER) throw new CounterIntakeError('bad_record', 'a completed, verified record is required');
-      if (typeof idempotencyKey !== 'string' || !ID_RE.test(idempotencyKey)) throw new CounterIntakeError('bad_key', 'idempotency key required');
+      checkEnqueue(completed, idempotencyKey);
       if (items.has(idempotencyKey)) return meta(items.get(idempotencyKey));
       if (items.size >= cfg.maxQueue) throw new CounterIntakeError('queue_full', 'offline queue is full, sync before adding more');
-      const item = { id: idempotencyKey, status: 'pending', attempts: 0, createdAt: now(), nextAttemptAt: now(), lastError: null, sealed: seal(JSON.stringify(completed)) };
+      const sealed = seal(JSON.stringify(completed), idempotencyKey);
+      if (isThenable(sealed)) throw new CounterIntakeError('async_seal', 'this seal function is asynchronous, use enqueueAsync');
+      const item = { id: idempotencyKey, status: 'pending', attempts: 0, createdAt: now(), nextAttemptAt: now(), lastError: null, sealed };
       items.set(idempotencyKey, item);
       return meta(item);
+    },
+    /** Same as `enqueue`, for a `seal` function that returns a promise. */
+    async enqueueAsync(completed, idempotencyKey) {
+      checkEnqueue(completed, idempotencyKey);
+      if (items.has(idempotencyKey)) return meta(items.get(idempotencyKey));
+      if (items.size >= cfg.maxQueue) throw new CounterIntakeError('queue_full', 'offline queue is full, sync before adding more');
+      const sealed = await seal(JSON.stringify(completed), idempotencyKey);
+      if (sealed === null || sealed === undefined) throw new CounterIntakeError('no_seal', 'seal returned nothing');
+      // Another call may have queued the same key while this one was sealing.
+      if (items.has(idempotencyKey)) return meta(items.get(idempotencyKey));
+      if (items.size >= cfg.maxQueue) throw new CounterIntakeError('queue_full', 'offline queue is full, sync before adding more');
+      const item = { id: idempotencyKey, status: 'pending', attempts: 0, createdAt: now(), nextAttemptAt: now(), lastError: null, sealed };
+      items.set(idempotencyKey, item);
+      return meta(item);
+    },
+    /** Items in their sealed form, oldest first, for a device store. Never plaintext. */
+    snapshot() {
+      return [...items.values()].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)).map((i) => ({ ...meta(i), sealed: i.sealed }));
+    },
+    /** What `options.restore` loaded and how many entries it could not use. */
+    restored() {
+      return { ...restoreReport };
+    },
+    /** Delete a synced item, or one a person dealt with (`needs_attention`). */
+    remove(id) {
+      const i = items.get(id);
+      if (!i || (i.status !== 'synced' && i.status !== 'needs_attention')) throw new CounterIntakeError('bad_state', 'only synced or needs_attention items can be removed');
+      items.delete(id);
+      return meta(i);
     },
     /** Move stale unsynced items to needs_attention (never deleted without a person). */
     sweep() {
@@ -645,16 +714,19 @@ export function createOfflineQueue(options = {}) {
      * promise of { ok: boolean, error?: string }. A thrown error counts as a failure.
      * Successful items have their payload wiped.
      */
-    async sync(send) {
+    async sync(send, syncOptions = {}) {
       if (typeof send !== 'function') throw new CounterIntakeError('bad_sender', 'send function required');
       this.sweep();
       const t = now();
-      const due = [...items.values()].filter((i) => (i.status === 'pending' || i.status === 'failed') && i.nextAttemptAt <= t).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+      const ignoreBackoff = Boolean(syncOptions && syncOptions.ignoreBackoff);
+      const due = [...items.values()].filter((i) => (i.status === 'pending' || i.status === 'failed') && (ignoreBackoff || i.nextAttemptAt <= t)).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
       const result = { synced: [], failed: [] };
       for (const i of due) {
+        // The item may have been removed or settled while an earlier send was awaited.
+        if (items.get(i.id) !== i || (i.status !== 'pending' && i.status !== 'failed')) continue;
         let res;
         try {
-          res = await send(JSON.parse(unseal(i.sealed)), i.id);
+          res = await send(JSON.parse(await unseal(i.sealed, i.id)), i.id);
         } catch {
           res = { ok: false, error: 'send_threw' };
         }
@@ -666,7 +738,7 @@ export function createOfflineQueue(options = {}) {
           result.synced.push(i.id);
         } else {
           i.lastError = res && typeof res.error === 'string' ? res.error.slice(0, 60) : 'unknown';
-          i.status = i.attempts >= cfg.maxAttempts ? 'needs_attention' : 'failed';
+          i.status = i.attempts >= cfg.maxAttempts || (res && res.permanent === true) ? 'needs_attention' : 'failed';
           i.nextAttemptAt = now() + Math.min(cfg.maxBackoffMs, cfg.baseBackoffMs * 2 ** (i.attempts - 1));
           result.failed.push(i.id);
         }

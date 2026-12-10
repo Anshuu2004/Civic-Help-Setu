@@ -2,7 +2,7 @@
 
 Module: `src/services/buildingAccessibilityWalkthroughService.js`. Tests: `src/services/buildingAccessibilityWalkthroughService.test.js`.
 
-A pure, dependency-free core for a guided audit of entrances, ramps, lifts, accessible toilets and tactile paths. A structured checklist captures measured dimensions and documented exceptions. Computer-vision output is only a proposed observation that an auditor confirms or rejects. The module evaluates the checklist against a versioned standards pack, requires auditor sign-off and exports a remediation report as plain text or accessible HTML. It has no storage, network access or UI and nothing imports it yet.
+A pure, dependency-free core for a guided audit of entrances, ramps, lifts, accessible toilets and tactile paths. A structured checklist captures measured dimensions and documented exceptions. Computer-vision output is only a proposed observation that an auditor confirms or rejects. The module evaluates the checklist against a versioned standards pack, requires auditor sign-off and exports a remediation report as plain text or accessible HTML. The module itself has no storage, network access or UI. Since #2751 it is used by the audit workflow, API and page described in [building-accessibility-audit-workflow.md](building-accessibility-audit-workflow.md); the module was not changed for that.
 
 ## Scope and honesty
 - The bundled standards pack is SYNTHETIC (`SYNTHETIC-TEST-PACK`). Its numbers are not from any real code and must not be used for a real audit. A deployment loads its own jurisdiction pack and has it legally reviewed.
@@ -11,7 +11,7 @@ A pure, dependency-free core for a guided audit of entrances, ramps, lifts, acce
 
 ## Data flow
 ```
-guided walkthrough (UI not built)
+guided walkthrough (page and API from #2751)
   -> checklist answers (measured / yes-no / not assessed / exception)  --> validateAnswer
   -> CV proposals (proposeObservation, never a check result)           --> auditor confirms or rejects
   -> evaluateChecklist against a versioned pack                        --> rows, summary
@@ -63,7 +63,7 @@ No images are handled; only hashes. Suggested retention for source media is 30 d
 Checks are simple min, max or yes/no rules; real standards have conditional and combined rules, which need a richer pack format. Uncertainty handling is a single symmetric margin.
 
 ## Rollout and rollback
-Additive and unused. Pilot in shadow on a few buildings with a real pack agreed with the authority, compare with manual audits, then enable behind a flag. Rollback is turning the flag off; there is no migration.
+The module is additive; #2751 wires it into a workflow, API and page. Pilot in shadow on a few buildings with a real pack agreed with the authority, compare with manual audits, then enable behind a flag. Rollback is turning the flag off; there is no migration.
 
 ## Not covered here
-A real standards pack, a trained and evaluated vision model, guided capture UI, image masking, upload and storage, translations, tested assistive-technology behaviour of the UI, and legal review.
+A real standards pack, a trained and evaluated vision model, image masking, upload, tested assistive-technology behaviour of the UI, and legal review. The guided UI, storage, standards configuration, notifications and translations are covered by #2751 (see [building-accessibility-audit-workflow.md](building-accessibility-audit-workflow.md)); that change still ships no real standards pack.

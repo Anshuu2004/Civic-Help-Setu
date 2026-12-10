@@ -2,7 +2,7 @@
 
 Module: `src/services/semanticDuplicateGrievanceService.js`. Tests: `src/services/semanticDuplicateGrievanceService.test.js`.
 
-This is a pure, dependency-free core library. It proposes that two complaints from different channels (web, mobile, e-mail import, call centre) may describe the same issue. It adds no UI, no storage and no network calls, and no existing code is changed. Wiring it to the complaint intake and the admin review screen is a follow-up (see "Not done").
+This is a pure, dependency-free core library. It proposes that two complaints from different channels (web, mobile, e-mail import, call centre) may describe the same issue. It adds no UI, no storage and no network calls, and no existing code is changed. It is wired to complaint intake, persistent storage, the staff review screen and citizen tracking by the duplicate grievance workflow (#2753): see [duplicate-grievance-workflow.md](duplicate-grievance-workflow.md).
 
 ## Principles
 
@@ -87,6 +87,8 @@ The pool is capped at `maxPool` (5000) and candidates at `maxCandidates` (5), so
 
 Identity checks (proving that a citizen really owns `complaintId`) are the caller's authentication layer. This module only enforces that the asserted identity is a party to the case.
 
+`createDuplicateCaseStore({ cases })` loads saved cases (the objects the store returns) so a persistent caller can run one action on a stored case and save the result. Each saved case is checked (ids, case id, status, score, history) and copied field by field; an invalid one throws `bad_case`. Without `cases` the store starts empty as before. The #2753 workflow uses this for every decision, undo and appeal.
+
 ## Threat model
 
 | Threat | Mitigation in this module | Left to the integrator |
@@ -111,7 +113,7 @@ No personal data, raw documents or biometric templates go on any ledger. The aud
 
 ## Accessibility and multilingual notes
 
-The module returns explanation message codes with English text from a replaceable catalog (`options.messages`). Translations for supported languages must be supplied and reviewed by native speakers. The module ships no translations. A UI built on it must give reviewers and complainants a text-first, screen-reader friendly explanation, never colour or score alone, and must work on small screens. These are UI requirements and are not implemented here.
+The module returns explanation message codes with English text from a replaceable catalog (`options.messages`). Translations for supported languages must be supplied and reviewed by native speakers. The module ships no translations; the #2753 workflow supplies Hindi, Bengali and Tamil catalogs in `src/data/duplicateGrievanceStrings.js` (not yet reviewed by native speakers). A UI built on it must give reviewers and complainants a text-first, screen-reader friendly explanation, never colour or score alone, and must work on small screens. These are UI requirements and are not implemented here.
 
 ## Evaluation
 
@@ -119,8 +121,8 @@ The module returns explanation message codes with English text from a replaceabl
 
 ## Limits
 
-- In-memory store, no persistence or concurrency control across processes.
-- Pairwise scoring is linear in the pool size. A production index must narrow the pool by ward and time first.
+- In-memory store, no persistence or concurrency control across processes. The #2753 workflow adds persistence (Firestore transactions) around it.
+- Pairwise scoring is linear in the pool size. A production index must narrow the pool by ward and time first. The #2753 workflow does this with indexed queries on ward, asset and time window.
 - The lexical embedder cannot match across languages.
 - No image handling. The issue mentions OpenCV for imagery "where relevant". Duplicate detection here is text based, so no image preprocessing or face and plate redaction is included.
 
