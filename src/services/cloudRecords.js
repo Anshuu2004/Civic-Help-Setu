@@ -128,6 +128,8 @@ export const DEVICE_ONLY_STORES = [
   { key: 'civicbridge_legal_draft_snapshots_v1', reason: 'Statutory legal draft snapshots remain on device.' },
   { key: 'civicbridge_legal_sources_audit_v1', reason: 'Legal sources audit log remains on device.' },
   { key: 'civicbridge_evidence_dossiers_v1', reason: 'Tamper-evident legal evidence dossiers remain on device.' },
+  { key: 'civic_evidence_custody_ledgers_v1', reason: 'Evidence custody ledgers (consent, review, correction and deletion events) stay on this device; sync would need an append-only, access-controlled store (#2766).' },
+  { key: 'civic_evidence_custody_deletions_v1', reason: 'Evidence bundle deletion records (tombstones) stay on this device as the audit trail of what was deleted (#2766).' },
 
 ];
 

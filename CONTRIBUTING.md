@@ -228,6 +228,18 @@ retention, migrations, rollback, environment, official data sources and the
 manual fallback are documented in
 [docs/offline-emergency-civic-card.md](docs/offline-emergency-civic-card.md).
 
+Evidence bundle custody governance (#2766) — consent versions and withdrawal,
+human review, overrides and appeals, corrections that keep originals, signatures
+and key rotation, auditable deletion, retention, recovery and paper fallback:
+```bash
+npx vitest run src/services/evidenceCustodyGovernance.test.js # one block per maintainer item (#2766)
+npx vitest run tests/evidence-custody-governance-api.test.js # API governance, signatures, concurrent requests (#2766)
+npx vitest run src/pages/VerifiableEvidenceBundleWorkspace.governance.test.jsx # workspace controls (#2766)
+```
+
+Rules, key governance, storage, deletion and the manual fallback runbook are in
+[docs/EVIDENCE_BUNDLE_CUSTODY_LEDGER.md](docs/EVIDENCE_BUNDLE_CUSTODY_LEDGER.md) section 6.
+
 ## Security checks
 Every PR runs a secret scan, a dependency audit and a lint for unsafe HTML/JS patterns. Locally:
 ```bash
