@@ -126,7 +126,9 @@ export function createHttpDocumentLogClient({ baseUrl = DOCUMENT_VERIFICATION_AP
     if (!response.ok) {
       return { ok: false, status: response.status, code: (data && (data.code || data.error)) || 'request_failed', errors: data && Array.isArray(data.errors) ? data.errors : [] };
     }
-    return { ...(data || {}), ok: true, status: response.status };
+    // A static host or SPA fallback can answer 200 with HTML: that is not the log.
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, status: response.status, code: 'invalid_response', errors: [] };
+    return { ...data, ok: true, status: response.status };
   }
   return {
     mode: 'live',

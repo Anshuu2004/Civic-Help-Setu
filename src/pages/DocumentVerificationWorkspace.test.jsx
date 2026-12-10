@@ -85,6 +85,16 @@ describe('when the log cannot be reached', () => {
   });
 });
 
+describe('when the API path serves the app instead of the log', () => {
+  it('treats an HTML answer as unavailable instead of an empty log', async () => {
+    const htmlClient = createHttpDocumentLogClient({ fetchImpl: async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } }) });
+    expect(await htmlClient.config()).toMatchObject({ ok: false, code: 'invalid_response' });
+    await render({ liveClient: htmlClient, demoClientFactory: () => createDemoDocumentLogClient() });
+    await waitFor(() => text().includes('cannot be reached'), 'unavailable');
+    expect(container.querySelector('form')).toBeNull();
+  });
+});
+
 describe('demo samples', () => {
   const expected = {
     'Current record': ['Matches a current record', 'Demo Municipal Office A (synthetic)'],
