@@ -72,6 +72,7 @@ export const DEVICE_ONLY_STORES = [
   { key: 'civicbridge_newsletter_delivery_failures', reason: 'Newsletter delivery failure details are local bookkeeping and are never cloud-synced.' },
   { key: 'civicbridge_civic_works_reports_v1', reason: 'Ward civic works reports include consent, media, and moderation metadata kept on device.' },
   { key: 'civicbridge_offline_operations_v1', reason: 'Local offline operations queue stays on the device.' },
+  { key: 'civic_toilet_inspection_queue_v1', reason: 'Staff toilet inspections waiting to be sent; the inspection API stores them once sent (#2746).' },
   { key: 'civicbridge_sync_sessions_v1', reason: 'Sync session history is local device bookkeeping.' },
   { key: 'civicbridge_record_revisions_v1', reason: 'Local cache of record revision snapshots stays on the device.' },
   { key: 'civicbridge_conflict_records_v1', reason: 'Local conflict records stay on device until resolved.' },

@@ -203,12 +203,17 @@ export function createAuditLog({ now = () => new Date().toISOString() } = {}) {
   };
 }
 
-export function verifyAuditChain(list) {
-  let prev = 'GENESIS';
+/**
+ * Verify a hash chain. By default the list must start at the genesis entry. A stored log
+ * read in pages can be checked segment by segment by passing the hash and sequence number
+ * the segment continues from (#2747, additive).
+ */
+export function verifyAuditChain(list, { prevHash = 'GENESIS', startSeq = 1 } = {}) {
+  let prev = prevHash;
   for (let i = 0; i < list.length; i += 1) {
     const e = list[i];
     const expected = sha256Hex(stableStringify({ ...e, hash: undefined }));
-    if (e.seq !== i + 1 || e.prevHash !== prev || e.hash !== expected) return { ok: false, brokenAt: i + 1 };
+    if (e.seq !== startSeq + i || e.prevHash !== prev || e.hash !== expected) return { ok: false, brokenAt: startSeq + i };
     prev = e.hash;
   }
   return { ok: true, length: list.length };
@@ -409,8 +414,10 @@ const REVIEW_STATUS = Object.freeze(['pending', 'in_review', 'confirmed', 'corre
  * reviewer). Every transition writes an audit event. `permissions` maps a role to
  * the list of actions it may perform: list, claim, decide, appeal, resolve_appeal.
  */
-export function createReviewQueue({ audit, permissions, now = () => new Date().toISOString(), validateDecision }) {
+export function createReviewQueue({ audit, permissions, now = () => new Date().toISOString(), validateDecision, initialItems = [] }) {
   const items = new Map();
+  // Rehydrate items read back from storage (#2747, additive). Copies, so the caller's objects are not changed.
+  for (const it of initialItems) if (it && isOpaqueId(it.id)) items.set(it.id, JSON.parse(JSON.stringify(it)));
   const can = (actor, action) => !!actor && isOpaqueId(actor.id) && (permissions[actor.role] || []).includes(action);
   const deny = (action, actor, id) => {
     audit.append('review.denied', { actorId: isOpaqueId(actor && actor.id) ? actor.id : 'unknown', actorRole: (actor && actor.role) || 'none', subjectId: id ?? null, data: { action } });
@@ -546,7 +553,11 @@ const PRIVACY_KEYS = new Set(['facesMasked', 'platesMasked', 'maskVersion']);
 
 // ---- 1. intake ----------------------------------------------------------------------------
 
-export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60000, maxAgeDays = 14 } = {}) {
+/**
+ * `requireImage: false` (#2747, additive) accepts a structured report without photo metadata,
+ * for the manual citizen form. The default still requires the hash and masking attestation.
+ */
+export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60000, maxAgeDays = 14, requireImage = true } = {}) {
   const errors = [];
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['report must be an object'] };
   const forbidden = findForbiddenContent(input);
@@ -565,7 +576,9 @@ export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60
   if (input.treeCode !== undefined && !(typeof input.treeCode === 'string' && /^[A-Za-z0-9-]{1,24}$/.test(input.treeCode))) errors.push('treeCode invalid');
   if (input.reporterBucket !== undefined && !isOpaqueId(input.reporterBucket)) errors.push('reporterBucket must be an opaque id');
   const img = input.image;
-  if (!img || typeof img !== 'object') errors.push('image metadata required');
+  const imageSkipped = !requireImage && img === undefined;
+  if (imageSkipped) { /* structured report without a photo */ }
+  else if (!img || typeof img !== 'object') errors.push('image metadata required');
   else {
     for (const k of Object.keys(img)) if (!IMAGE_KEYS.has(k)) errors.push(`unknown image field: ${k}`);
     if (!HEX64_RE.test(img.sha256 || '')) errors.push('image.sha256 must be 64 hex characters');
@@ -584,7 +597,7 @@ export function validateReport(input, { nowMs = Date.now(), maxFutureMs = 5 * 60
     report: {
       reportId: input.reportId, location: coarsenLatLon(loc.lat, loc.lon, 4), capturedAt: input.capturedAt,
       declaredIssue: input.declaredIssue ?? null, exposure: input.exposure, treeCode: input.treeCode ?? null,
-      imageSha256: img.sha256, reporterBucket: input.reporterBucket ?? null, maskVersion: img.privacy.maskVersion,
+      imageSha256: imageSkipped ? null : img.sha256, reporterBucket: input.reporterBucket ?? null, maskVersion: imageSkipped ? null : img.privacy.maskVersion,
     },
   };
 }
@@ -721,8 +734,13 @@ export function evaluateEscalation(caseRec, nowMs, policy = DEFAULT_POLICY) {
 
 // ---- 5 and 6. case store, geotag correction, assessment -----------------------------------------------------
 
-export function createTreeCaseService({ audit, trees, alerts = [], species = {}, policy = DEFAULT_POLICY, now = () => new Date().toISOString(), permissions = ROLE_PERMISSIONS }) {
+/**
+ * `initialCases` rehydrates cases read back from storage and `newCaseId(report)` supplies ids
+ * that stay unique across processes (#2747, additive). Without them the service behaves as before.
+ */
+export function createTreeCaseService({ audit, trees, alerts = [], species = {}, policy = DEFAULT_POLICY, now = () => new Date().toISOString(), permissions = ROLE_PERMISSIONS, initialCases = [], newCaseId = null }) {
   const cases = new Map(); let counter = 0;
+  for (const c of initialCases) if (c && isOpaqueId(c.id)) cases.set(c.id, JSON.parse(JSON.stringify(c)));
   const treeById = new Map(trees.map((t) => [t.id, t]));
   const copy = (x) => JSON.parse(JSON.stringify(x));
   const can = (actor, a) => !!actor && isOpaqueId(actor.id) && (permissions[actor.role] || []).includes(a);
@@ -756,10 +774,12 @@ export function createTreeCaseService({ audit, trees, alerts = [], species = {},
         audit.append('case.merged', { subjectId: c.id, data: { reportId: report.reportId, distinctReports: c.distinctReports } });
         return { ok: true, merged: true, case: copy(c) };
       }
+      const caseId = newCaseId ? newCaseId(report) : `case-${String(counter + 1).padStart(6, '0')}`;
+      if (!isOpaqueId(caseId) || cases.has(caseId)) return { ok: false, code: 'invalid_or_duplicate_case_id' };
       counter += 1;
       const tree = treeId ? treeById.get(treeId) : null;
       c = {
-        id: `case-${String(counter).padStart(6, '0')}`, treeId, species: tree ? tree.species : null, ward: tree ? tree.ward : null,
+        id: caseId, treeId, species: tree ? tree.species : null, ward: tree ? tree.ward : null,
         location: report.location, exposure: report.exposure, suggestedIssue: triage.suggestedIssue, declaredIssue: report.declaredIssue,
         effectiveIssue: triage.suggestedIssue || report.declaredIssue || triage.provisionalIssue || 'no_issue', provisional: !triage.suggestedIssue, status: 'open_unreviewed', geotag: { pending: [], history: [] },
         firstReportedAt: report.capturedAt, lastReportAt: report.capturedAt, distinctReports: 1,

@@ -5,7 +5,8 @@
  * (from a replaceable detector), scores readability and occlusion deterministically,
  * matches detections to a geospatial sign inventory, flags signs that are likely
  * missing, damaged or hard to read, and ranks them for HUMAN inspection. It has no
- * storage, network or UI and nothing imports it yet.
+ * storage, network or UI of its own; the manual inspection workflow
+ * (roadSignInspectionWorkflowService.js, #2750) builds on it.
  *
  * Layers (kept separate on purpose):
  *   1. Detection validation and privacy gate   validateDetection
