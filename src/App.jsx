@@ -92,6 +92,7 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const AadhaarGuidePage = lazy(() => import('./pages/AadhaarGuidePage'));
 const AccommodationRequestGuidePage = lazy(() => import('./pages/AccommodationRequestGuidePage'));
+const LearnRoutes = lazy(() => import('./learn/LearnRoutes'));
 const PropertyTaxNoDuesGuidePage = lazy(() => import('./pages/PropertyTaxNoDuesGuidePage'));
 const SmallBusinessLicencePage = lazy(() => import('./pages/SmallBusinessLicencePage'));
 const FireSafetyGuidePage = lazy(() => import('./pages/FireSafetyGuidePage'));
@@ -278,6 +279,7 @@ const LibraryResourceDirectoryWorkspace = lazy(() => import('./pages/LibraryReso
 const AnganwadiCalendarWorkspace = lazy(() => import('./pages/AnganwadiCalendarWorkspace'));
 const DocumentExpiryCalendarPage = lazy(() => import('./pages/DocumentExpiryCalendarPage'));
 const SchoolDefectRegisterWorkspace = lazy(() => import('./pages/SchoolDefectRegisterWorkspace'));
+const DuplicateGrievanceWorkspace = lazy(() => import('./pages/DuplicateGrievanceWorkspace'));
 const PublicAssetDamageWorkspace = lazy(() => import('./pages/PublicAssetDamageWorkspace'));
 const ToiletInspectionWorkspace = lazy(() => import('./pages/ToiletInspectionWorkspace'));
 
@@ -405,6 +407,7 @@ function AppRoot() {
                             <Route path="/services/:id" element={<ServiceDetails />} />
                             <Route path="/acronyms" element={<Acronyms />} />
                             <Route path="/accommodation-request" element={<AccommodationRequestGuidePage />} />
+                            <Route path="/learn/*" element={<LearnRoutes />} />
                             <Route path="/application-status-guide" element={<ApplicationStatusGuidePage />} />
                             <Route path="/relief-readiness" element={<ReliefDocumentReadinessPage />} />
                             <Route path="/eligibility" element={<Eligibility />} />
@@ -825,6 +828,8 @@ function AppRoot() {
                             <Route path="/anganwadi-services" element={<AnganwadiCalendarWorkspace />} />
                             <Route path="/school-defect-register" element={<SchoolDefectRegisterWorkspace />} />
                             <Route path="/school-infrastructure-register" element={<SchoolDefectRegisterWorkspace />} />
+                            <Route path="/duplicate-grievances" element={<DuplicateGrievanceWorkspace />} />
+                            <Route path="/complaint-duplicates" element={<DuplicateGrievanceWorkspace />} />
                             <Route path="/public-asset-damage" element={<PublicAssetDamageWorkspace />} />
                             <Route path="/report-damaged-bench" element={<PublicAssetDamageWorkspace />} />
                             <Route path="/toilet-inspections" element={<ToiletInspectionWorkspace />} />

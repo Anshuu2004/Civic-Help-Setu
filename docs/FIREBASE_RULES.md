@@ -45,6 +45,7 @@ firebase/
 | `roles/{uid}` | that user, admin | never | never | never | role changes happen in the identity provider |
 | `auditLogs/{id}` | admin | admin, with `actorId` equal to their own uid and server time | never | never | append-only |
 | `sourceConflicts/{id}`, `reviewOverrides/{id}` | admin | admin | admin | admin | admin-only workflow data |
+| `duplicateGrievanceComplaints/{id}`, `duplicateGrievancePairs/{id}`, `duplicateGrievanceNotifications/{id}`, `duplicateGrievanceAudit/{id}`, `duplicateGrievanceMeta/{id}` | never | never | never | never | complaints, duplicate pairs, review decisions and the audit chain; written only by `/api/duplicate-grievances` with the Admin SDK (see [duplicate-grievance-workflow.md](duplicate-grievance-workflow.md)) |
 | `publicAssetDamageReports/{id}`, `publicAssetDamageIntakeKeys/{id}`, `publicAssetDamageNotifications/{id}`, `publicAssetDamageAudit/{id}` | never | never | never | never | Public-asset damage reports (#2749); written and read only by `/api/public-asset-damage` with Admin SDK transactions. See [public-asset-damage-workflow.md](public-asset-damage-workflow.md) |
 | anything else | no | no | no | no | catch-all `allow read, write: if false` |
 
