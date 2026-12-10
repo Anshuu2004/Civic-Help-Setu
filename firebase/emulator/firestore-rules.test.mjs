@@ -310,6 +310,16 @@ test('bottleneckFeedback: only server API may access shared intake and audits', 
   }
 });
 
+test('handwritten counter intake (#2756): records, audit chain and head are server-only', async () => {
+  for (const path of ['handwrittenIntakeRecords/hci-1', 'handwrittenIntakeAudit/000000000001', 'handwrittenIntakeMeta/auditHead']) {
+    for (const ctx of [citizen('alice'), admin(), anonymous('anon1'), signedOut()]) {
+      await assertFails(getDoc(doc(ctx, path)));
+      await assertFails(setDoc(doc(ctx, path), { status: 'received' }));
+      await assertFails(deleteDoc(doc(ctx, path)));
+    }
+  }
+});
+
 test('communityAudits: public to read, filed by accounts, resolved by admins, one vote per account', async () => {
   const audit = (uid, extra = {}) => ({
     reporterId: uid, serviceId: 'driving-license', category: 'FEE_CHANGE', title: 'Fee is now 300', status: 'PENDING_CORROBORATION', createdAt: serverTimestamp(), ...extra,

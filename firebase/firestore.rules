@@ -633,6 +633,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Handwritten counter intake (#2756): server API only. Records hold applicant details typed
+    // from paper forms; the audit chain and its head are value-free. Admin SDK transactions only.
+    match /handwrittenIntakeRecords/{intakeId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeMeta/{docId} {
+      allow read, write: if false;
+    }
+
     // Governed Agent Tool Registry (#1146): server-only audit & revocation records.
     match /agent_tool_registry_revocations/{revocationId} {
       allow read, write: if false;
