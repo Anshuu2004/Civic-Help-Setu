@@ -527,7 +527,7 @@ service cloud.firestore {
         && enum('status', ['PENDING', 'PASSED', 'FAILED'])
         && maybeText('checkedBy', 100)
         && text('notes', 500)
-      && maybeEnum('rating', [1, 2, 3, 4, 5])
+        && maybeEnum('rating', [1, 2, 3, 4, 5])
         && maybeText('reviewerId', 100);
       allow update, delete: if false;
     }
@@ -633,6 +633,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Toilet inspection workflow (#2746): server API only (Clerk staff roles, Admin SDK transactions).
+    match /toiletInspections/{inspectionId} {
+      allow read, write: if false;
+    }
+    match /toiletMaintenanceTickets/{ticketId} {
+      allow read, write: if false;
+    }
+    match /toiletInspectionNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /toiletInspectionAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /toiletInspectionMeta/{metaId} {
+      allow read, write: if false;
+    }
+
     // Public-building accessibility audits (#2751): server API only (Clerk staff roles, Admin SDK transactions).
     match /buildingAccessibilityAudits/{auditId} {
       allow read, write: if false;
@@ -652,6 +669,52 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /agent_tool_registry_audit/{auditId} {
+      allow read, write: if false;
+    }
+
+    // Road-sign inspection workflow (#2750): server API only (Admin SDK transactions).
+    match /roadSignInspectionReports/{reportId} {
+      allow read, write: if false;
+    }
+    match /roadSignInspectionTasks/{taskId} {
+      allow read, write: if false;
+    }
+    match /roadSignInventoryChanges/{changeId} {
+      allow read, write: if false;
+    }
+    match /roadSignInventoryAssets/{assetId} {
+      allow read, write: if false;
+    }
+    match /roadSignInspectionNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+
+    // Public-asset damage reports (#2749): server API only (Admin SDK transactions).
+    match /publicAssetDamageReports/{reportId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageIntakeKeys/{keyId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /publicAssetDamageAudit/{auditId} {
+      allow read, write: if false;
+    }
+
+    // Tree health reporting (#2747): server API only. Cases hold pseudonymous reporter
+    // references and precise locations; the audit chain must not be writable by clients.
+    match /treeHealthCases/{caseId} {
+      allow read, write: if false;
+    }
+    match /treeHealthAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /treeHealthAuditHead/{headId} {
+      allow read, write: if false;
+    }
+    match /treeHealthWeatherAlerts/{alertId} {
       allow read, write: if false;
     }
 

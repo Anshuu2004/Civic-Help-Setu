@@ -7,6 +7,7 @@ import {
   assessImageQuality,
   createAuditLog,
   createReviewQueue,
+  estimateDepthFromManualReading,
   estimateDepthFromReference,
   evaluateEstimates,
   fuseDepthRanges,
@@ -507,5 +508,64 @@ describe('policy defaults', () => {
     const t = DEFAULT_POLICY.levelDepthCm;
     expect(Object.isFrozen(DEFAULT_POLICY)).toBe(true);
     expect(t.info < t.watch && t.watch < t.warning && t.warning < t.emergency_candidate).toBe(true);
+  });
+});
+
+describe('manual reference reading (#2748)', () => {
+  const reading = (over = {}) => ({
+    readingId: 'FDR-test-1',
+    siteId: 'cam-test-1',
+    referenceObjectId: 'gauge-board',
+    visibleAboveWaterCm: 40,
+    readingToleranceCm: 2,
+    observedAt: minutesAgo(10),
+    ...over,
+  });
+  it('uses the same geometry as a camera with the same visible fraction', () => {
+    const manual = estimateDepthFromManualReading(reading(), CAL, NOW);
+    const camera = estimateDepthFromReference(obs({ fullHeightPx: 100, visibleHeightPx: 40, pixelErrorPx: 2 }), CAL, NOW);
+    expect(manual).toMatchObject({ ok: true, source: 'reference_reading', lowCm: 50, highCm: 70, lowerBoundOnly: false, calibrationVersion: 3 });
+    expect([manual.lowCm, manual.highCm]).toEqual([camera.lowCm, camera.highCm]);
+  });
+  it('gives a lower bound only when the marker is under water', () => {
+    const r = estimateDepthFromManualReading(reading({ visibleAboveWaterCm: 0 }), CAL, NOW);
+    expect(r.lowerBoundOnly).toBe(true);
+    expect(r.highCm).toBeNull();
+  });
+  it('refuses missing, expired, mismatched or unknown calibration and bad readings', () => {
+    expect(estimateDepthFromManualReading(null, CAL, NOW).reasons).toEqual(['reading_missing']);
+    expect(estimateDepthFromManualReading(reading(), { ...CAL, calibratedAt: '2026-01-01T00:00:00.000Z' }, NOW).reasons).toEqual(['calibration_expired']);
+    expect(estimateDepthFromManualReading(reading({ siteId: 'other-site' }), CAL, NOW).reasons).toEqual(['calibration_site_mismatch']);
+    expect(estimateDepthFromManualReading(reading({ referenceObjectId: 'nope' }), CAL, NOW).reasons).toEqual(['unknown_reference_object']);
+    expect(estimateDepthFromManualReading(reading({ visibleAboveWaterCm: 140 }), CAL, NOW).reasons).toEqual(['invalid_reading_measurements']);
+    expect(estimateDepthFromManualReading(reading({ readingToleranceCm: -1 }), CAL, NOW).reasons).toEqual(['invalid_reading_measurements']);
+    expect(estimateDepthFromManualReading(reading({ observedAt: 'later' }), CAL, NOW).reasons).toEqual(['invalid_capture_time']);
+  });
+  it('treats readings older than the manual maximum age as stale', () => {
+    expect(DEFAULT_POLICY.maxAgeMinutes.manual).toBe(120);
+    expect(estimateDepthFromManualReading(reading({ observedAt: minutesAgo(121) }), CAL, NOW).stale).toBe(true);
+    expect(estimateDepthFromManualReading(reading({ observedAt: minutesAgo(100) }), CAL, NOW).ok).toBe(true);
+  });
+  it('is fused as a calibrated source and listed when dropped', () => {
+    const ok = estimateDepthFromManualReading(reading(), CAL, NOW);
+    const bad = estimateDepthFromManualReading(reading({ readingId: 'FDR-test-2', referenceObjectId: 'nope' }), CAL, NOW);
+    const fused = fuseEvidence({ manualEstimates: [ok, bad], rain: { mmPerHour: 45, observedAt: minutesAgo(5) } }, NOW);
+    expect(fused.used).toEqual(expect.arrayContaining([{ kind: 'reference_reading', id: 'FDR-test-1', observedAt: ok.observedAt }]));
+    expect(fused.dropped).toEqual([{ kind: 'reference_reading', id: 'FDR-test-2', reasons: ['unknown_reference_object'] }]);
+    const g = gradeAdvisory(fused, NOW);
+    expect(g.level).toBe('warning');
+    expect(g.publishState).toBe('pending_approval');
+    expect(g.requiredApproverRole).toBe('emergency_officer');
+  });
+  it('allows emergency_candidate only with a second independent kind of evidence', () => {
+    const deep = estimateDepthFromManualReading(reading({ visibleAboveWaterCm: 20 }), CAL, NOW);
+    expect(gradeAdvisory(fuseEvidence({ manualEstimates: [deep] }, NOW), NOW).level).toBe('warning');
+    const withRain = gradeAdvisory(fuseEvidence({ manualEstimates: [deep], rain: { mmPerHour: 45, observedAt: minutesAgo(5) } }, NOW), NOW);
+    expect(withRain.level).toBe('emergency_candidate');
+    expect(withRain.requiredApproverRole).toBe('emergency_officer');
+  });
+  it('keeps vowel signs in translated place names but still strips markup', () => {
+    const published = publishAdvisory(gradeAdvisory(fuseEvidence({ sensors: [{ sensorId: 's1', depthCm: 10, observedAt: minutesAgo(1) }] }, NOW), NOW), null, NOW);
+    expect(renderAlert(published, { placeLabel: 'वार्ड <b>1</b>' }).heading).toContain('वार्ड b1b');
   });
 });
