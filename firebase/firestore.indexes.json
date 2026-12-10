@@ -1416,6 +1416,28 @@
       ]
     },
     {
+      "collectionGroup": "handwrittenIntakeRecords",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "officeId", "order": "ASCENDING" },
+        { "fieldPath": "receivedAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "handwrittenIntakeRecords",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "retainUntilMs", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "handwrittenIntakeRecords",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "officeId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "retainUntilMs", "order": "ASCENDING" }
       "collectionGroup": "buildingAccessibilityAudits",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1761,6 +1783,12 @@
     {
       "collectionGroup": "abuseControlQuotas",
       "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "handwrittenIntakeRecords",
+      "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []
     }

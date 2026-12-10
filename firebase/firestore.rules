@@ -669,6 +669,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Handwritten counter intake (#2756): server API only. Records hold applicant details typed
+    // from paper forms; the audit chain and its head are value-free. Admin SDK transactions only.
+    match /handwrittenIntakeRecords/{intakeId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeMeta/{docId} {
     // Public-building accessibility audits (#2751): server API only (Clerk staff roles, Admin SDK transactions).
     match /buildingAccessibilityAudits/{auditId} {
       allow read, write: if false;

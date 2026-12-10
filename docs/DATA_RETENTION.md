@@ -292,3 +292,14 @@ The **Clear my data** screen says this next to the button:
 
 - **`civicbridge_nfsa_ration_vault`**: Stores local ration entitlement audits, weighment deficit records, biometric refusal logs, and Food Security Allowance (FSA) calculations under Section 8 and Section 15 of NFSA 2013. Sealed with client-side SHA-256 integrity hash. Categorized as `'drafts'` in `privacyConsentService.js` and wiped on "Clear my data".
 - **`civicbridge_nfsa_ration_settings`**: Beneficiary card settings (card category, family members count, district, and Fair Price Shop dealer information). Masked in compliance with Digital Personal Data Protection (DPDP) Act. Categorized as `'drafts'` and wiped on "Clear my data".
+
+## Handwritten counter intake (#2756)
+
+Staff data, not a citizen's own device data, so it is not part of the "Clear my data" screen and is not in the `localStorage` key list. Details: [Handwritten intake workflow](handwritten-intake-workflow.md).
+
+| Where | Name | What it holds | How long |
+|---|---|---|---|
+| IndexedDB (counter device) | `civic_handwritten_intake_v1` | Completed records waiting to be sent, encrypted with AES-256-GCM under a non-extractable device key (store `keys`); queue status, attempt counts and short error codes (store `items`); the staff reference that owns the queue and the cached role and office (store `meta`) | An unsent record is flagged for a person after 14 days and deleted from the device after 30 days. A sent record keeps only a status line, removed after 14 days. Sign-out locks the queue and deletes the whole database (key included) when nothing is unsent. Staff can delete one flagged record; a supervisor can delete all intake data on the device |
+| IndexedDB (counter device) | `civic_handwritten_intake_demo_v1` | The same, for demo mode with made-up records | Same rules |
+| Firestore (server) | `handwrittenIntakeRecords` | Received records: the typed values, form layout, counter and office, counts, value-free correction analytics, pseudonymous staff reference, payload hash | Values deleted after `HANDWRITTEN_INTAKE_RETENTION_DAYS` (default 90) by the supervisor retention run, or earlier by a supervisor with a reason; a value-free tombstone stays until the `expireAt` TTL removes the document |
+| Firestore (server) | `handwrittenIntakeAudit`, `handwrittenIntakeMeta` | Value-free, hash-chained audit entries and the chain head | Kept as the audit trail; no values or Clerk ids |

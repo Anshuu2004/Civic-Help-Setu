@@ -282,6 +282,7 @@ const SchoolDefectRegisterWorkspace = lazy(() => import('./pages/SchoolDefectReg
 const DuplicateGrievanceWorkspace = lazy(() => import('./pages/DuplicateGrievanceWorkspace'));
 const PublicAssetDamageWorkspace = lazy(() => import('./pages/PublicAssetDamageWorkspace'));
 const ToiletInspectionWorkspace = lazy(() => import('./pages/ToiletInspectionWorkspace'));
+const HandwrittenIntakeWorkspace = lazy(() => import('./pages/HandwrittenIntakeWorkspace'));
 
 const ServicesFallback = () => (
   <div className="section">
@@ -834,6 +835,8 @@ function AppRoot() {
                             <Route path="/report-damaged-bench" element={<PublicAssetDamageWorkspace />} />
                             <Route path="/toilet-inspections" element={<ToiletInspectionWorkspace />} />
                             <Route path="/public-toilet-inspections" element={<ToiletInspectionWorkspace />} />
+                            <Route path="/handwritten-intake" element={<HandwrittenIntakeWorkspace />} />
+                            <Route path="/counter-intake" element={<HandwrittenIntakeWorkspace />} />
 
                             <Route path="/admin/imports" element={
                               <ProtectedRoute requiredRole="admin">

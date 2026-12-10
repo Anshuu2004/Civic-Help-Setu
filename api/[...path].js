@@ -13,6 +13,7 @@ import recommendationFairnessAudit from "./_lib/handlers/recommendation-fairness
 import explainableServiceRanker from "./_lib/handlers/explainable-service-ranker.js";
 import civicSourceFreshnessPrediction from "./_lib/civic-source-freshness-prediction.js";
 import counterJourney from "./_lib/counter-journey.js";
+import handwrittenIntake from "./_lib/handlers/handwritten-intake.js";
 import importBatches from "./_lib/import-batches.js";
 import neighbourhoodResourceExchange from "./_lib/neighbourhood-resource-exchange.js";
 import roadHazards from "./_lib/road-hazards.js";
@@ -236,6 +237,7 @@ const baseHandlers = {
   "explainable-service-ranker": explainableServiceRanker,
   "civic-source-freshness-prediction": civicSourceFreshnessPrediction,
   "counter-journey": counterJourney,
+  "handwritten-intake": handwrittenIntake,
   "import-batches": importBatches,
   "neighbourhood-resource-exchange": neighbourhoodResourceExchange,
   "road-hazards": roadHazards,
@@ -685,6 +687,7 @@ export function createApiDispatcher({
       "recommendation-fairness-audit",
       "civic-source-freshness-prediction",
       "counter-journey",
+      "handwritten-intake",
       "import-batches",
       "neighbourhood-resource-exchange",
       "road-hazards",

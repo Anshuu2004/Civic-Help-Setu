@@ -97,6 +97,8 @@ export const ROUTE_PATTERNS = [
   '/lineage-explorer',
   '/counter-demand',
   '/counter-demand-forecasting',
+  '/handwritten-intake',
+  '/counter-intake',
   '/queue-staffing',
   '/surveys',
   '/survey-builder',
