@@ -633,6 +633,21 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Document transparency log (#2757): server API only (Clerk log roles, Admin SDK transactions).
+    // The log is public through /api/document-verification read endpoints, never through direct reads.
+    match /documentLogEntries/{entryId} {
+      allow read, write: if false;
+    }
+    match /documentLogCheckpoints/{checkpointId} {
+      allow read, write: if false;
+    }
+    match /documentLogMeta/{metaId} {
+      allow read, write: if false;
+    }
+    match /documentLogAudit/{eventId} {
+      allow read, write: if false;
+    }
+
     // Governed Agent Tool Registry (#1146): server-only audit & revocation records.
     match /agent_tool_registry_revocations/{revocationId} {
       allow read, write: if false;

@@ -30,6 +30,7 @@ firebase/
 | `users/{uid}/privacyAudit/{id}` | owner | owner | never | never | `action`, `category`, `createdAt` (server time) |
 | `privacyExports/{id}` | never | never | never | never | Temporary account-bound exports; Admin SDK only, `expiresAt` TTL |
 | `privacyExportAudit/{id}` | never | never | never | never | Metadata-only export audit; Admin SDK only |
+| `documentLogEntries/{seq}`, `documentLogCheckpoints/{index}`, `documentLogMeta/{id}`, `documentLogAudit/{id}` | never | never | never | never | Document transparency log (#2757); `/api/document-verification` with the Admin SDK only. Public reads go through the API. See [document-verification-workflow.md](document-verification-workflow.md) |
 | `services/{id}` | **public** | admin | admin | admin | `name` (1-200), `category`, optional `shortDescription`; at most 60 fields |
 | `notices/{id}` | public if `status == approved`, else admin | admin | admin | admin | `title`, `status` in `pending_review`, `approved`, `rejected`, `archived` |
 | `barrierInsights/{id}` | **public** | never | never | never | server only |

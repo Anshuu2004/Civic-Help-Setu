@@ -258,6 +258,8 @@ const LibraryResourceDirectoryWorkspace = lazy(() => import('./pages/LibraryReso
 const AnganwadiCalendarWorkspace = lazy(() => import('./pages/AnganwadiCalendarWorkspace'));
 const DocumentExpiryCalendarPage = lazy(() => import('./pages/DocumentExpiryCalendarPage'));
 const SchoolDefectRegisterWorkspace = lazy(() => import('./pages/SchoolDefectRegisterWorkspace'));
+const DocumentVerificationWorkspace = lazy(() => import('./pages/DocumentVerificationWorkspace'));
+const DocumentIssuerWorkspace = lazy(() => import('./pages/DocumentIssuerWorkspace'));
 
 const ServicesFallback = () => (
   <div className="section">
@@ -767,6 +769,10 @@ function AppRoot() {
                             <Route path="/anganwadi-services" element={<AnganwadiCalendarWorkspace />} />
                             <Route path="/school-defect-register" element={<SchoolDefectRegisterWorkspace />} />
                             <Route path="/school-infrastructure-register" element={<SchoolDefectRegisterWorkspace />} />
+                            <Route path="/document-verification" element={<DocumentVerificationWorkspace />} />
+                            <Route path="/verify-document" element={<DocumentVerificationWorkspace />} />
+                            <Route path="/document-verification/issuers" element={<DocumentIssuerWorkspace />} />
+                            <Route path="/document-issuer-dashboard" element={<DocumentIssuerWorkspace />} />
 
                             <Route path="/admin/imports" element={
                               <ProtectedRoute requiredRole="admin">

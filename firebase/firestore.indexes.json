@@ -9,6 +9,14 @@
       ]
     },
     {
+      "collectionGroup": "documentLogEntries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "issuerId", "order": "ASCENDING" },
+        { "fieldPath": "seq", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "agentWorkflowDeadLetters",
       "queryScope": "COLLECTION",
       "fields": [
