@@ -75,6 +75,8 @@ export const USER_DATA_STORES = [
   { key: 'civic_evidence_bundles_v1', category: 'drafts', exportAs: 'verifiableEvidenceBundles', empty: [] }, // verifiableEvidenceBundleStorage.js
   { key: 'civic_evidence_bundle_files_v1', category: 'drafts', exportAs: 'verifiableEvidenceBundleFiles', empty: {} }, // verifiableEvidenceBundleStorage.js
   { key: 'civic_evidence_bundle_audits_v1', category: 'drafts', exportAs: 'verifiableEvidenceBundleAudits', empty: [] }, // verifiableEvidenceBundleStorage.js
+  { key: 'civic_evidence_custody_ledgers_v1', category: 'drafts', exportAs: 'evidenceCustodyLedgers', empty: {} }, // evidenceCustodyLedgerExtension.js (#1425, #2766)
+  { key: 'civic_evidence_custody_deletions_v1', category: 'drafts', exportAs: 'evidenceCustodyDeletionRecords', empty: [] }, // evidenceCustodyLedgerExtension.js (#2766)
   { key: 'civic_glossary_suggestions', category: 'activity', exportAs: 'glossarySuggestions', empty: [] }, // civicGlossaryService.js
   { key: 'civic_life_event_journeys', category: 'drafts', exportAs: 'lifeEventJourneys', empty: {} }, // lifeEventNavigatorService.js
   { key: 'civicbridge_community_audits', category: 'activity', exportAs: null }, // communityAuditService.js

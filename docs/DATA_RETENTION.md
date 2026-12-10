@@ -75,6 +75,8 @@ Retention for all of these: until deleted by the person (no automatic expiry).
 | `civic_evidence_bundles_v1` | `verifiableEvidenceBundleStorage.js` | Append-only verifiable evidence bundle manifests with Merkle roots and hash chains | Drafts and in-progress work |
 | `civic_evidence_bundle_files_v1` | `verifiableEvidenceBundleStorage.js` | Local raw file payloads and byte representations for evidence items | Drafts and in-progress work |
 | `civic_evidence_bundle_audits_v1` | `verifiableEvidenceBundleStorage.js` | Verification audit history and cryptographic check logs | Drafts and in-progress work |
+| `civic_evidence_custody_ledgers_v1` | `evidenceCustodyLedgerExtension.js` | Hash-chained custody events per evidence bundle, including consent versions, review and appeal decisions, corrections and deletions (#2766). Pseudonymous actor ids and reasons only; personal data is refused | Drafts and in-progress work |
+| `civic_evidence_custody_deletions_v1` | `evidenceCustodyLedgerExtension.js` | Deletion records (tombstones) for deleted evidence bundles: bundle id, time, actor id, reason, counts and final custody hash (#2766) | Drafts and in-progress work |
 | `civic_grievance_drafts_v1` | `civicGrievanceDraftingService.js` | User-controlled formal civic grievance drafts and facts | Drafts and in-progress work |
 | `civic_life_event_journeys` | `lifeEventNavigatorService.js` | Saved life-event roadmap progress, hidden tasks and regional selections | Drafts and in-progress work |
 | `civicbridge_eligibility_assessments` | `assessmentStorage.js` | Answers and results of eligibility checks | Drafts and in-progress work |

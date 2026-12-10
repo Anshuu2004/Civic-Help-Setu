@@ -135,6 +135,11 @@ npx vitest run src/pages/SignalOutageReportWorkspace.test.jsx    # signal outage
 npx vitest run src/services/geospatialJurisdictionResolverService.test.js    # geospatial jurisdiction resolver tests (#2834)
 npx vitest run src/services/seniorDoorstepServiceRequestService.test.js # senior doorstep service request and visit verification tests (#2813)
 npx vitest run src/services/semanticDuplicateGrievanceService.test.js # cross-channel duplicate grievance detection tests (#2733)
+npx vitest run src/services/duplicateGrievanceWorkflow.test.js # duplicate grievance intake, review, appeal and retention workflow (#2753)
+npx vitest run src/services/duplicateGrievanceEvaluation.test.js # duplicate suggestion evaluation harness (#2753)
+npx vitest run api/_lib/duplicateGrievanceStore.test.js # duplicate grievance store contract and Firestore index coverage (#2753)
+npx vitest run tests/duplicate-grievances-api.test.js # /api/duplicate-grievances integration tests (#2753)
+npx vitest run src/pages/DuplicateGrievanceWorkspace.test.jsx # complaint and duplicate review page (#2753)
 npx vitest run src/services/mapChangeProposalService.test.js    # civic map change proposals, review and audit tests (#2823)
 npx vitest run src/services/floodDepthEstimationService.test.js    # flood-depth estimation from calibrated imagery tests (#2728)
 npx vitest run src/services/floodReportWorkflowService.test.js    # flood report validation, assessment, review, correction and views (#2748)
@@ -146,6 +151,8 @@ npx vitest run src/services/citizenDecisionExplanationService.test.js # decision
 npx vitest run src/services/caseClosureQualityAuditorService.test.js    # case closure quality auditor tests (#2833)
 npx vitest run src/services/formOcrCorrectionService.test.js # form OCR review and correction workflow tests (#2735)
 npx vitest run src/services/buildingAccessibilityWalkthroughService.test.js    # public-building accessibility audit tests (#2731)
+npx vitest run src/services/buildingAccessibilityAuditWorkflow.test.js api/_lib/buildingAccessibilityAuditStore.test.js tests/building-accessibility-audits-api.test.js    # public-building accessibility audit workflow, storage and API tests (#2751)
+npx vitest run src/pages/BuildingAccessibilityAuditWorkspace.test.jsx    # public-building accessibility audit page tests (#2751)
 npx vitest run src/services/wasteCollectionVerificationService.test.js    # waste overflow and missed-collection verification tests (#2719)
 npx vitest run src/services/accessibilityConformanceRunnerService.test.js    # accessibility conformance runner tests (#2836)
 npx vitest run src/services/modelRegistryService.test.js    # model registry, promotion gates and drift monitoring tests (#2825)
@@ -304,6 +311,18 @@ Architecture, collections, state machine, role matrix, deterministic ruleset,
 retention, migrations, rollback, environment, official data sources and the
 manual fallback are documented in
 [docs/offline-emergency-civic-card.md](docs/offline-emergency-civic-card.md).
+
+Evidence bundle custody governance (#2766) — consent versions and withdrawal,
+human review, overrides and appeals, corrections that keep originals, signatures
+and key rotation, auditable deletion, retention, recovery and paper fallback:
+```bash
+npx vitest run src/services/evidenceCustodyGovernance.test.js # one block per maintainer item (#2766)
+npx vitest run tests/evidence-custody-governance-api.test.js # API governance, signatures, concurrent requests (#2766)
+npx vitest run src/pages/VerifiableEvidenceBundleWorkspace.governance.test.jsx # workspace controls (#2766)
+```
+
+Rules, key governance, storage, deletion and the manual fallback runbook are in
+[docs/EVIDENCE_BUNDLE_CUSTODY_LEDGER.md](docs/EVIDENCE_BUNDLE_CUSTODY_LEDGER.md) section 6.
 
 ## Security checks
 Every PR runs a secret scan, a dependency audit and a lint for unsafe HTML/JS patterns. Locally:
