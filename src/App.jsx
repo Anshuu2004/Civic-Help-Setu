@@ -278,6 +278,7 @@ const LibraryResourceDirectoryWorkspace = lazy(() => import('./pages/LibraryReso
 const AnganwadiCalendarWorkspace = lazy(() => import('./pages/AnganwadiCalendarWorkspace'));
 const DocumentExpiryCalendarPage = lazy(() => import('./pages/DocumentExpiryCalendarPage'));
 const SchoolDefectRegisterWorkspace = lazy(() => import('./pages/SchoolDefectRegisterWorkspace'));
+const DuplicateGrievanceWorkspace = lazy(() => import('./pages/DuplicateGrievanceWorkspace'));
 const PublicAssetDamageWorkspace = lazy(() => import('./pages/PublicAssetDamageWorkspace'));
 const ToiletInspectionWorkspace = lazy(() => import('./pages/ToiletInspectionWorkspace'));
 
@@ -824,6 +825,8 @@ function AppRoot() {
                             <Route path="/anganwadi-services" element={<AnganwadiCalendarWorkspace />} />
                             <Route path="/school-defect-register" element={<SchoolDefectRegisterWorkspace />} />
                             <Route path="/school-infrastructure-register" element={<SchoolDefectRegisterWorkspace />} />
+                            <Route path="/duplicate-grievances" element={<DuplicateGrievanceWorkspace />} />
+                            <Route path="/complaint-duplicates" element={<DuplicateGrievanceWorkspace />} />
                             <Route path="/public-asset-damage" element={<PublicAssetDamageWorkspace />} />
                             <Route path="/report-damaged-bench" element={<PublicAssetDamageWorkspace />} />
                             <Route path="/toilet-inspections" element={<ToiletInspectionWorkspace />} />
