@@ -5,6 +5,10 @@
 > for map/list search, essential-facility fields, verification/source confidence,
 > anonymous moderated corrections, duplicate merging, closure reporting, and the
 > no-location-history privacy boundary.
+>
+> **Staff inspections (#2746):** the checklist, supervisor review and maintenance ticket
+> workflow for inspection staff is separate from this citizen-facing service; see
+> [Public toilet inspection workflow](../toilet-inspection-workflow.md).
 
 ## Overview
 Civic Help Setu provides a dedicated, production-grade **Public Toilet Availability, Accessibility, and Maintenance Status Service**. The service provides a searchable, verified municipal sanitation facility directory with operating hours, accessibility fixtures, sanitary amenities, cleaning event ledgers, maintenance work orders, bounded explainable intelligence, and moderated citizen feedback.

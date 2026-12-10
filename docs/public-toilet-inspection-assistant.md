@@ -1,7 +1,10 @@
 # Public toilet cleanliness and facility-condition inspection assistant (#2726)
 
-Status: core module only. `src/services/toiletInspectionService.js` is a pure, dependency-free library with
-tests. It is not wired into any page, route or store yet. Last verified: 2026-12-08.
+Status: core module. `src/services/toiletInspectionService.js` is a pure, dependency-free library with
+tests. Since #2746 its scoring, roles, validation, audit and offline-queue helpers are used by a
+checklist-only workflow with a page, an API and Firestore storage: see
+[toilet-inspection-workflow.md](toilet-inspection-workflow.md). The photo and vision parts of this module are
+still not wired. Last verified: 2026-12-09.
 
 ## What is and is not included
 
@@ -118,6 +121,8 @@ few facilities, then widen. Rollback is turning the flag off; the module holds n
 
 ## Remaining work before production
 
-Capture UI with on-device masking and person detection, an evaluated vision model, facility registry and
-persistence, authentication, ticketing integration, multilingual accessible UI, and legal and
-data-protection review.
+Done in #2746 ([toilet-inspection-workflow.md](toilet-inspection-workflow.md)): a checklist UI without
+photos, persistence, authentication, staff review, tickets with status tracking and in-app notifications.
+
+Still open: capture UI with on-device masking and person detection, an evaluated vision model, a real
+facility registry, translations, and legal and data-protection review.
