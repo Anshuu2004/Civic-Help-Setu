@@ -244,6 +244,7 @@ const OfficeServiceHoursWorkspace = lazy(() => import('./pages/OfficeServiceHour
 const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueObservatoryWorkspace'));
 const TransportLostAndFoundWorkspace = lazy(() => import('./pages/TransportLostAndFoundWorkspace'));
 const BusStopAccessibilityAuditWorkspace = lazy(() => import('./pages/BusStopAccessibilityAuditWorkspace'));
+const BuildingAccessibilityAuditWorkspace = lazy(() => import('./pages/BuildingAccessibilityAuditWorkspace'));
 const WasteCollectionReliabilityWorkspace = lazy(() => import('./pages/WasteCollectionReliabilityWorkspace'));
 const IllegalDumpingHotspotWorkspace = lazy(() => import('./pages/IllegalDumpingHotspotWorkspace'));
 const WaterMeterDisputeWorkspace = lazy(() => import('./pages/WaterMeterDisputeWorkspace'));
@@ -572,6 +573,8 @@ function AppRoot() {
                             <Route path="/lost-and-found" element={<TransportLostAndFoundWorkspace />} />
                             <Route path="/bus-stop-accessibility" element={<BusStopAccessibilityAuditWorkspace />} />
                             <Route path="/bus-stop-audit" element={<BusStopAccessibilityAuditWorkspace />} />
+                            <Route path="/building-accessibility-audits" element={<BuildingAccessibilityAuditWorkspace />} />
+                            <Route path="/public-building-accessibility-audit" element={<BuildingAccessibilityAuditWorkspace />} />
                             <Route path="/waste-collection-reliability" element={<WasteCollectionReliabilityWorkspace />} />
                             <Route path="/missed-pickup-tracker" element={<WasteCollectionReliabilityWorkspace />} />
                             <Route path="/illegal-dumping" element={<IllegalDumpingHotspotWorkspace />} />

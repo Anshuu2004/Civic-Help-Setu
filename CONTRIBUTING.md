@@ -151,6 +151,8 @@ npx vitest run src/services/citizenDecisionExplanationService.test.js # decision
 npx vitest run src/services/caseClosureQualityAuditorService.test.js    # case closure quality auditor tests (#2833)
 npx vitest run src/services/formOcrCorrectionService.test.js # form OCR review and correction workflow tests (#2735)
 npx vitest run src/services/buildingAccessibilityWalkthroughService.test.js    # public-building accessibility audit tests (#2731)
+npx vitest run src/services/buildingAccessibilityAuditWorkflow.test.js api/_lib/buildingAccessibilityAuditStore.test.js tests/building-accessibility-audits-api.test.js    # public-building accessibility audit workflow, storage and API tests (#2751)
+npx vitest run src/pages/BuildingAccessibilityAuditWorkspace.test.jsx    # public-building accessibility audit page tests (#2751)
 npx vitest run src/services/wasteCollectionVerificationService.test.js    # waste overflow and missed-collection verification tests (#2719)
 npx vitest run src/services/accessibilityConformanceRunnerService.test.js    # accessibility conformance runner tests (#2836)
 npx vitest run src/services/modelRegistryService.test.js    # model registry, promotion gates and drift monitoring tests (#2825)
