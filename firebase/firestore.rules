@@ -641,6 +641,27 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Eligibility policy workflow (#2754): server API only (Admin SDK transactions).
+    // Policies, versions, citizen requests, notifications and the hash-chained audit log.
+    match /eligibilityPolicyServices/{service} {
+      allow read, write: if false;
+    }
+    match /eligibilityPolicyVersions/{versionId} {
+      allow read, write: if false;
+    }
+    match /eligibilityPolicyCases/{caseId} {
+      allow read, write: if false;
+    }
+    match /eligibilityPolicyNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /eligibilityPolicyAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /eligibilityPolicyMeta/{docId} {
+      allow read, write: if false;
+    }
+
 
     // ---------- everything else ----------
     match /{document=**} {

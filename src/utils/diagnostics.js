@@ -55,6 +55,8 @@ export const ROUTE_PATTERNS = [
   '/services/:id',
   '/acronyms',
   '/eligibility',
+  '/eligibility/rules-check',
+  '/eligibility/policy-workspace',
   '/nearby',
   '/nearby-offices',
   '/crematorium-directory',

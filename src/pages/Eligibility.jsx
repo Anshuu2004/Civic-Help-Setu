@@ -231,6 +231,10 @@ const Eligibility = () => {
             <Link to="/eligibility/explanation-trail" style={{ color: 'var(--accent-main)', fontWeight: 600 }}>
               See which rules and answers informed your kept results
             </Link>
+            {' · '}
+            <Link to="/eligibility/rules-check" style={{ color: 'var(--accent-main)', fontWeight: 600 }}>
+              Check scheme conditions against their official sources
+            </Link>
           </span>
         </div>
 

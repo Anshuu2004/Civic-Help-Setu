@@ -580,9 +580,68 @@ function cleanReason(reason) {
   return r;
 }
 
+/** Upper bounds for `options.restore` (#2754). */
+export const RESTORE_LIMITS = Object.freeze({ maxVersions: 500, maxDecisions: 500 });
+
+const REGISTRY_STATUSES = Object.freeze(['draft', 'approved', 'withdrawn']);
+const DECISION_VALUES = Object.freeze(['approved', 'denied', 'more_information']);
+
+/**
+ * Load persisted state into an empty registry (#2754). Every rule set is validated
+ * again, so a stored record cannot bring in a rule the validator would refuse.
+ * Restoring records no audit events: the caller already holds the history.
+ */
+function restoreRegistryState(state, versions, decisions) {
+  const bad = (message) => new EligibilityPolicyError('bad_restore', message);
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw bad('restore must be an object');
+  const storedVersions = state.versions === undefined ? [] : state.versions;
+  const storedDecisions = state.decisions === undefined ? [] : state.decisions;
+  if (!Array.isArray(storedVersions) || storedVersions.length > RESTORE_LIMITS.maxVersions) throw bad('restore.versions must be a short array');
+  if (!Array.isArray(storedDecisions) || storedDecisions.length > RESTORE_LIMITS.maxDecisions) throw bad('restore.decisions must be a short array');
+  for (const entry of storedVersions) {
+    const v = validateRuleSet(entry && entry.ruleSet);
+    if (!v.ok) throw bad('a stored rule set failed validation');
+    if (!REGISTRY_STATUSES.includes(entry.status)) throw bad('a stored version has an unknown status');
+    if (typeof entry.publishedBy !== 'string' || !ID_RE.test(entry.publishedBy)) throw bad('a stored version has no author');
+    if (entry.approvedBy !== undefined && entry.approvedBy !== null && (typeof entry.approvedBy !== 'string' || !ID_RE.test(entry.approvedBy))) throw bad('a stored version has a bad approver');
+    if (versions.some((x) => x.ruleSet.service === v.value.service && x.ruleSet.version === v.value.version)) throw bad('a stored version is duplicated');
+    const restored = {
+      ruleSet: v.value,
+      status: entry.status,
+      publishedBy: entry.publishedBy,
+      approvedBy: entry.approvedBy || null,
+      rollbackOf: Number.isInteger(entry.rollbackOf) ? entry.rollbackOf : null,
+    };
+    if (typeof entry.approveReason === 'string') restored.approveReason = entry.approveReason;
+    versions.push(restored);
+  }
+  for (const d of storedDecisions) {
+    const ok = d && typeof d === 'object' && ID_RE.test(String(d.service)) && ID_RE.test(String(d.applicantRef)) &&
+      DECISION_VALUES.includes(d.decision) && ID_RE.test(String(d.decidedBy)) && typeof d.reason === 'string';
+    if (!ok) throw bad('a stored decision is invalid');
+    const appeal = d.appeal && typeof d.appeal === 'object' ? JSON.parse(JSON.stringify(d.appeal)) : null;
+    decisions.set(`${d.service}:${d.applicantRef}`, {
+      service: d.service,
+      applicantRef: d.applicantRef,
+      ruleVersion: d.ruleVersion,
+      decision: d.decision,
+      decidedBy: d.decidedBy,
+      reason: d.reason,
+      appeal,
+      at: d.at,
+    });
+  }
+}
+
 /**
  * In-memory policy registry with immutable history. Persistence is the caller's job.
  * Decisions are recorded without applicant values: only ids, outcome, version, outcome.
+ *
+ * options.restore (optional, #2754): { versions: [{ ruleSet, status, publishedBy,
+ * approvedBy?, rollbackOf?, approveReason? }], decisions: [{ service, applicantRef,
+ * ruleVersion, decision, decidedBy, reason, appeal?, at }] } rebuilds a registry from
+ * stored records, so a server can apply these lifecycle rules to persisted data. Without
+ * it the registry starts empty, as before.
  */
 export function createPolicyRegistry(options = {}) {
   const now = options.now || (() => Date.now());
@@ -590,6 +649,7 @@ export function createPolicyRegistry(options = {}) {
   const audit = [];
   const decisions = new Map();
   let seq = 0;
+  if (options.restore !== undefined) restoreRegistryState(options.restore, versions, decisions);
 
   function record(type, actor, extra = {}) {
     seq += 1;
