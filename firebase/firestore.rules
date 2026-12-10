@@ -712,6 +712,25 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Complaint triage workflow (#2752): server API only. Complaints, receipts,
+    // notifications and the audit chain are written in Admin SDK transactions after
+    // the Clerk session, role and area are checked; no client reads or writes them.
+    match /complaintTriageComplaints/{complaintId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageReceipts/{receiptId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageAuditEntries/{entryId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageAuditHeads/{jurisdictionId} {
+      allow read, write: if false;
+    }
+
     // Road-sign inspection workflow (#2750): server API only (Admin SDK transactions).
     match /roadSignInspectionReports/{reportId} {
       allow read, write: if false;

@@ -2,7 +2,7 @@
 
 Module: `src/services/multilingualComplaintTriageService.js`. Tests: `src/services/multilingualComplaintTriageService.test.js`.
 
-A pure, dependency-free core that suggests a category, queue and department for a complaint, keeps deterministic rules separate from the learned model, and sends anything uncertain, urgent, statutory, out of jurisdiction or in an unsupported language to a human queue. It has no storage, network access or UI and nothing imports it yet. The existing grievance routing services are not changed.
+A pure, dependency-free core that suggests a category, queue and department for a complaint, keeps deterministic rules separate from the learned model, and sends anything uncertain, urgent, statutory, out of jurisdiction or in an unsupported language to a human queue. It has no storage, network access or UI of its own. The complaint triage workflow (#2752, [complaint-triage-workflow.md](complaint-triage-workflow.md)) connects it to citizen submission, the `/api/complaint-triage` API, the existing grievance department routing and municipal grievance workflows, and a staff review page. The existing grievance routing services are not changed.
 
 ## Scope and honesty
 - The learned model is a small, trainable character n-gram Naive Bayes with temperature-scaling calibration. It is real code that can be trained on redacted labelled data, but no trained production model or real training data is included. It sits behind a `classify` hook, so a stronger model can replace it.
@@ -12,7 +12,7 @@ A pure, dependency-free core that suggests a category, queue and department for 
 
 ## Data flow
 ```
-complaint (API not built) -> redactText -> detectScript -> applyRules (emergency, statutory)
+complaint (/api/complaint-triage, #2752) -> redactText -> detectScript -> applyRules (emergency, statutory)
    -> model or classify() -> calibrated probabilities -> ward jurisdiction
    -> triageComplaint -> queue (human or department intake) + explanation + versions
    -> human decision (review queue) -> feedback store -> redacted retraining samples
@@ -26,6 +26,7 @@ complaint (API not built) -> redactText -> detectScript -> applyRules (emergency
 4. Unsupported or unrecognised scripts, unreadable text, or a model not trained on that script go to `human.language_review`.
 5. Confidence is calibrated. Below 0.5 goes to general human triage; below 0.85, or with a small margin to the runner-up, goes to `human.review_suggested`; only above that is the complaint placed in a department intake queue, still as a suggestion for the department to confirm.
 6. If the model throws or returns an invalid category, the complaint goes to human triage with `model_unavailable_rules_only`.
+   A `classify` function is used for the scripts listed in the optional `classifyScripts` option (#2752); without that option a `classify` function changes nothing about script support, so existing callers behave as before. The workflow passes the grievance department phrase rules as `classify` with `classifyScripts: ['latin']`, so text in other scripts still goes to `human.language_review`.
 7. Every result carries model family and version, rules version and schema version, plus the strongest supporting n-grams as an explanation.
 
 ## Privacy
@@ -33,7 +34,7 @@ complaint (API not built) -> redactText -> detectScript -> applyRules (emergency
 - The model holds n-gram counts only. N-grams seen fewer than `minFeatureCount` times are dropped so rare strings are not memorised. Redaction counts, not text, are recorded.
 - Triage results contain no raw text. The only text field is `trainingCandidate.redactedText`, marked usable only after a human label.
 - Audit events never store free text; personal-looking keys are dropped.
-- Names and addresses written in free text are not detected by these patterns. Production use needs a stronger redaction step and a retention schedule; this is a known limit.
+- Names and addresses written in free text are not detected by these patterns. The workflow in #2752 adds name, address, PAN, passport and vehicle-number rules (`src/services/complaintTriagePrivacy.js`), a final check with the routing service's PII guard, and a retention schedule; see [complaint-triage-workflow.md](complaint-triage-workflow.md). Those rules are patterns too and have known gaps.
 
 ## Feedback loop and drift
 `createFeedbackStore` accepts corrections only from human triage officers or supervisors, stores redacted text with labels, reports the override rate, and returns training samples for a retrain. `driftReport` compares a recent window with a baseline using the population stability index on category and script mix, mean confidence shift and override rate, and refuses to give a verdict on small windows.
@@ -58,13 +59,13 @@ The shared review queue accepts only human decisions with a written reason and s
 Model unavailable or invalid: human triage with a flag. Script not covered: language queue. Missing ward: jurisdiction queue.
 
 ## Accessibility
-The module returns stable reason codes for a UI to show in plain language and in the complainant's language. No UI or translated text is included.
+The module returns stable reason codes for a UI to show in plain language and in the complainant's language. The #2752 workspace shows them in English, Hindi, Bengali and Tamil (`src/data/complaintTriageStrings.js`, not yet reviewed by native speakers).
 
 ## Limits
 Character n-gram Naive Bayes is simple and works best with enough labelled text per language; it cannot handle code-mixed or transliterated text well (Hindi written in Latin letters is read as English-script text). Language is identified by script only.
 
 ## Rollout and rollback
-Additive and unused. Run in shadow against the current grievance routing, compare queues, calibrate on real redacted validation data, then enable behind a flag with human review of all suggestions. Rollback is turning the flag off; no migration exists.
+Additive. Since #2752 the complaint triage workflow uses it, with a person reviewing every suggestion. Before enabling a trained model: run in shadow against the current grievance routing, compare queues, calibrate on real redacted validation data, then enable behind a flag with human review of all suggestions. Rollback is turning the flag off; no migration exists.
 
 ## Not covered here
-A trained production model and real multilingual dataset, Hindi and other-language evaluation on real data, native-speaker review of keywords, language identification inside shared scripts, stronger personal-data redaction, upload and storage, notification, translated UI, accessibility testing and legal review.
+A trained production model and real multilingual dataset, Hindi and other-language evaluation on real data, native-speaker review of keywords and translations, language identification inside shared scripts, accessibility testing with assistive-technology users and legal review. Storage, notifications, the translated UI and stronger redaction are added by #2752 ([complaint-triage-workflow.md](complaint-triage-workflow.md)).

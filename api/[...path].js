@@ -33,6 +33,7 @@ import bottleneckFeedback from "./_lib/handlers/bottleneck-feedback.js";
 import accessibilityAccommodation from "./_lib/handlers/accessibility-accommodation.js";
 import birthDeathCorrection from "./_lib/handlers/birth-death-correction.js";
 import grievanceDepartmentRouting from "./_lib/handlers/grievance-department-routing.js";
+import complaintTriage from "./_lib/handlers/complaint-triage.js";
 import addressChange from "./_lib/handlers/address-change-corrections.js";
 import agentWorkflows from "./_lib/handlers/agent-workflows.js";
 import anganwadiCalendar from "./_lib/handlers/anganwadi-calendar.js";
@@ -225,6 +226,7 @@ const baseHandlers = {
   "content-change-summary": contentChangeSummary,
   "privacy-safe-service-feedback": privacySafeServiceFeedback,
   "grievance-department-routing": grievanceDepartmentRouting,
+  "complaint-triage": complaintTriage,
   "fair-scheduler": fairScheduler,
   "partner-ingestion": partnerIngestion,
   "abuse-control-plane": abuseControlPlane,
@@ -643,6 +645,7 @@ export function createApiDispatcher({
       "agent-memory-scope",
       "agent-approval-inbox",
       "grievance-department-routing",
+      "complaint-triage",
       "grievance-completeness-coach",
       "civic-issue-category-guide",
       "accessibility-barrier-sla",

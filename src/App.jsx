@@ -279,6 +279,7 @@ const LibraryResourceDirectoryWorkspace = lazy(() => import('./pages/LibraryReso
 const AnganwadiCalendarWorkspace = lazy(() => import('./pages/AnganwadiCalendarWorkspace'));
 const DocumentExpiryCalendarPage = lazy(() => import('./pages/DocumentExpiryCalendarPage'));
 const SchoolDefectRegisterWorkspace = lazy(() => import('./pages/SchoolDefectRegisterWorkspace'));
+const ComplaintTriageWorkspace = lazy(() => import('./pages/ComplaintTriageWorkspace'));
 const DocumentVerificationWorkspace = lazy(() => import('./pages/DocumentVerificationWorkspace'));
 const DocumentIssuerWorkspace = lazy(() => import('./pages/DocumentIssuerWorkspace'));
 const DuplicateGrievanceWorkspace = lazy(() => import('./pages/DuplicateGrievanceWorkspace'));
@@ -885,6 +886,9 @@ function AppRoot() {
                             <Route path="/nfsa-ration-workspace" element={<NfsaRationWorkspace />} />
                             <Route path="/ration-entitlement-dispute" element={<NfsaRationWorkspace />} />
                             <Route path="/food-commission-grievance" element={<NfsaRationWorkspace />} />
+
+                            <Route path="/complaint-triage" element={<ComplaintTriageWorkspace />} />
+                            <Route path="/report-complaint" element={<ComplaintTriageWorkspace />} />
 
                             <Route path="*" element={<NotFound />} />
                           </Routes>
