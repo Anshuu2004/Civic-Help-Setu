@@ -85,9 +85,10 @@ Two bugs found on the way are fixed in the same change:
 - `detectForbiddenPII()` rejected about 3% of valid custody events: a SHA-256 hex digest contains a
   10-digit run that matches the phone pattern (measured 0.0299 over 20,000 random digests). 64-character
   hex digests are now masked before the personal-data patterns run. Real phone numbers are still caught.
-- The API's single-flight shared a promise keyed only by `bundleId`, and only the first caller's
-  response object was written: a second identical request that arrived at the same time never got a
-  reply, and a different body for the same bundle could get the first body's result. The key is now
+- The API's single-flight shared a promise keyed by `bundleId` and manifest seal, and only the first
+  caller's response object was written: a second identical request that arrived at the same time never
+  got a reply, and a request with the same manifest but different files or custody ledger could get the
+  first request's result. The key is now
   the bundle id plus the SHA-256 of the whole request body, and each caller writes its own response.
 
 ### 6.2 Consent lifecycle
