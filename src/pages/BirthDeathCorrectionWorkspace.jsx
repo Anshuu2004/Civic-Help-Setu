@@ -106,6 +106,11 @@ export default function BirthDeathCorrectionWorkspace() {
           Classify your correction request, identify the competent registrar, review verified affidavit/fee sources,
           organize your event chronology, and generate a printable application packet.
         </p>
+        <p className="mt-2 text-sm">
+          <a className="font-semibold text-indigo-700 underline" href="/form-ocr-review?form=civil-record-correction">
+            Already filled in a correction request? Check the details read from it, correct them and build the case from them.
+          </a>
+        </p>
       </header>
 
       <div role="note" className="mb-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">

@@ -633,6 +633,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Government-form OCR review (#2755): server API only (Clerk roles, Admin SDK transactions).
+    // Submissions hold sealed (AES-256-GCM) values and expire through the `expiresAt` TTL.
+    match /formOcrSubmissions/{submissionId} {
+      allow read, write: if false;
+    }
+    match /formOcrReviewAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /formOcrReviewMeta/{metaId} {
+      allow read, write: if false;
+    }
+
     // Governed Agent Tool Registry (#1146): server-only audit & revocation records.
     match /agent_tool_registry_revocations/{revocationId} {
       allow read, write: if false;

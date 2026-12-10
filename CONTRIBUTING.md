@@ -228,6 +228,21 @@ retention, migrations, rollback, environment, official data sources and the
 manual fallback are documented in
 [docs/offline-emergency-civic-card.md](docs/offline-emergency-civic-card.md).
 
+Government-form OCR review (#2755) — citizen review of structured OCR results
+or manual entry, encrypted time-limited submissions, hand-off to the matching
+service, staff queue, receipts, audit and retention (no OCR engine, no upload):
+```bash
+npx vitest run src/services/formOcrCorrectionService.test.js   # review core from #2888 (unchanged behaviour)
+npx vitest run src/services/formOcrReviewWorkflow.test.js      # replay, hand-off, roles, jurisdiction, statuses, retention, audit
+npx vitest run src/services/formOcrReviewSession.test.js       # OCR file parsing, body building, prefill, strings, API client
+npx vitest run api/_lib/formOcrReviewStore.test.js             # memory and Firestore store contract, TTL field, indexes
+npx vitest run tests/form-ocr-review-api.test.js               # API auth, fail-closed secret, encryption at rest, CSRF, limits
+npx vitest run src/pages/FormOcrReviewWorkspace.test.jsx       # review page, fallback, staff, receipts, languages, accessibility
+```
+
+Data flow, roles, storage, encryption, retention, setup and limits are documented in
+[docs/form-ocr-review-workflow.md](docs/form-ocr-review-workflow.md).
+
 ## Security checks
 Every PR runs a secret scan, a dependency audit and a lint for unsafe HTML/JS patterns. Locally:
 ```bash

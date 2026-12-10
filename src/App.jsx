@@ -235,6 +235,7 @@ const VoterRollAssistantWorkspace = lazy(() => import('./pages/VoterRollAssistan
 const BirthDeathCorrectionWorkspace = lazy(() => import('./pages/BirthDeathCorrectionWorkspace'));
 const PensionLifeCertificateWorkspace = lazy(() => import('./pages/PensionLifeCertificateWorkspace'));
 const CertificateReadinessWorkspace = lazy(() => import('./pages/CertificateReadinessWorkspace'));
+const FormOcrReviewWorkspace = lazy(() => import('./pages/FormOcrReviewWorkspace'));
 const UdidJourneyNavigatorWorkspace = lazy(() => import('./pages/UdidJourneyNavigatorWorkspace'));
 const ScholarshipDelayTrackerWorkspace = lazy(() => import('./pages/ScholarshipDelayTrackerWorkspace'));
 const RetentionVerificationPage = lazy(() => import('./pages/RetentionVerificationPage'));
@@ -550,6 +551,8 @@ function AppRoot() {
                             <Route path="/jeevan-pramaan" element={<PensionLifeCertificateWorkspace />} />
                             <Route path="/certificate-readiness" element={<CertificateReadinessWorkspace />} />
                             <Route path="/readiness-checker" element={<CertificateReadinessWorkspace />} />
+                            <Route path="/form-ocr-review" element={<FormOcrReviewWorkspace />} />
+                            <Route path="/government-form-review" element={<FormOcrReviewWorkspace />} />
                             <Route path="/udid-journey-navigator" element={<UdidJourneyNavigatorWorkspace />} />
                             <Route path="/disability-certificate" element={<UdidJourneyNavigatorWorkspace />} />
                             <Route path="/scholarship-delay-tracker" element={<ScholarshipDelayTrackerWorkspace />} />

@@ -172,6 +172,8 @@ export const ROUTE_PATTERNS = [
   '/tenants',
   '/tenants/:tenantId',
   '/tenant-workspace',
+  '/form-ocr-review',
+  '/government-form-review',
 ];
 
 export const UNKNOWN_ROUTE = '/[other]';

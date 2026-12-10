@@ -4,6 +4,8 @@ Module: `src/services/formOcrCorrectionService.js`. Tests: `src/services/formOcr
 
 A pure, dependency-free core that sits AFTER an OCR or layout engine. It never receives an image or a document. It takes the engine's extracted text and a confidence per field and turns it into a form that a person reviews and corrects. It adds no UI and no storage, and no existing code is changed. The OCR engine, image preprocessing (OpenCV or other), the upload endpoint and the review screen are not part of this change (see "Not done").
 
+**Now wired (#2755).** The government-form review workflow uses this core unchanged in behaviour: the review page runs a session in the browser, the server replays each submission through `createManualSession` before storing it, and corrected values go to the matching existing service. See [form-ocr-review-workflow.md](form-ocr-review-workflow.md). There is still no OCR engine, image preprocessing or document upload: OCR results arrive as structured text. #2755 added two optional `announce` catalog keys, `value` (default `Value`) and `empty` (default `empty`), so the whole sentence can be translated; the default English text is unchanged.
+
 ## Principles
 
 - Every value can be corrected. Every OCR value shows a confidence band (`high`, `medium`, `low`, with per-script thresholds). A person confirms or corrects each field before submit. `confirmHighConfidence` bulk-confirms only high-confidence fields that have no format issue. Medium and low are never bulk-confirmed.
@@ -45,7 +47,7 @@ Validation rules are fixed code and are versioned through `SERVICE_VERSION` and 
 
 ## Accessibility
 
-`announce(key, catalog)` returns a text sentence per field ("Full name. Read from your document, high confidence. Value: ..."), with a replaceable message catalog for other languages. Identity numbers are masked in it. A UI built on this must not use colour alone to show confidence, must expose the sentence to screen readers, must allow keyboard-only correction, and must work on small screens. Those UI parts are not implemented here.
+`announce(key, catalog)` returns a text sentence per field ("Full name. Read from your document, high confidence. Value: ..."), with a replaceable message catalog for other languages. Identity numbers are masked in it. A UI built on this must not use colour alone to show confidence, must expose the sentence to screen readers, must allow keyboard-only correction, and must work on small screens. Those UI parts are not implemented in this module; the review page of #2755 (`src/pages/FormOcrReviewWorkspace.jsx`) implements them.
 
 ## Failure and fallback
 
