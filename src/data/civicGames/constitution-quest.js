@@ -1,0 +1,120 @@
+// Constitution Quest (#2984). Article numbers and their plain meaning come from the published text of the
+// Constitution of India. The game never says whether a right was violated in any real case.
+export default {
+  slug: 'constitution-quest',
+  issue: 2984,
+  title: 'Constitution Quest: Fundamental Rights scenario game',
+  summary:
+    'Seven short rounds on equality, freedoms, protection against exploitation, religious freedom, cultural and educational rights and constitutional remedies. You find which articles may be relevant and where their limits are. The game never gives a legal verdict.',
+  jurisdiction: 'India (Constitution of India). State laws can add to what is described.',
+  fictional: 'Imran, Neha, Farida, Joseph and the offices in these cases are invented, and nothing here is advice for a real case. A lawyer or your District Legal Services Authority can advise on yours.',
+  sources: [
+    { label: 'Constitution of India: official text, Legislative Department', url: 'https://legislative.gov.in/constitution-of-india/', checkedOn: '2026-12-10' },
+    { label: 'India Code: central Acts and their current text', url: 'https://www.indiacode.nic.in/', checkedOn: '2026-12-10' },
+    { label: 'National Legal Services Authority: free legal aid', url: 'https://nalsa.gov.in/', checkedOn: '2026-12-10' },
+  ],
+  rounds: [
+    {
+      type: 'match',
+      prompt: 'Match each article to what it is about.',
+      scenario: 'Level 1: the map of rights.',
+      bins: [
+        { id: 'equality', label: 'Equality' },
+        { id: 'freedom', label: 'Freedoms and liberty' },
+        { id: 'exploit', label: 'Protection against exploitation' },
+        { id: 'remedy', label: 'Going to court to enforce rights' },
+      ],
+      items: [
+        { id: 'a14', text: 'Article 14', bin: 'equality', explain: 'Equality before the law and equal protection of the laws.' },
+        { id: 'a19', text: 'Article 19', bin: 'freedom', explain: 'Freedoms such as speech, assembly, association, movement, residence and a profession, each with reasonable restrictions allowed by law.' },
+        { id: 'a23', text: 'Article 23', bin: 'exploit', explain: 'It forbids trafficking in human beings and forced labour.' },
+        { id: 'a32', text: 'Article 32', bin: 'remedy', explain: 'The right to go to the Supreme Court to enforce Fundamental Rights.' },
+        { id: 'a21', text: 'Article 21', bin: 'freedom', explain: 'No deprivation of life or personal liberty except by procedure established by law.' },
+      ],
+      why: 'Knowing which family an article belongs to helps you ask a better question, which is more useful than memorising numbers.',
+    },
+    {
+      type: 'match',
+      prompt: 'Sort each item by what kind of entitlement it is.',
+      scenario: 'Level 2: rights, principles and laws are different things.',
+      bins: [
+        { id: 'fundamental', label: 'Fundamental Right' },
+        { id: 'directive', label: 'Directive Principle (guides the State)' },
+        { id: 'statute', label: 'Right under an Act' },
+      ],
+      items: [
+        { id: 'a21', text: 'The right to life and personal liberty (Article 21)', bin: 'fundamental', explain: 'It is in the Fundamental Rights part and can be enforced in court.' },
+        { id: 'a39a', text: 'Equal justice and free legal aid (Article 39A)', bin: 'directive', explain: 'Directive Principles guide the State and are not directly enforceable. The legal aid system itself rests on an Act.' },
+        { id: 'rte', text: 'The Right of Children to Free and Compulsory Education Act, 2009', bin: 'statute', explain: 'It is an Act of Parliament that sets out entitlements and duties.' },
+        { id: 'a25', text: 'Freedom of conscience and religion (Article 25)', bin: 'fundamental', explain: 'It is a Fundamental Right, subject to public order, morality, health and other provisions.' },
+        { id: 'lsa', text: 'Free legal services under the Legal Services Authorities Act, 1987', bin: 'statute', explain: 'The entitlement comes from an Act, and eligibility is decided by the legal services authority.' },
+      ],
+      why: 'Which kind of entitlement it is decides where you can enforce it. A Directive Principle is a goal for the State, not a ticket to a court.',
+    },
+    {
+      type: 'choose',
+      prompt: 'Neha joins a peaceful meeting in a town. The district office has issued an order limiting gatherings at that place for a week. What is the most accurate thing to say?',
+      scenario: 'Level 3: freedoms have limits.',
+      options: [
+        { id: 'limits', text: 'Article 19 protects peaceful assembly, but the Constitution allows reasonable restrictions by law, so whether this order is valid depends on the facts and the law behind it.', explain: 'Right. Neither "free" nor "forbidden" is an answer: the question is whether the restriction is reasonable and lawful, which a lawyer or court examines.' },
+        { id: 'absolute', text: 'Fundamental Rights have no limits, so the order is invalid.', explain: 'Most Fundamental Rights come with permitted restrictions written in the Constitution.' },
+        { id: 'none', text: 'There is no right to meet, so the order is fine.', explain: 'Article 19(1)(b) protects assembling peaceably and without arms.' },
+        { id: 'verdict', text: 'This game can say whether the order is lawful.', explain: 'No game can. The answer needs the order, the law it relies on and the facts.' },
+      ],
+      answer: 'limits',
+      why: 'Rights and their restrictions go together, and who decides is a court, not a quiz.',
+    },
+    {
+      type: 'choose',
+      prompt: 'Joseph\'s cousin says he works long hours, is not paid and is not allowed to leave the farm. Which article could be relevant?',
+      scenario: 'Level 4: protection against exploitation.',
+      options: [
+        { id: 'a23', text: 'Article 23, which forbids forced labour and trafficking. An Act and a local authority handle the process.', explain: 'Right. Article 23 may be relevant. The next step is to tell a district authority or legal aid, and not to confront the employer.' },
+        { id: 'a25', text: 'Article 25, freedom of religion.', explain: 'Nothing in the case concerns religion.' },
+        { id: 'a30', text: 'Article 30, minority educational institutions.', explain: 'It concerns minority education, not work.' },
+        { id: 'none', text: 'No article. Pay disputes are only a private matter.', explain: 'Being unpaid and not free to leave raises a more serious question than a pay dispute.' },
+      ],
+      answer: 'a23',
+      why: 'The right article points to the right office. The safe move is to tell an authority or legal aid, not to confront anyone.',
+    },
+    {
+      type: 'choose',
+      prompt: 'A trust runs a school that is open to everyone, and it says it has a minority character. A local official says Article 30 means no rule applies to it. What is the careful reading?',
+      scenario: 'Level 5: cultural and educational rights.',
+      options: [
+        { id: 'regulation', text: 'Article 30 protects the right of minorities to set up and run educational institutions of their choice, but this does not exempt an institution from every regulation, and who counts as a minority is decided by law and courts.', explain: 'Right. There is protection and there are also limits, and both depend on details.' },
+        { id: 'all', text: 'Article 30 exempts such schools from all laws.', explain: 'Courts have not read it that way.' },
+        { id: 'none', text: 'Article 30 gives such schools nothing.', explain: 'It does protect the right to establish and administer them.' },
+        { id: 'who', text: 'Anyone who says they are a minority automatically qualifies.', explain: 'The law and courts decide minority status, not a statement.' },
+      ],
+      answer: 'regulation',
+      why: 'Absolute readings ("exempt from all" or "gives nothing") are nearly always wrong. Look for the protection and its limits.',
+    },
+    {
+      type: 'order',
+      prompt: 'Farida thinks an office treated her unfairly. Put these sensible steps in order.',
+      scenario: 'Level 6: what to do first.',
+      steps: [
+        { id: 'notes', text: 'Write down what happened, with dates and the names of any papers' },
+        { id: 'ask', text: 'Ask the office for the reason or rule behind its decision, in writing' },
+        { id: 'aid', text: 'Talk to a lawyer or the District Legal Services Authority about which article or Act may apply' },
+        { id: 'court', text: 'If advised, consider the court route (a High Court under Article 226 or the Supreme Court under Article 32)' },
+      ],
+      orderNote: 'The exact order can differ, and in an urgent case you may need legal advice first. Courts often expect other remedies to be tried first.',
+      why: 'Facts first, then the reason, then advice, then court. You do not need to know the article number to start.',
+    },
+    {
+      type: 'choose',
+      prompt: 'After this game, Imran feels sure that his rights were violated. What should he do with that feeling?',
+      scenario: 'Level 7: no automatic verdicts.',
+      options: [
+        { id: 'advice', text: 'Take his documents and notes to a lawyer or legal aid officer, who can look at the facts and the current law.', explain: 'Right. A game can help you ask questions. Only a person who reads your papers can say more.' },
+        { id: 'post', text: 'Post accusations about named people online.', explain: 'That can cause harm and trouble for him, and it does not move the case forward.' },
+        { id: 'confront', text: 'Confront the people involved.', explain: 'This can escalate a situation. Use the proper routes.' },
+        { id: 'nothing', text: 'Conclude that nothing can be done.', explain: 'Free legal aid and grievance routes exist. Ask first.' },
+      ],
+      answer: 'advice',
+      why: 'The game ends where real advice begins.',
+    },
+  ],
+};

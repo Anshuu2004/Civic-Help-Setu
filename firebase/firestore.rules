@@ -645,6 +645,22 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /documentLogAudit/{eventId} {
+    // Duplicate grievance workflow (#2753): server API only. Complaints, candidate pairs,
+    // notifications and the audit chain are written in Admin SDK transactions after the
+    // API has checked the Clerk role and ward jurisdiction.
+    match /duplicateGrievanceComplaints/{complaintId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievancePairs/{pairId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievanceNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievanceAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievanceMeta/{metaId} {
       allow read, write: if false;
     }
 
@@ -662,6 +678,29 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /toiletInspectionMeta/{metaId} {
+      allow read, write: if false;
+    }
+
+    // Handwritten counter intake (#2756): server API only. Records hold applicant details typed
+    // from paper forms; the audit chain and its head are value-free. Admin SDK transactions only.
+    match /handwrittenIntakeRecords/{intakeId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeMeta/{docId} {
+    // Public-building accessibility audits (#2751): server API only (Clerk staff roles, Admin SDK transactions).
+    match /buildingAccessibilityAudits/{auditId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditLog/{entryId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditMeta/{metaId} {
       allow read, write: if false;
     }
 

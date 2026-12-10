@@ -161,6 +161,22 @@ test('toilet inspection records are server-only (#2746)', async () => {
   }
 });
 
+test('building accessibility audit records are server-only (#2751)', async () => {
+  for (const collectionName of [
+    'buildingAccessibilityAudits',
+    'buildingAccessibilityAuditNotifications',
+    'buildingAccessibilityAuditLog',
+    'buildingAccessibilityAuditMeta',
+  ]) {
+    const path = `${collectionName}/record-1`;
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+    await assertFails(getDoc(doc(signedOut(), path)));
+  }
+});
+
 test('users/{uid}/{collection}: listing is limited to your own records', async () => {
   await seed('users/alice/saved/a', record({ updatedAt: Timestamp.now() }));
   await seed('users/bob/saved/b', record({ updatedAt: Timestamp.now() }));
@@ -360,6 +376,16 @@ test('bottleneckFeedback: only server API may access shared intake and audits', 
   }
 });
 
+test('handwritten counter intake (#2756): records, audit chain and head are server-only', async () => {
+  for (const path of ['handwrittenIntakeRecords/hci-1', 'handwrittenIntakeAudit/000000000001', 'handwrittenIntakeMeta/auditHead']) {
+    for (const ctx of [citizen('alice'), admin(), anonymous('anon1'), signedOut()]) {
+      await assertFails(getDoc(doc(ctx, path)));
+      await assertFails(setDoc(doc(ctx, path), { status: 'received' }));
+      await assertFails(deleteDoc(doc(ctx, path)));
+    }
+  }
+});
+
 test('communityAudits: public to read, filed by accounts, resolved by admins, one vote per account', async () => {
   const audit = (uid, extra = {}) => ({
     reporterId: uid, serviceId: 'driving-license', category: 'FEE_CHANGE', title: 'Fee is now 300', status: 'PENDING_CORROBORATION', createdAt: serverTimestamp(), ...extra,
@@ -427,6 +453,24 @@ test('sourceConflicts and reviewOverrides: admin only', async () => {
       await assertFails(getDoc(doc(ctx, path)));
       await assertFails(setDoc(doc(ctx, path), { status: 'resolved' }));
       await assertFails(deleteDoc(doc(ctx, path)));
+    }
+  }
+});
+
+test('duplicate grievance records are server-only (#2753)', async () => {
+  const collections = [
+    'duplicateGrievanceComplaints',
+    'duplicateGrievancePairs',
+    'duplicateGrievanceNotifications',
+    'duplicateGrievanceAudit',
+    'duplicateGrievanceMeta',
+  ];
+  for (const name of collections) {
+    for (const ctx of [admin(), citizen(), anonymous(), signedOut()]) {
+      await assertFails(getDoc(doc(ctx, `${name}/x1`)));
+      await assertFails(getDocs(collection(ctx, name)));
+      await assertFails(setDoc(doc(ctx, `${name}/x1`), { status: 'pending' }));
+      await assertFails(deleteDoc(doc(ctx, `${name}/x1`)));
     }
   }
 });

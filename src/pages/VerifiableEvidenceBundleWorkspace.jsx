@@ -33,7 +33,6 @@ import {
   createNewBundle,
   listBundles,
   getBundle,
-  deleteExistingBundle,
   addEvidenceEntry,
   verifyExistingBundle,
   exportBundleAsMarkdownDossier,
@@ -46,7 +45,16 @@ import {
   applySelectiveRedaction,
   exportBundleWithCustody,
   importBundleWithCustodyVerification,
+  deleteBundleWithCustodyRecord,
+  verifyCustodyGovernance,
 } from '../services/evidenceCustodyLedgerExtension.js';
+import CustodyGovernancePanel from '../components/evidenceBundle/CustodyGovernancePanel.jsx';
+
+const REVIEW_BADGE_LABELS = {
+  APPROVED: 'Reviewed: approved',
+  REJECTED: 'Reviewed: rejected',
+  CORRECTION_REQUESTED: 'Reviewed: correction requested',
+};
 
 export default function VerifiableEvidenceBundleWorkspace() {
   let user;
@@ -79,6 +87,7 @@ export default function VerifiableEvidenceBundleWorkspace() {
   const [custodyLedger, setCustodyLedger] = useState([]);
   const [custodyVerification, setCustodyVerification] = useState(null);
   const [redactingEntryId, setRedactingEntryId] = useState(null);
+  const [actionError, setActionError] = useState('');
 
   // Modals & Panels
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -131,6 +140,16 @@ export default function VerifiableEvidenceBundleWorkspace() {
     return getBundle(selectedBundleId, userId) || bundles.find((b) => b.bundleId === selectedBundleId) || null;
   }, [selectedBundleId, userId, bundles]);
 
+  // Review status and corrections per entry (#2766), replayed from the custody ledger
+  const governanceSummary = useMemo(() => {
+    if (!activeBundle) return null;
+    try {
+      return verifyCustodyGovernance(activeBundle, custodyLedger);
+    } catch {
+      return null;
+    }
+  }, [activeBundle, custodyLedger]);
+
   // Run integrity verification on active bundle
   const runVerification = useCallback(async (bundleIdToVerify) => {
     const targetId = bundleIdToVerify || selectedBundleId;
@@ -163,8 +182,14 @@ export default function VerifiableEvidenceBundleWorkspace() {
     let isMounted = true;
     if (selectedBundleId) {
       verifyExistingBundle(selectedBundleId, userId)
-        .then((rep) => {
-          if (isMounted) setVerificationReport(rep);
+        .then(async (rep) => {
+          if (!isMounted) return;
+          setVerificationReport(rep);
+          const ledger = getCustodyLedger(selectedBundleId);
+          const custVer = await verifyCustodyLedger(getBundle(selectedBundleId, userId), ledger);
+          if (!isMounted) return;
+          setCustodyLedger(ledger);
+          setCustodyVerification(custVer);
         })
         .catch(() => {});
     }
@@ -292,14 +317,30 @@ export default function VerifiableEvidenceBundleWorkspace() {
   };
 
   // Handle Delete Bundle
-  const handleDeleteBundle = (bundleId) => {
+  // Deletes the bundle, its files, audits and custody ledger, and keeps a deletion record (#2766)
+  const handleDeleteBundle = async (bundleId) => {
     if (!window.confirm('Are you sure you want to delete this evidence bundle and all local files?')) {
       return;
     }
 
-    deleteExistingBundle(bundleId, userId);
+    try {
+      await deleteBundleWithCustodyRecord({ bundleId, actorId: userId });
+      setActionError('');
+      setCustodyLedger([]);
+      setCustodyVerification(null);
+      if (bundleId === selectedBundleId) setSelectedBundleId(listBundles(userId)[0]?.bundleId || null);
+      refreshBundles();
+      setAnnouncement('Evidence bundle deleted. A deletion record with its final custody hash was kept.');
+    } catch (err) {
+      setActionError(err.message || 'The bundle could not be deleted.');
+      setAnnouncement('Evidence bundle was not deleted.');
+    }
+  };
+
+  const handleGovernanceChange = async (text) => {
     refreshBundles();
-    setAnnouncement('Evidence bundle deleted.');
+    if (selectedBundleId) await runVerification(selectedBundleId);
+    if (text) setAnnouncement(text);
   };
 
   // Handle Export JSON (with Chain-of-Custody Ledger)
@@ -342,7 +383,9 @@ export default function VerifiableEvidenceBundleWorkspace() {
     }
 
     try {
-      const res = await importBundleWithCustodyVerification(importJsonText.trim(), userId);
+      const res = await importBundleWithCustodyVerification(importJsonText.trim(), userId, null, {
+        rejectLedgerConflicts: true,
+      });
       if (res.success && res.bundle) {
         setImportJsonText('');
         setShowImportModal(false);
@@ -350,6 +393,12 @@ export default function VerifiableEvidenceBundleWorkspace() {
         refreshBundles();
         setSelectedBundleId(res.bundle.bundleId);
         setAnnouncement('Bundle archive and custody ledger imported and verified successfully.');
+      } else if (res.reason === 'LEDGER_CONFLICT') {
+        setImportError(
+          res.ledgerComparison?.relation === 'FORKED'
+            ? 'Not imported: this archive and this device disagree about earlier custody events. Keep both copies and ask a reviewer.'
+            : 'Not imported: this device already has newer custody events for this bundle. Export from this device instead.'
+        );
       } else {
         const custErrors = res.custodyVerification?.errors || [];
         const allErrors = [...(res.verification?.errors || []), ...custErrors];
@@ -652,6 +701,12 @@ export default function VerifiableEvidenceBundleWorkspace() {
                   </div>
                 </div>
 
+                {actionError && (
+                  <p role="alert" style={{ margin: '0.75rem 0 0', color: '#b91c1c', fontSize: '0.85rem', fontWeight: 600 }}>
+                    {actionError}
+                  </p>
+                )}
+
                 {/* Integrity Banner */}
                 {verificationReport && (
                   <div
@@ -753,6 +808,10 @@ export default function VerifiableEvidenceBundleWorkspace() {
                     {activeBundle.entries.map((entry, idx) => {
                       const isAssertion = entry.provenanceTier === PROVENANCE_TIERS.CITIZEN_ASSERTION;
                       const sourceLabel = EVIDENCE_SOURCE_LABELS[entry.source] || entry.source;
+                      const reviewState = governanceSummary?.reviewStates?.[entry.entryId];
+                      const replacedBy = reviewState?.supersededBy
+                        ? activeBundle.entries.find((e) => e.entryId === reviewState.supersededBy)
+                        : null;
 
                       return (
                         <div
@@ -799,6 +858,27 @@ export default function VerifiableEvidenceBundleWorkspace() {
                               {isAssertion ? 'Citizen Assertion' : 'Independently Verified Record'}
                             </span>
                           </div>
+
+                          {(replacedBy || REVIEW_BADGE_LABELS[reviewState?.status] || entry.metadata?.correctionOf) && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', fontSize: '0.74rem', fontWeight: 600 }}>
+                              {replacedBy && (
+                                <span style={{ padding: '0.15rem 0.55rem', borderRadius: '99px', background: 'rgba(100,116,139,0.15)' }}>
+                                  Replaced by correction #{replacedBy.sequence} (kept for the record)
+                                </span>
+                              )}
+                              {entry.metadata?.correctionOf && (
+                                <span style={{ padding: '0.15rem 0.55rem', borderRadius: '99px', background: 'rgba(59,130,246,0.1)' }}>
+                                  Correction, version {entry.metadata.correctionVersion || 2}
+                                </span>
+                              )}
+                              {REVIEW_BADGE_LABELS[reviewState?.status] && (
+                                <span style={{ padding: '0.15rem 0.55rem', borderRadius: '99px', background: 'rgba(234,179,8,0.15)' }}>
+                                  {REVIEW_BADGE_LABELS[reviewState.status]}
+                                  {reviewState.appeal?.status === 'PENDING' ? ', appeal pending' : ''}
+                                </span>
+                              )}
+                            </div>
+                          )}
 
                           <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                             <strong>Source:</strong> {sourceLabel} &bull; <strong>Timestamp:</strong> {new Date(entry.timestamp).toLocaleString()}
@@ -938,6 +1018,13 @@ export default function VerifiableEvidenceBundleWorkspace() {
                           <span style={{ color: 'var(--text-secondary)' }}>{new Date(ev.timestamp).toLocaleString()}</span>
                         </div>
                         {ev.rationale && <div style={{ color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{ev.rationale}</div>}
+                        {(ev.metadata?.governance || ev.signature || ev.metadata?.manualFallback) && (
+                          <div style={{ color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                            {ev.metadata?.governance?.actorRole ? `By ${ev.actorId} as ${ev.metadata.governance.actorRole.toLowerCase().replace('_', ' ')}` : `By ${ev.actorId}`}
+                            {ev.signature ? ` | Signed with key ${ev.signature.keyId} v${ev.signature.keyVersion}` : ' | Not signed'}
+                            {ev.metadata?.manualFallback ? ` | Copied from paper form ${ev.metadata.manualFallback.paperReference}` : ''}
+                          </div>
+                        )}
                         <div style={{ fontFamily: 'monospace', fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '0.25rem' }}>
                           Event Hash: {ev.custodyEventHash?.slice(0, 16)}...
                           {ev.originalHash ? ` | Original Preserved: ${ev.originalHash.slice(0, 12)}...` : ''}
@@ -947,6 +1034,14 @@ export default function VerifiableEvidenceBundleWorkspace() {
                   </div>
                 )}
               </div>
+
+              {/* Consent, review, corrections, deletion and recovery (#2766) */}
+              <CustodyGovernancePanel
+                bundle={activeBundle}
+                ledger={custodyLedger}
+                userId={userId}
+                onChanged={handleGovernanceChange}
+              />
 
               {/* Redressal Filing Guidance */}
               <div

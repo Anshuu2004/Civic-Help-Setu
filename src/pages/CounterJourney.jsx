@@ -7,36 +7,16 @@
  *   /services/:serviceId/counter-journey  (focus on one service)
  */
 
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import CounterJourneySimulator from '../components/journey/CounterJourneySimulator';
 import { COUNTER_JOURNEYS } from '../data/civicCounterJourneyData';
 
 export default function CounterJourney() {
   const { serviceId } = useParams();
-  const { user } = useAuth();
-  const navigate = useNavigate();
 
-  // Resolve the journey id for the selected service (if multiple exist)
-  const [journeyId, setJourneyId] = useState(() => {
-    if (serviceId) {
-      const found = COUNTER_JOURNEYS.find((j) => j.serviceId === serviceId);
-      return found?.id || null;
-    }
-    return null;
-  });
-
-  useEffect(() => {
-    if (serviceId) {
-      const found = COUNTER_JOURNEYS.find((j) => j.serviceId === serviceId);
-      if (found) setJourneyId(found.id);
-    }
-  }, [serviceId]);
-
-  // If the user is signed out / guest, still allow the public catalogue +
-  // evaluation (guest role). The component will show appropriate UI.
-  const role = user?.role || 'guest';
+  // The journey of the selected service, if one exists. Guests and signed-in users see the
+  // same public catalogue; the simulator component handles the rest.
+  const journeyId = serviceId ? COUNTER_JOURNEYS.find((j) => j.serviceId === serviceId)?.id || null : null;
 
   return (
     <div className="section">
@@ -74,6 +54,15 @@ export default function CounterJourney() {
             </Link>
           )}
         </nav>
+
+        {/* Staff step at the counter (#2756): type a handwritten application of this journey
+            into a record that staff check field by field. */}
+        <p style={{ marginBottom: '1rem', fontSize: '0.92rem' }}>
+          Counter staff:{' '}
+          <Link to={journeyId ? `/handwritten-intake?journey=${encodeURIComponent(journeyId)}` : '/handwritten-intake'}>
+            type a handwritten application into a checked record
+          </Link>
+        </p>
 
         <CounterJourneySimulator
           initialServiceId={serviceId || 'income-certificate'}

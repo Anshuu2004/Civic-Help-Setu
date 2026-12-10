@@ -92,6 +92,7 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const AadhaarGuidePage = lazy(() => import('./pages/AadhaarGuidePage'));
 const AccommodationRequestGuidePage = lazy(() => import('./pages/AccommodationRequestGuidePage'));
+const LearnRoutes = lazy(() => import('./learn/LearnRoutes'));
 const PropertyTaxNoDuesGuidePage = lazy(() => import('./pages/PropertyTaxNoDuesGuidePage'));
 const SmallBusinessLicencePage = lazy(() => import('./pages/SmallBusinessLicencePage'));
 const FireSafetyGuidePage = lazy(() => import('./pages/FireSafetyGuidePage'));
@@ -243,6 +244,7 @@ const OfficeServiceHoursWorkspace = lazy(() => import('./pages/OfficeServiceHour
 const OfficeQueueObservatoryWorkspace = lazy(() => import('./pages/OfficeQueueObservatoryWorkspace'));
 const TransportLostAndFoundWorkspace = lazy(() => import('./pages/TransportLostAndFoundWorkspace'));
 const BusStopAccessibilityAuditWorkspace = lazy(() => import('./pages/BusStopAccessibilityAuditWorkspace'));
+const BuildingAccessibilityAuditWorkspace = lazy(() => import('./pages/BuildingAccessibilityAuditWorkspace'));
 const WasteCollectionReliabilityWorkspace = lazy(() => import('./pages/WasteCollectionReliabilityWorkspace'));
 const IllegalDumpingHotspotWorkspace = lazy(() => import('./pages/IllegalDumpingHotspotWorkspace'));
 const WaterMeterDisputeWorkspace = lazy(() => import('./pages/WaterMeterDisputeWorkspace'));
@@ -279,8 +281,10 @@ const DocumentExpiryCalendarPage = lazy(() => import('./pages/DocumentExpiryCale
 const SchoolDefectRegisterWorkspace = lazy(() => import('./pages/SchoolDefectRegisterWorkspace'));
 const DocumentVerificationWorkspace = lazy(() => import('./pages/DocumentVerificationWorkspace'));
 const DocumentIssuerWorkspace = lazy(() => import('./pages/DocumentIssuerWorkspace'));
+const DuplicateGrievanceWorkspace = lazy(() => import('./pages/DuplicateGrievanceWorkspace'));
 const PublicAssetDamageWorkspace = lazy(() => import('./pages/PublicAssetDamageWorkspace'));
 const ToiletInspectionWorkspace = lazy(() => import('./pages/ToiletInspectionWorkspace'));
+const HandwrittenIntakeWorkspace = lazy(() => import('./pages/HandwrittenIntakeWorkspace'));
 
 const ServicesFallback = () => (
   <div className="section">
@@ -406,6 +410,7 @@ function AppRoot() {
                             <Route path="/services/:id" element={<ServiceDetails />} />
                             <Route path="/acronyms" element={<Acronyms />} />
                             <Route path="/accommodation-request" element={<AccommodationRequestGuidePage />} />
+                            <Route path="/learn/*" element={<LearnRoutes />} />
                             <Route path="/application-status-guide" element={<ApplicationStatusGuidePage />} />
                             <Route path="/relief-readiness" element={<ReliefDocumentReadinessPage />} />
                             <Route path="/eligibility" element={<Eligibility />} />
@@ -571,6 +576,8 @@ function AppRoot() {
                             <Route path="/lost-and-found" element={<TransportLostAndFoundWorkspace />} />
                             <Route path="/bus-stop-accessibility" element={<BusStopAccessibilityAuditWorkspace />} />
                             <Route path="/bus-stop-audit" element={<BusStopAccessibilityAuditWorkspace />} />
+                            <Route path="/building-accessibility-audits" element={<BuildingAccessibilityAuditWorkspace />} />
+                            <Route path="/public-building-accessibility-audit" element={<BuildingAccessibilityAuditWorkspace />} />
                             <Route path="/waste-collection-reliability" element={<WasteCollectionReliabilityWorkspace />} />
                             <Route path="/missed-pickup-tracker" element={<WasteCollectionReliabilityWorkspace />} />
                             <Route path="/illegal-dumping" element={<IllegalDumpingHotspotWorkspace />} />
@@ -828,10 +835,14 @@ function AppRoot() {
                             <Route path="/verify-document" element={<DocumentVerificationWorkspace />} />
                             <Route path="/document-verification/issuers" element={<DocumentIssuerWorkspace />} />
                             <Route path="/document-issuer-dashboard" element={<DocumentIssuerWorkspace />} />
+                            <Route path="/duplicate-grievances" element={<DuplicateGrievanceWorkspace />} />
+                            <Route path="/complaint-duplicates" element={<DuplicateGrievanceWorkspace />} />
                             <Route path="/public-asset-damage" element={<PublicAssetDamageWorkspace />} />
                             <Route path="/report-damaged-bench" element={<PublicAssetDamageWorkspace />} />
                             <Route path="/toilet-inspections" element={<ToiletInspectionWorkspace />} />
                             <Route path="/public-toilet-inspections" element={<ToiletInspectionWorkspace />} />
+                            <Route path="/handwritten-intake" element={<HandwrittenIntakeWorkspace />} />
+                            <Route path="/counter-intake" element={<HandwrittenIntakeWorkspace />} />
 
                             <Route path="/admin/imports" element={
                               <ProtectedRoute requiredRole="admin">
