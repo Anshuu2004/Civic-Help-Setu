@@ -6,6 +6,13 @@
  * and only then allows an INSPECTION task. It does not include a camera pipeline,
  * a trained vision model, storage, HTTP routes or UI.
  *
+ * Application integration (#2745) adds, without changing the rules above: a citizen
+ * form report (`validateCitizenReport`, `submitCitizenReport`), persistence hooks
+ * (`state`, `exportState`, audit `head`), a rule re-check before task approval and
+ * inspection status tracking. Storage, routes and UI live in
+ * src/services/illegalDumpingWorkflowService.js, api/_lib/illegalDumpingHotspotStore.js,
+ * api/_lib/handlers/illegal-dumping-hotspots.js and src/pages/IllegalDumpingHotspotWorkspace.jsx.
+ *
  * Sections:
  *   1. Report intake: strict schema, masking attestation, forbidden-content scan.
  *   2. Replaceable vision-classification contract (dumping / clean / not_waste /
@@ -160,6 +167,20 @@ export function sanitizeNote(text, max = 500) {
   return { ok: true, value: cleaned };
 }
 
+/**
+ * A `length`-character window of a hex digest that the contact-detail scan cannot mistake for a phone
+ * number (10 or more digits in a row). Ids built from digests end up in audit data, which is scanned;
+ * a key such as `hs-0123456789ab` would make the audit log throw. The first window is used whenever it
+ * is safe, so most keys are unchanged (#2745).
+ */
+export function safeHexKey(digest, length = 12) {
+  for (let i = 0; i + length <= digest.length; i += 1) {
+    const k = digest.slice(i, i + length);
+    if (!PHONE_RE.test(k)) return k;
+  }
+  return digest.slice(0, length);
+}
+
 const OPAQUE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export function isOpaqueId(value) {
   return typeof value === 'string' && OPAQUE_ID_RE.test(value);
@@ -172,8 +193,12 @@ export function isOpaqueId(value) {
  * signature, and the chain head should be anchored off-box (signed record or a
  * non-identifying hash) in a real deployment.
  */
-export function createAuditLog({ now = () => new Date().toISOString() } = {}) {
+export function createAuditLog({ now = () => new Date().toISOString(), head = null } = {}) {
   const entries = [];
+  // `head` ({ seq, hash } of the last stored entry) lets a persistence adapter continue a chain that
+  // is kept in storage. Without it the log starts at GENESIS, as before (#2745).
+  const base = head && Number.isInteger(head.seq) && head.seq > 0 && /^[0-9a-f]{64}$/.test(head.hash || '')
+    ? { seq: head.seq, hash: head.hash } : { seq: 0, hash: 'GENESIS' };
   const hashOf = (e) => sha256Hex(stableStringify({ ...e, hash: undefined }));
   return {
     append(type, { actorId = 'system', actorRole = 'system', subjectId = null, data = {} } = {}) {
@@ -182,14 +207,14 @@ export function createAuditLog({ now = () => new Date().toISOString() } = {}) {
       const bad = findForbiddenContent(data);
       if (bad.length) throw new Error(`audit data rejected: ${bad[0]}`);
       const entry = {
-        seq: entries.length + 1,
+        seq: base.seq + entries.length + 1,
         at: now(),
         type,
         actorId,
         actorRole,
         subjectId,
         data: JSON.parse(JSON.stringify(data)),
-        prevHash: entries.length ? entries[entries.length - 1].hash : 'GENESIS',
+        prevHash: entries.length ? entries[entries.length - 1].hash : base.hash,
       };
       entry.hash = hashOf(entry);
       entries.push(entry);
@@ -197,18 +222,19 @@ export function createAuditLog({ now = () => new Date().toISOString() } = {}) {
     },
     entries: () => entries.map((e) => JSON.parse(JSON.stringify(e))),
     forSubject: (id) => entries.filter((e) => e.subjectId === id).map((e) => JSON.parse(JSON.stringify(e))),
-    head: () => (entries.length ? entries[entries.length - 1].hash : 'GENESIS'),
+    head: () => (entries.length ? entries[entries.length - 1].hash : base.hash),
     /** Returns { ok } or { ok:false, brokenAt } for a copied list of entries. */
-    verify: (list = entries) => verifyAuditChain(list),
+    verify: (list) => (list === undefined ? verifyAuditChain(entries, base) : verifyAuditChain(list)),
   };
 }
 
-export function verifyAuditChain(list) {
-  let prev = 'GENESIS';
+/** `start` is the entry before the list ({ seq, hash }); the default is a chain that starts at GENESIS. */
+export function verifyAuditChain(list, start = { seq: 0, hash: 'GENESIS' }) {
+  let prev = start.hash;
   for (let i = 0; i < list.length; i += 1) {
     const e = list[i];
     const expected = sha256Hex(stableStringify({ ...e, hash: undefined }));
-    if (e.seq !== i + 1 || e.prevHash !== prev || e.hash !== expected) return { ok: false, brokenAt: i + 1 };
+    if (e.seq !== start.seq + i + 1 || e.prevHash !== prev || e.hash !== expected) return { ok: false, brokenAt: i + 1 };
     prev = e.hash;
   }
   return { ok: true, length: list.length };
@@ -409,8 +435,12 @@ const REVIEW_STATUS = Object.freeze(['pending', 'in_review', 'confirmed', 'corre
  * reviewer). Every transition writes an audit event. `permissions` maps a role to
  * the list of actions it may perform: list, claim, decide, appeal, resolve_appeal.
  */
-export function createReviewQueue({ audit, permissions, now = () => new Date().toISOString(), validateDecision }) {
+export function createReviewQueue({ audit, permissions, now = () => new Date().toISOString(), validateDecision, initialItems = [] }) {
   const items = new Map();
+  // Stored items from a persistence adapter (#2745). They are loaded as they are; no audit event.
+  for (const it of Array.isArray(initialItems) ? initialItems : []) {
+    if (it && isOpaqueId(it.id) && REVIEW_STATUS.includes(it.status)) items.set(it.id, JSON.parse(JSON.stringify(it)));
+  }
   const can = (actor, action) => !!actor && isOpaqueId(actor.id) && (permissions[actor.role] || []).includes(action);
   const deny = (action, actor, id) => {
     audit.append('review.denied', { actorId: isOpaqueId(actor && actor.id) ? actor.id : 'unknown', actorRole: (actor && actor.role) || 'none', subjectId: id ?? null, data: { action } });
@@ -491,6 +521,8 @@ export function createReviewQueue({ audit, permissions, now = () => new Date().t
     },
     get: (id) => (items.has(id) ? copy(items.get(id)) : null),
     size: () => items.size,
+    /** Every item, for a persistence adapter. Not an actor-facing listing (use `list`). */
+    snapshot: () => [...items.values()].map(copy),
   };
 }
 
@@ -523,11 +555,26 @@ export const DEFAULT_POLICY = Object.freeze({
 
 export const ROLE_PERMISSIONS = Object.freeze({
   reviewer: ['list', 'claim', 'decide', 'review_report'],
-  supervisor: ['list', 'claim', 'decide', 'review_report', 'resolve_appeal', 'create_task', 'edit_boundary'],
+  supervisor: ['list', 'claim', 'decide', 'review_report', 'resolve_appeal', 'create_task', 'edit_boundary', 'update_task'],
   reporter: ['appeal'],
   community_rep: ['appeal'],
   auditor: ['list'],
+  // Field staff who visit the site and record the inspection status (#2745).
+  inspector: ['update_task'],
 });
+
+/**
+ * Inspection task status flow (#2745). A task starts `open` when a supervisor approves it. There is no
+ * fine or penalty status, and an outcome describes the site, never a person.
+ */
+export const INSPECTION_STATUS_FLOW = Object.freeze({
+  open: Object.freeze(['scheduled', 'in_progress', 'cancelled']),
+  scheduled: Object.freeze(['in_progress', 'cancelled']),
+  in_progress: Object.freeze(['completed', 'cancelled']),
+  completed: Object.freeze([]),
+  cancelled: Object.freeze([]),
+});
+export const INSPECTION_OUTCOMES = Object.freeze(['site_cleared', 'cleanup_requested', 'no_dumping_found']);
 
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const REPORT_KEYS = new Set(['reportId', 'wardId', 'location', 'capturedAt', 'wasteType', 'image', 'reporterBucket', 'schemaVersion']);
@@ -578,6 +625,52 @@ export function validateReport(input, { wards, nowMs = Date.now(), maxFutureMs =
     report: {
       reportId: input.reportId, wardId: input.wardId, location: coarsenLatLon(loc.lat, loc.lon, 3), capturedAt: input.capturedAt,
       wasteType: input.wasteType, imageSha256: img.sha256, reporterBucket: input.reporterBucket ?? null, maskVersion: img.privacy.maskVersion,
+    },
+  };
+}
+
+export const CITIZEN_REPORT_SCHEMA_VERSION = 'dumping-citizen-report/1';
+const CITIZEN_REPORT_KEYS = new Set(['reportId', 'wardId', 'location', 'observedOn', 'wasteType', 'description', 'schemaVersion']);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Validate a report typed into the citizen form (#2745): place, waste category, the date it was seen
+ * and a short description. There is no photo and no model: the report is manual evidence that a
+ * reviewer confirms. The same privacy rules apply as for `validateReport` (closed schema, no contact
+ * details or identifiers, location coarsened to 3 decimals). `observedOn` is a calendar date; it may
+ * be up to 14 hours ahead of the UTC date so that a reporter in a time zone ahead of UTC can pick
+ * their own "today".
+ */
+export function validateCitizenReport(input, { wards, nowMs = Date.now(), maxAgeDays = 30, descriptionMin = 10, descriptionMax = 500 } = {}) {
+  const errors = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['report must be an object'] };
+  const forbidden = findForbiddenContent(input);
+  if (forbidden.length) errors.push(`forbidden content at ${forbidden.slice(0, 3).join(', ')}`);
+  for (const k of Object.keys(input)) if (!CITIZEN_REPORT_KEYS.has(k)) errors.push(`unknown field: ${k}`);
+  if (input.schemaVersion !== undefined && input.schemaVersion !== CITIZEN_REPORT_SCHEMA_VERSION) errors.push('unsupported schemaVersion');
+  if (!isOpaqueId(input.reportId)) errors.push('reportId must be an opaque id');
+  if (!isOpaqueId(input.wardId) || (Array.isArray(wards) && !wards.includes(input.wardId))) errors.push('wardId unknown');
+  const loc = input.location;
+  if (!loc || typeof loc !== 'object' || !isValidLatLon(loc.lat, loc.lon)) errors.push('location invalid');
+  const day = typeof input.observedOn === 'string' && DATE_RE.test(input.observedOn) ? parseIsoUtc(`${input.observedOn}T00:00:00Z`) : null;
+  if (day === null) errors.push('observedOn must be a date (YYYY-MM-DD)');
+  else if (day > Date.parse(`${new Date(nowMs + 14 * 3600000).toISOString().slice(0, 10)}T00:00:00Z`)) errors.push('observedOn is in the future');
+  else if (nowMs - day > maxAgeDays * 86400000) errors.push('observedOn is too old');
+  if (!WASTE_TYPES.includes(input.wasteType)) errors.push('wasteType invalid');
+  let description = '';
+  if (typeof input.description !== 'string') errors.push('description required');
+  else {
+    const n = sanitizeNote(input.description, descriptionMax);
+    if (!n.ok) errors.push(`description: ${n.error}`);
+    else if (n.value.length < descriptionMin) errors.push(`description shorter than ${descriptionMin} characters`);
+    else description = n.value;
+  }
+  if (errors.length) return { ok: false, errors };
+  return {
+    ok: true, errors: [],
+    report: {
+      reportId: input.reportId, wardId: input.wardId, location: coarsenLatLon(loc.lat, loc.lon, 3),
+      capturedAt: `${input.observedOn}T00:00:00Z`, observedOn: input.observedOn, wasteType: input.wasteType, description,
     },
   };
 }
@@ -749,8 +842,16 @@ export function wardHeatmap(reports, nowMs, policy = DEFAULT_POLICY) {
  * proposal gets a human review item. Statuses: proposed, confirmed,
  * false_positive, appealed, task_created.
  */
-export function createHotspotRegistry({ audit, provenance, policy = DEFAULT_POLICY, permissions = ROLE_PERMISSIONS, now = () => new Date().toISOString() }) {
+export function createHotspotRegistry({
+  audit, provenance, policy = DEFAULT_POLICY, permissions = ROLE_PERMISSIONS, now = () => new Date().toISOString(),
+  // Persistence hooks (#2745): stored hotspots and tasks, and a stable task id so ids do not depend on
+  // how many tasks one process has created. All optional; the defaults keep the in-memory behaviour.
+  initialHotspots = [], initialTasks = [], taskIdFor = null,
+}) {
   const hotspots = new Map(); const tasks = new Map(); let taskCounter = 0;
+  for (const h of Array.isArray(initialHotspots) ? initialHotspots : []) if (h && typeof h.key === 'string') hotspots.set(h.key, JSON.parse(JSON.stringify(h)));
+  for (const t of Array.isArray(initialTasks) ? initialTasks : []) if (t && typeof t.id === 'string') tasks.set(t.id, JSON.parse(JSON.stringify(t)));
+  taskCounter = tasks.size;
   const copy = (x) => JSON.parse(JSON.stringify(x));
   const canDo = (actor, action) => !!actor && isOpaqueId(actor.id) && (permissions[actor.role] || []).includes(action);
   const deny = (actor, action, subjectId) => {
@@ -780,7 +881,7 @@ export function createHotspotRegistry({ audit, provenance, policy = DEFAULT_POLI
           }
           continue;
         }
-        const key = `hs-${sha256Hex(`${b.centroid.lat}|${b.centroid.lon}`).slice(0, 12)}`;
+        const key = `hs-${safeHexKey(sha256Hex(`${b.centroid.lat}|${b.centroid.lon}`))}`;
         const h = {
           key, wardId, status: 'proposed', centroid: b.centroid, boundary: b.vertices, areaM2: b.areaM2, boundaryOverridden: false,
           memberReportIds: ids, rule, createdAt: now(), review: null, ruleVersion: RULE_VERSION, taskId: null,
@@ -838,12 +939,56 @@ export function createHotspotRegistry({ audit, provenance, policy = DEFAULT_POLI
       const n = sanitizeNote(note); if (!n.ok) return { ok: false, code: 'invalid_note' };
       taskCounter += 1;
       const snapshotHash = sha256Hex(stableStringify({ key, boundary: h.boundary, rule: h.rule, members: [...h.memberReportIds].sort() }));
-      const task = { id: `task-${String(taskCounter).padStart(5, '0')}`, type: taskType, hotspotKey: key, wardId: h.wardId, createdBy: actor.id, createdAt: now(), ruleVersion: RULE_VERSION, ruleInputs: h.rule, snapshotHash, note: n.value, status: 'open' };
+      const taskId = typeof taskIdFor === 'function' ? taskIdFor(key, taskCounter) : `task-${String(taskCounter).padStart(5, '0')}`;
+      if (!isOpaqueId(taskId) || tasks.has(taskId)) return { ok: false, code: 'task_id_conflict' };
+      const task = { id: taskId, type: taskType, hotspotKey: key, wardId: h.wardId, createdBy: actor.id, createdAt: now(), ruleVersion: RULE_VERSION, ruleInputs: h.rule, snapshotHash, note: n.value, status: 'open' };
       tasks.set(task.id, task); h.status = 'task_created'; h.taskId = task.id;
       audit.append('task.created', { actorId: actor.id, actorRole: actor.role, subjectId: task.id, data: { hotspotKey: key, type: taskType, snapshotHash, ruleVersion: RULE_VERSION, distinctReporters: h.rule.distinctReporters } });
       for (const id of h.memberReportIds) provenance.record(id, 'used_in_task', { actorId: actor.id, actorRole: actor.role, data: { task: task.id } });
       return { ok: true, task: copy(task) };
     },
+    /**
+     * Re-evaluate the threshold rule of a hotspot on its current members (#2745). Called just before a
+     * supervisor approves a task, so a task is only created if the rule is still met when a person
+     * approves it (reports rejected since the proposal no longer count). Proposed, confirmed and
+     * appealed hotspots only.
+     */
+    recheckRule(key, members) {
+      const h = hotspots.get(key); if (!h) return { ok: false, code: 'not_found' };
+      if (!['proposed', 'confirmed', 'appealed'].includes(h.status)) return { ok: false, code: 'bad_state' };
+      const rule = evaluateHotspotRule(Array.isArray(members) ? members : [], policy);
+      const changed = stableStringify(rule) !== stableStringify(h.rule);
+      h.rule = rule;
+      if (changed) audit.append('hotspot.rule_rechecked', { subjectId: key, data: { meets: rule.meets, failures: rule.failures, distinctReporters: rule.distinctReporters, ruleVersion: RULE_VERSION } });
+      return { ok: true, rule: copy(rule), changed };
+    },
+    /**
+     * Record the progress of an inspection task (#2745): supervisors and inspectors only, legal moves
+     * from INSPECTION_STATUS_FLOW, an outcome from INSPECTION_OUTCOMES when completed, a reason when
+     * cancelled. Every change is kept in the task history and audited.
+     */
+    updateTaskStatus(actor, taskId, { status, outcome = null, scheduledFor = null, note = '' } = {}) {
+      if (!canDo(actor, 'update_task')) return deny(actor, 'update_task', taskId);
+      const t = tasks.get(taskId); if (!t) return { ok: false, code: 'not_found' };
+      const allowed = INSPECTION_STATUS_FLOW[t.status] || [];
+      if (!allowed.includes(status)) return { ok: false, code: 'invalid_transition' };
+      if (status === 'completed' && !INSPECTION_OUTCOMES.includes(outcome)) return { ok: false, code: 'outcome_required' };
+      if (status !== 'completed' && outcome !== null) return { ok: false, code: 'outcome_not_allowed' };
+      if (scheduledFor !== null && (status !== 'scheduled' || typeof scheduledFor !== 'string' || !DATE_RE.test(scheduledFor) || parseIsoUtc(`${scheduledFor}T00:00:00Z`) === null)) {
+        return { ok: false, code: 'invalid_schedule_date' };
+      }
+      const n = sanitizeNote(note); if (!n.ok) return { ok: false, code: 'invalid_note' };
+      if (status === 'cancelled' && !n.value) return { ok: false, code: 'reason_required' };
+      const from = t.status; const at = now();
+      t.status = status;
+      if (outcome) t.outcome = outcome;
+      if (scheduledFor) t.scheduledFor = scheduledFor;
+      t.updatedAt = at;
+      t.history = [...(Array.isArray(t.history) ? t.history : []), { from, to: status, at, by: actor.id, byRole: actor.role, outcome, note: n.value }];
+      audit.append('task.status_changed', { actorId: actor.id, actorRole: actor.role, subjectId: taskId, data: { from, to: status, outcome, hotspotKey: t.hotspotKey } });
+      return { ok: true, task: copy(t) };
+    },
+    getTask: (id) => (tasks.has(id) ? copy(tasks.get(id)) : null),
     get: (key) => (hotspots.has(key) ? copy(hotspots.get(key)) : null),
     list: () => [...hotspots.values()].map(copy),
     tasks: () => [...tasks.values()].map(copy),
@@ -888,15 +1033,72 @@ export function metricsFingerprint(samples, labels, extra = {}) {
  * `inferFn({ imageSha256, wasteType })` returns { modelVersion, label, score }. The
  * model gets a hash and the declared waste type, never pixels.
  */
-export function createDumpingHotspotService({ wards, inferFn = null, calibrationSteps = null, policy = DEFAULT_POLICY, now = () => new Date().toISOString(), nowMs = () => Date.now() } = {}) {
-  const audit = createAuditLog({ now });
+export function createDumpingHotspotService({
+  wards, inferFn = null, calibrationSteps = null, policy = DEFAULT_POLICY, now = () => new Date().toISOString(), nowMs = () => Date.now(),
+  // Persistence hooks (#2745). `state` is what a store loaded: { auditHead: { seq, hash }, reports,
+  // hotspots, tasks, reviewItems }. `exportState()` returns the same shape plus the new audit entries.
+  state = null, taskIdFor = null,
+} = {}) {
+  const audit = createAuditLog({ now, head: state && state.auditHead });
   const provenance = createProvenance(audit);
-  const registry = createHotspotRegistry({ audit, provenance, policy, now });
-  const queue = createReviewQueue({ audit, permissions: ROLE_PERMISSIONS, now });
+  const registry = createHotspotRegistry({ audit, provenance, policy, now, initialHotspots: state && state.hotspots, initialTasks: state && state.tasks, taskIdFor });
+  const queue = createReviewQueue({ audit, permissions: ROLE_PERMISSIONS, now, initialItems: state && state.reviewItems });
   const reports = new Map();
+  for (const r of (state && Array.isArray(state.reports)) ? state.reports : []) if (r && isOpaqueId(r.reportId)) reports.set(r.reportId, JSON.parse(JSON.stringify(r)));
   const can = (actor, a) => !!actor && isOpaqueId(actor.id) && (ROLE_PERMISSIONS[actor.role] || []).includes(a);
   return {
     audit, registry, queue, provenance,
+    /**
+     * Accept a report typed into the citizen form (#2745). `reporterBucket` is an opaque pseudonym the
+     * caller derives from the signed-in account; it is used to count distinct reporters, never shown.
+     * There is no model: the report is triaged as manual and needs a reviewer before it is strong evidence.
+     */
+    submitCitizenReport(raw, { reporterBucket } = {}) {
+      if (!isOpaqueId(reporterBucket)) return { ok: false, code: 'reporter_bucket_required' };
+      const v = validateCitizenReport(raw, { wards, nowMs: nowMs(), maxAgeDays: policy.windowDays });
+      if (!v.ok) {
+        audit.append('report.rejected', { data: { privacy: v.errors.some((e) => e.startsWith('forbidden') || e.includes('contact')), errorCount: v.errors.length } });
+        return { ok: false, code: 'invalid_report', errors: v.errors };
+      }
+      const r = { ...v.report, imageSha256: null, maskVersion: null, reporterBucket, source: 'citizen_form' };
+      if (reports.has(r.reportId)) return { ok: false, code: 'duplicate_report_id' };
+      for (const o of reports.values()) {
+        if (o.reporterBucket === reporterBucket && o.capturedAt === r.capturedAt && o.wasteType === r.wasteType
+          && o.location.lat === r.location.lat && o.location.lon === r.location.lon) return { ok: false, code: 'duplicate_report' };
+      }
+      provenance.record(r.reportId, 'received', { data: { source: 'citizen_form', wasteType: r.wasteType } });
+      const triage = buildTriage({ inference: { ok: false, fallbackReason: 'manual_report' }, calibrationSteps, policy });
+      provenance.record(r.reportId, 'triaged', { data: { band: triage.confidenceBand, modelVersion: null } });
+      const stored = { ...r, suggestedLabel: null, strong: false, humanLabel: null, modelVersion: null };
+      reports.set(r.reportId, stored);
+      return { ok: true, report: JSON.parse(JSON.stringify(stored)), triage, explanation: explainTriage(triage) };
+    },
+    /**
+     * Supervisor approval of an inspection task (#2745). The threshold rule is re-checked on the members
+     * that are still eligible, then `registry.createTask` applies its own guards (supervisor, confirmed
+     * hotspot, rule met, allow-listed task type).
+     */
+    createInspectionTask(actor, key, opts = {}) {
+      const h = registry.get(key);
+      if (h && can(actor, 'create_task')) {
+        const eligible = new Set(eligibleReports([...reports.values()], nowMs(), policy).map((r) => r.reportId));
+        registry.recheckRule(key, h.memberReportIds.filter((id) => eligible.has(id)).map((id) => reports.get(id)));
+      }
+      return registry.createTask(actor, key, opts);
+    },
+    /** Everything a store needs to persist after an operation; `auditEntries` holds only the new entries. */
+    exportState() {
+      const added = audit.entries();
+      const last = added.length ? added[added.length - 1] : null;
+      return {
+        auditEntries: added,
+        auditHead: last ? { seq: last.seq, hash: last.hash } : (state && state.auditHead) || null,
+        reports: [...reports.values()].map((r) => JSON.parse(JSON.stringify(r))),
+        hotspots: registry.list(),
+        tasks: registry.tasks(),
+        reviewItems: queue.snapshot(),
+      };
+    },
     async submit(raw) {
       const v = validateReport(raw, { wards, nowMs: nowMs(), maxAgeDays: policy.windowDays });
       if (!v.ok) {
