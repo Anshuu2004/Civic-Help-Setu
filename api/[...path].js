@@ -158,6 +158,7 @@ import publicToilets from "./_lib/handlers/public-toilets.js";
 import documentVerification from "./_lib/handlers/document-verification.js";
 import duplicateGrievances from "./_lib/handlers/duplicate-grievances.js";
 import toiletInspections from "./_lib/handlers/toilet-inspections.js";
+import formOcrReview from "./_lib/handlers/form-ocr-review.js";
 import pedestrianBarriers from "./_lib/handlers/pedestrian-barriers.js";
 import accessibilityBarrierSla from "./_lib/handlers/accessibility-barrier-sla.js";
 import waterQualityRegister from "./_lib/handlers/water-quality-register.js";
@@ -322,6 +323,7 @@ const baseHandlers = {
   "public-toilets": publicToilets,
   "duplicate-grievances": duplicateGrievances,
   "toilet-inspections": toiletInspections,
+  "form-ocr-review": formOcrReview,
   "rental-checklist-corrections": rentalChecklist,
   "send-email": sendEmail,
   "senior-proxy-assistance": seniorProxyAssistance,
@@ -698,6 +700,7 @@ export function createApiDispatcher({
       "neighbourhood-resource-exchange",
       "road-hazards",
       "streetlight-outage-reports",
+      "form-ocr-review",
     ];
     const delegatedRoute = delegatedApiRoutes.find(
       (route) => targetRoute === route || targetRoute.startsWith(`${route}/`)

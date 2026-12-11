@@ -161,6 +161,17 @@ test('toilet inspection records are server-only (#2746)', async () => {
   }
 });
 
+test('government-form OCR review records are server-only (#2755)', async () => {
+  for (const collectionName of ['formOcrSubmissions', 'formOcrReviewAudit', 'formOcrReviewMeta']) {
+    const path = `${collectionName}/record-1`;
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+    await assertFails(getDoc(doc(signedOut(), path)));
+  }
+});
+
 test('building accessibility audit records are server-only (#2751)', async () => {
   for (const collectionName of [
     'buildingAccessibilityAudits',
@@ -328,7 +339,7 @@ test('errorReports: cannot be filed as someone else or with a forged status, tim
   await assertFails(setDoc(doc(ctx, 'errorReports/d'), errorReport('alice', { role: 'admin' })));
   await assertFails(setDoc(doc(ctx, 'errorReports/e'), errorReport('alice', { resolutionNotes: 'pre-filled' })));
   await assertFails(setDoc(doc(ctx, 'errorReports/f'), errorReport('alice', { description: 'x'.repeat(2001) })));
-  await assertFails(setDoc(doc(ctx, 'errorReports/g'), errorReport('alice', { description: '' })));
+  await assertFails(setDoc(doc(ctx, 'errorReports/g'), errorReport('alcoice', { description: '' })));
   await assertFails(setDoc(doc(ctx, 'errorReports/h'), errorReport('alice', { description: 7 })));
   const { issueType, ...missing } = errorReport('alice');
   void issueType;

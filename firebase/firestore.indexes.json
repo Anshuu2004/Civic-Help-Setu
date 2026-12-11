@@ -1478,6 +1478,66 @@
       ]
     },
     {
+      "collectionGroup": "formOcrSubmissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "ownerRef",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "submittedAtMs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "formOcrSubmissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "jurisdictionKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAtMs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "formOcrSubmissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "jurisdictionKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAtMs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "formOcrSubmissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAtMs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "handwrittenIntakeRecords",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1500,6 +1560,9 @@
         { "fieldPath": "officeId", "order": "ASCENDING" },
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "retainUntilMs", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "buildingAccessibilityAudits",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1659,6 +1722,9 @@
         { "fieldPath": "audienceRole", "order": "ASCENDING" },
         { "fieldPath": "jurisdictionKey", "order": "ASCENDING" },
         { "fieldPath": "createdAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "duplicateGrievanceComplaints",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1844,6 +1910,12 @@
     },
     {
       "collectionGroup": "abuseControlQuotas",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "formOcrSubmissions",
       "fieldPath": "expiresAt",
       "ttl": true,
       "indexes": []

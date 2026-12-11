@@ -588,14 +588,18 @@ export function createReviewSession(schemaInput, ocr, options = {}) {
       return { schemaId: schema.id, schemaVersion: schema.version, engineName: engine.name, engineVersion: engine.version, mode, perField, totals };
     },
 
-    /** Spoken or screen-reader text for one field, from a replaceable catalog. */
+    /**
+     * Spoken or screen-reader text for one field, from a replaceable catalog. `value` and
+     * `empty` (#2755) are optional catalog keys so the whole sentence can be translated;
+     * their defaults give the same English text as before.
+     */
     announce(key, catalog = {}) {
       live();
       const f = get(key);
-      const c = { read: 'Read from your document', manual: 'Not read, please type it', high: 'high confidence', medium: 'medium confidence, please check', low: 'low confidence, please check carefully', ...catalog };
+      const c = { read: 'Read from your document', manual: 'Not read, please type it', high: 'high confidence', medium: 'medium confidence, please check', low: 'low confidence, please check carefully', value: 'Value', empty: 'empty', ...catalog };
       const how = f.source === 'ocr' ? `${c.read}, ${c[f.band]}.` : `${c.manual}.`;
-      const shown = f.value === '' ? 'empty' : maskForDisplay(f.def, f.value);
-      return `${f.def.label}. ${how} Value: ${shown}.`;
+      const shown = f.value === '' ? c.empty : maskForDisplay(f.def, f.value);
+      return `${f.def.label}. ${how} ${c.value}: ${shown}.`;
     },
 
     auditLog() {

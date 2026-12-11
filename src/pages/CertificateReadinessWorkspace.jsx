@@ -60,6 +60,11 @@ export default function CertificateReadinessWorkspace() {
             Verify jurisdiction-specific and conditional document requirements for Birth, Death, Income, Domicile,
             Caste, and Residence certificates without uploading files or sharing Aadhaar/OTP credentials.
           </p>
+          <p className="mt-2 text-sm">
+            <a className="font-semibold text-indigo-700 underline" href="/form-ocr-review?form=certificate-application">
+              Already filled in a certificate form? Check the details read from it, correct them and send them to this checker.
+            </a>
+          </p>
         </div>
 
         <button

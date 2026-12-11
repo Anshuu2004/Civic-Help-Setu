@@ -645,6 +645,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /documentLogAudit/{eventId} {
+      allow read, write: if false;
+    }
+
     // Duplicate grievance workflow (#2753): server API only. Complaints, candidate pairs,
     // notifications and the audit chain are written in Admin SDK transactions after the
     // API has checked the Clerk role and ward jurisdiction.
@@ -681,6 +684,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Government-form OCR review (#2755): server API only (Clerk roles, Admin SDK transactions).
+    // Submissions hold sealed (AES-256-GCM) values and expire through the `expiresAt` TTL.
+    match /formOcrSubmissions/{submissionId} {
+      allow read, write: if false;
+    }
+    match /formOcrReviewAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /formOcrReviewMeta/{metaId} {
+      allow read, write: if false;
+    }
+
     // Handwritten counter intake (#2756): server API only. Records hold applicant details typed
     // from paper forms; the audit chain and its head are value-free. Admin SDK transactions only.
     match /handwrittenIntakeRecords/{intakeId} {
@@ -690,6 +705,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /handwrittenIntakeMeta/{docId} {
+      allow read, write: if false;
+    }
+
     // Public-building accessibility audits (#2751): server API only (Clerk staff roles, Admin SDK transactions).
     match /buildingAccessibilityAudits/{auditId} {
       allow read, write: if false;

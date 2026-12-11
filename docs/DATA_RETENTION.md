@@ -293,6 +293,18 @@ The **Clear my data** screen says this next to the button:
 - **`civicbridge_nfsa_ration_vault`**: Stores local ration entitlement audits, weighment deficit records, biometric refusal logs, and Food Security Allowance (FSA) calculations under Section 8 and Section 15 of NFSA 2013. Sealed with client-side SHA-256 integrity hash. Categorized as `'drafts'` in `privacyConsentService.js` and wiped on "Clear my data".
 - **`civicbridge_nfsa_ration_settings`**: Beneficiary card settings (card category, family members count, district, and Fair Price Shop dealer information). Masked in compliance with Digital Personal Data Protection (DPDP) Act. Categorized as `'drafts'` and wiped on "Clear my data".
 
+## Government-form OCR review (#2755)
+
+This feature has a server side, unlike most of the app. Details: [form-ocr-review-workflow.md](form-ocr-review-workflow.md).
+
+- **Browser**: the review session lives in memory only (30-minute limit) and is wiped after submit, on cancel, on expiry and when the page is left. The page writes no `localStorage` or `sessionStorage` key. The one exception is opt-in: in live mode the applicant can tick "Also add it to my application tracker on this device", which adds the reference number and service name (no form values, no name) to the existing application tracker listed above, through `trackingService.addManualApplication`.
+- **No document is kept**: no image, scan or file is uploaded. An OCR result file is read in the browser and only the text values the applicant confirmed are sent.
+- **Server**: `/api/form-ocr-review` stores submissions in the Firestore collection `formOcrSubmissions` (server-only rules). Form values are sealed with AES-256-GCM using `FORM_OCR_REVIEW_SECRET`; identity numbers and registration numbers are stored as their last four characters only. Status, field keys, OCR bands and issue codes are stored in clear so staff can work without opening the values.
+- **Retention**: each submission has `expiresAtMs` and an `expiresAt` Firestore TTL, `FORM_OCR_RETENTION_DAYS` days (1-90, default 30) after the last submit. Expired submissions are deleted when lists are loaded, when the record is read, by `POST /api/form-ocr-review/retention/purge` (officer or auditor), and by the TTL policy once it is enabled on the project.
+- **Erasure on completion**: when an officer marks a submission completed, its sealed values are erased at once; only value-free metadata stays until the retention deadline.
+- **Deletion by the person**: the applicant can delete a submission at any time from "My submissions"; a help-desk submission can be deleted by whoever holds its receipt code. Deletion removes the whole record immediately.
+- **Audit**: `formOcrReviewAudit` keeps a hash-chained, value-free log (event type, time, form id, area key, role, status, field keys, counts). It is not deleted with the submission, so deletions remain accountable; it holds no form values, names or receipt codes.
+- **Not covered by Clear my data**: server-side submissions are not deleted by the browser's **Clear my data** screen. They are deleted as described above.
 ## Handwritten counter intake (#2756)
 
 Staff data, not a citizen's own device data, so it is not part of the "Clear my data" screen and is not in the `localStorage` key list. Details: [Handwritten intake workflow](handwritten-intake-workflow.md).
