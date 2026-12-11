@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getAllServices } from '../services/serviceCatalog';
+import { loadDirectoryServices, retryAnnouncement } from '../services/directoryLoadService';
 import ServiceCard from '../components/ServiceCard';
 import RegionalDirectoryStatus from '../components/services/RegionalDirectoryStatus';
 import FilterToolbar from '../components/services/FilterToolbar';
@@ -66,38 +66,29 @@ const Services = () => {
     setCompareNotice('Comparison cleared.');
   };
 
-  // Built-in guides plus the ones the admin saved, read safely with retry support.
-  const [directoryState, setDirectoryState] = useState(() => {
-    try {
-      const items = getAllServices();
-      return { services: Array.isArray(items) ? items : [], status: 'ready', error: '' };
-    } catch (err) {
-      return {
-        services: [],
-        status: 'error',
-        error: err?.message || 'Unable to load civic service catalog.'
-      };
-    }
-  });
+  // Built-in guides plus the ones the admin saved, read safely with retry support. The error text
+  // shown is DirectoryStatePanel's plain wording, never the exception's message (#1965).
+  const [directoryState, setDirectoryState] = useState(loadDirectoryServices);
   const [directoryAnnouncement, setDirectoryAnnouncement] = useState('');
   const allServices = directoryState.services;
 
+  // After a successful retry the Retry button is gone, so focus moves to the results instead of
+  // falling back to the top of the page (#1965).
+  const resultsRef = useRef(null);
+  const failedRetries = useRef(0);
+  const [focusResultsRequest, setFocusResultsRequest] = useState(0);
+  useEffect(() => {
+    if (focusResultsRequest > 0) resultsRef.current?.focus();
+  }, [focusResultsRequest]);
+
+  // The catalogue is read synchronously, so there is no loading state to paint between the click and
+  // the result; DirectoryStatePanel's status="loading" is there for an asynchronous source.
   const handleRetryLoad = () => {
-    setDirectoryState((prev) => ({ ...prev, status: 'loading', error: '' }));
-    setDirectoryAnnouncement('Retrying civic service directory load.');
-    try {
-      const items = getAllServices();
-      const safeItems = Array.isArray(items) ? items : [];
-      setDirectoryState({ services: safeItems, status: 'ready', error: '' });
-      setDirectoryAnnouncement(`Loaded ${safeItems.length} civic services.`);
-    } catch (err) {
-      setDirectoryState({
-        services: [],
-        status: 'error',
-        error: err?.message || 'Unable to load civic service catalog.'
-      });
-      setDirectoryAnnouncement('Failed to reload civic service directory.');
-    }
+    const result = loadDirectoryServices();
+    failedRetries.current = result.status === 'ready' ? 0 : failedRetries.current + 1;
+    setDirectoryState(result);
+    setDirectoryAnnouncement(retryAnnouncement(result, failedRetries.current));
+    if (result.status === 'ready') setFocusResultsRequest((n) => n + 1);
   };
 
   const categories = useMemo(() => {
@@ -495,44 +486,50 @@ const Services = () => {
         />
 
         {/* Services Grid or Loading / Error / Empty State */}
-        {directoryState.status === 'loading' || directoryState.status === 'error' ? (
-          <DirectoryStatePanel
-            status={directoryState.status}
-            errorMessage={directoryState.error}
-            hasActiveFilters={hasFilterFacets}
-            onReset={handleResetFilters}
-            onRetry={handleRetryLoad}
-          />
-        ) : filteredServices.length > 0 ? (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
-              gap: '1.75rem',
-            }}
-          >
-            {filteredServices.map((service) => (
-              <ServiceCard
-                key={service.id}
-                service={service}
-                isCompared={comparedIds.includes(service.id)}
-                compareDisabled={compareFull && !comparedIds.includes(service.id)}
-                onToggleCompare={handleToggleCompare}
-                showOverview
-              />
-            ))}
-          </div>
-        ) : (
-          <DirectoryStatePanel
-            status="empty"
-            searchQuery={searchQuery}
-            activeCategory={activeCategory}
-            hasActiveFilters={hasFilterFacets}
-            totalServices={allServices.length}
-            onReset={handleResetFilters}
-            onClearSearch={() => handleSearchChange('')}
-          />
-        )}
+        <div
+          ref={resultsRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Service directory results"
+        >
+          {directoryState.status === 'loading' || directoryState.status === 'error' ? (
+            <DirectoryStatePanel
+              status={directoryState.status}
+              hasActiveFilters={hasFilterFacets}
+              onReset={handleResetFilters}
+              onRetry={handleRetryLoad}
+            />
+          ) : filteredServices.length > 0 ? (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
+                gap: '1.75rem',
+              }}
+            >
+              {filteredServices.map((service) => (
+                <ServiceCard
+                  key={service.id}
+                  service={service}
+                  isCompared={comparedIds.includes(service.id)}
+                  compareDisabled={compareFull && !comparedIds.includes(service.id)}
+                  onToggleCompare={handleToggleCompare}
+                  showOverview
+                />
+              ))}
+            </div>
+          ) : (
+            <DirectoryStatePanel
+              status="empty"
+              searchQuery={searchQuery}
+              activeCategory={activeCategory}
+              hasActiveFilters={hasFilterFacets}
+              totalServices={allServices.length}
+              onReset={handleResetFilters}
+              onClearSearch={() => handleSearchChange('')}
+            />
+          )}
+        </div>
         <p className="sr-only" role="status" aria-live="polite">{directoryAnnouncement}</p>
 
         {/* Floating Comparison Tray */}
