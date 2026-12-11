@@ -75,6 +75,8 @@ Retention for all of these: until deleted by the person (no automatic expiry).
 | `civic_evidence_bundles_v1` | `verifiableEvidenceBundleStorage.js` | Append-only verifiable evidence bundle manifests with Merkle roots and hash chains | Drafts and in-progress work |
 | `civic_evidence_bundle_files_v1` | `verifiableEvidenceBundleStorage.js` | Local raw file payloads and byte representations for evidence items | Drafts and in-progress work |
 | `civic_evidence_bundle_audits_v1` | `verifiableEvidenceBundleStorage.js` | Verification audit history and cryptographic check logs | Drafts and in-progress work |
+| `civic_evidence_custody_ledgers_v1` | `evidenceCustodyLedgerExtension.js` | Hash-chained custody events per evidence bundle, including consent versions, review and appeal decisions, corrections and deletions (#2766). Pseudonymous actor ids and reasons only; personal data is refused | Drafts and in-progress work |
+| `civic_evidence_custody_deletions_v1` | `evidenceCustodyLedgerExtension.js` | Deletion records (tombstones) for deleted evidence bundles: bundle id, time, actor id, reason, counts and final custody hash (#2766) | Drafts and in-progress work |
 | `civic_grievance_drafts_v1` | `civicGrievanceDraftingService.js` | User-controlled formal civic grievance drafts and facts | Drafts and in-progress work |
 | `civic_life_event_journeys` | `lifeEventNavigatorService.js` | Saved life-event roadmap progress, hidden tasks and regional selections | Drafts and in-progress work |
 | `civicbridge_eligibility_assessments` | `assessmentStorage.js` | Answers and results of eligibility checks | Drafts and in-progress work |
@@ -303,3 +305,13 @@ This feature has a server side, unlike most of the app. Details: [form-ocr-revie
 - **Deletion by the person**: the applicant can delete a submission at any time from "My submissions"; a help-desk submission can be deleted by whoever holds its receipt code. Deletion removes the whole record immediately.
 - **Audit**: `formOcrReviewAudit` keeps a hash-chained, value-free log (event type, time, form id, area key, role, status, field keys, counts). It is not deleted with the submission, so deletions remain accountable; it holds no form values, names or receipt codes.
 - **Not covered by Clear my data**: server-side submissions are not deleted by the browser's **Clear my data** screen. They are deleted as described above.
+## Handwritten counter intake (#2756)
+
+Staff data, not a citizen's own device data, so it is not part of the "Clear my data" screen and is not in the `localStorage` key list. Details: [Handwritten intake workflow](handwritten-intake-workflow.md).
+
+| Where | Name | What it holds | How long |
+|---|---|---|---|
+| IndexedDB (counter device) | `civic_handwritten_intake_v1` | Completed records waiting to be sent, encrypted with AES-256-GCM under a non-extractable device key (store `keys`); queue status, attempt counts and short error codes (store `items`); the staff reference that owns the queue and the cached role and office (store `meta`) | An unsent record is flagged for a person after 14 days and deleted from the device after 30 days. A sent record keeps only a status line, removed after 14 days. Sign-out locks the queue and deletes the whole database (key included) when nothing is unsent. Staff can delete one flagged record; a supervisor can delete all intake data on the device |
+| IndexedDB (counter device) | `civic_handwritten_intake_demo_v1` | The same, for demo mode with made-up records | Same rules |
+| Firestore (server) | `handwrittenIntakeRecords` | Received records: the typed values, form layout, counter and office, counts, value-free correction analytics, pseudonymous staff reference, payload hash | Values deleted after `HANDWRITTEN_INTAKE_RETENTION_DAYS` (default 90) by the supervisor retention run, or earlier by a supervisor with a reason; a value-free tombstone stays until the `expireAt` TTL removes the document |
+| Firestore (server) | `handwrittenIntakeAudit`, `handwrittenIntakeMeta` | Value-free, hash-chained audit entries and the chain head | Kept as the audit trail; no values or Clerk ids |
