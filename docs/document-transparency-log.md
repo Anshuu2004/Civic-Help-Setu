@@ -2,7 +2,9 @@
 
 Module: `src/services/documentTransparencyLogService.js`. Tests: `src/services/documentTransparencyLogService.test.js`.
 
-An OPTIONAL, pure core for an append-only transparency log of document fingerprints. It is not a blockchain and needs none. It adds no UI, no storage and no network code, and no existing code is changed. Nothing in the app depends on it, so the conventional process stays the source of truth and can always be used instead.
+An OPTIONAL, pure core for an append-only transparency log of document fingerprints. It is not a blockchain and needs none. The module itself has no UI, no storage and no network code. The conventional process stays the source of truth and can always be used instead.
+
+The app integration (API, Firestore storage, roles, key custody, citizen page, issuer dashboard, mirrors and monitoring) was added for #2757 on top of this module, without changing it. See `docs/document-verification-workflow.md`.
 
 ## What is stored, and what is not
 
@@ -84,6 +86,8 @@ Results are codes plus plain text, so a UI can show them as text, read them alou
 ## Not done in this change
 
 No UI, no deployed log, no key custody, no real issuer integration, no mirrors or monitors, no integration with any existing document feature, no evaluation of performance at production scale (the tree is in memory and recomputes ranges with a cache; 100000 entries is the configured cap), and no legal review.
+
+Update (#2757): the UI, API, persistent storage, roles, key custody, mirror and monitor tooling, integration with the document authenticity guide and the vault, and scale tests are now in place; see `docs/document-verification-workflow.md`. A deployed log, real issuers and the legal review are still open.
 
 ## Rollout and rollback
 

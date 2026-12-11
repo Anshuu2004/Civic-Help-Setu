@@ -111,6 +111,17 @@ test('privacy export payloads and audit metadata are server-only', async () => {
   }
 });
 
+test('document transparency log records are server-only (#2757)', async () => {
+  for (const collectionName of ['documentLogEntries', 'documentLogCheckpoints', 'documentLogMeta', 'documentLogAudit']) {
+    const path = `${collectionName}/record-1`;
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+    await assertFails(getDoc(doc(signedOut(), path)));
+  }
+});
+
 test('public-asset damage reports, intake keys, notifications and audit are server-only (#2749)', async () => {
   for (const collectionName of ['publicAssetDamageReports', 'publicAssetDamageIntakeKeys', 'publicAssetDamageNotifications', 'publicAssetDamageAudit']) {
     const path = `${collectionName}/doc-1`;
@@ -151,13 +162,47 @@ test('toilet inspection records are server-only (#2746)', async () => {
 });
 
 test('eligibility policy workflow records are server-only (#2754)', async () => {
-  const collections = ['eligibilityPolicyServices', 'eligibilityPolicyVersions', 'eligibilityPolicyCases', 'eligibilityPolicyNotifications', 'eligibilityPolicyAudit', 'eligibilityPolicyMeta'];
+  const collections = [
+    'eligibilityPolicyServices',
+    'eligibilityPolicyVersions',
+    'eligibilityPolicyCases',
+    'eligibilityPolicyNotifications',
+    'eligibilityPolicyAudit',
+    'eligibilityPolicyMeta',
+  ];
   for (const collectionName of collections) {
     const path = `${collectionName}/doc-1`;
     for (const db of [signedOut(), anonymous('anon1'), citizen('alice'), admin()]) {
       await assertFails(getDoc(doc(db, path)));
       await assertFails(setDoc(doc(db, path), { status: 'approved' }));
     }
+  }
+});
+
+test('government-form OCR review records are server-only (#2755)', async () => {
+  for (const collectionName of ['formOcrSubmissions', 'formOcrReviewAudit', 'formOcrReviewMeta']) {
+    const path = `${collectionName}/record-1`;
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+    await assertFails(getDoc(doc(signedOut(), path)));
+  }
+});
+
+test('building accessibility audit records are server-only (#2751)', async () => {
+  for (const collectionName of [
+    'buildingAccessibilityAudits',
+    'buildingAccessibilityAuditNotifications',
+    'buildingAccessibilityAuditLog',
+    'buildingAccessibilityAuditMeta',
+  ]) {
+    const path = `${collectionName}/record-1`;
+    await assertFails(getDoc(doc(citizen('alice'), path)));
+    await assertFails(setDoc(doc(citizen('alice'), path), record()));
+    await assertFails(getDoc(doc(admin(), path)));
+    await assertFails(setDoc(doc(admin(), path), record()));
+    await assertFails(getDoc(doc(signedOut(), path)));
   }
 });
 
@@ -312,7 +357,7 @@ test('errorReports: cannot be filed as someone else or with a forged status, tim
   await assertFails(setDoc(doc(ctx, 'errorReports/d'), errorReport('alice', { role: 'admin' })));
   await assertFails(setDoc(doc(ctx, 'errorReports/e'), errorReport('alice', { resolutionNotes: 'pre-filled' })));
   await assertFails(setDoc(doc(ctx, 'errorReports/f'), errorReport('alice', { description: 'x'.repeat(2001) })));
-  await assertFails(setDoc(doc(ctx, 'errorReports/g'), errorReport('alice', { description: '' })));
+  await assertFails(setDoc(doc(ctx, 'errorReports/g'), errorReport('alcoice', { description: '' })));
   await assertFails(setDoc(doc(ctx, 'errorReports/h'), errorReport('alice', { description: 7 })));
   const { issueType, ...missing } = errorReport('alice');
   void issueType;
@@ -352,11 +397,33 @@ test('barrierReports: filed by any session; read by filer and admins; moderated 
   await assertFails(updateDoc(doc(admin(), 'barrierReports/b1'), { description: 'edited' }));
 });
 
+test('complaint triage records are server-only (#2752)', async () => {
+  const collections = ['complaintTriageComplaints', 'complaintTriageReceipts', 'complaintTriageNotifications', 'complaintTriageAuditEntries', 'complaintTriageAuditHeads'];
+  for (const collectionName of collections) {
+    for (const db of [signedOut(), anonymous('anon1'), citizen('alice'), admin()]) {
+      await assertFails(getDoc(doc(db, `${collectionName}/x1`)));
+      await assertFails(getDocs(collection(db, collectionName)));
+      await assertFails(setDoc(doc(db, `${collectionName}/x1`), { status: 'awaiting_review', version: 1 }));
+      await assertFails(deleteDoc(doc(db, `${collectionName}/x1`)));
+    }
+  }
+});
+
 test('bottleneckFeedback: only server API may access shared intake and audits', async () => {
   for (const db of [signedOut(), anonymous('anon1'), citizen('alice'), admin()]) {
     await assertFails(setDoc(doc(db, 'bottleneckFeedback/f1'), { serviceId: 'driving-license', status: 'new' }));
     await assertFails(getDoc(doc(db, 'bottleneckFeedback/f1')));
     await assertFails(setDoc(doc(db, 'bottleneckFeedback/f1/audit/1'), { status: 'addressed' }));
+  }
+});
+
+test('handwritten counter intake (#2756): records, audit chain and head are server-only', async () => {
+  for (const path of ['handwrittenIntakeRecords/hci-1', 'handwrittenIntakeAudit/000000000001', 'handwrittenIntakeMeta/auditHead']) {
+    for (const ctx of [citizen('alice'), admin(), anonymous('anon1'), signedOut()]) {
+      await assertFails(getDoc(doc(ctx, path)));
+      await assertFails(setDoc(doc(ctx, path), { status: 'received' }));
+      await assertFails(deleteDoc(doc(ctx, path)));
+    }
   }
 });
 
@@ -427,6 +494,24 @@ test('sourceConflicts and reviewOverrides: admin only', async () => {
       await assertFails(getDoc(doc(ctx, path)));
       await assertFails(setDoc(doc(ctx, path), { status: 'resolved' }));
       await assertFails(deleteDoc(doc(ctx, path)));
+    }
+  }
+});
+
+test('duplicate grievance records are server-only (#2753)', async () => {
+  const collections = [
+    'duplicateGrievanceComplaints',
+    'duplicateGrievancePairs',
+    'duplicateGrievanceNotifications',
+    'duplicateGrievanceAudit',
+    'duplicateGrievanceMeta',
+  ];
+  for (const name of collections) {
+    for (const ctx of [admin(), citizen(), anonymous(), signedOut()]) {
+      await assertFails(getDoc(doc(ctx, `${name}/x1`)));
+      await assertFails(getDocs(collection(ctx, name)));
+      await assertFails(setDoc(doc(ctx, `${name}/x1`), { status: 'pending' }));
+      await assertFails(deleteDoc(doc(ctx, `${name}/x1`)));
     }
   }
 });

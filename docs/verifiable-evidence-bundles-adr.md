@@ -155,3 +155,33 @@ The bundle computes a binary Merkle tree over all entry hashes $[\text{entryHash
 - **Operational Owner:** Civic Help Setu Core Framework & Security Team.
 - **Review Cadence:** Semi-annual cryptographic review and dependency audit.
 - **Backwards Compatibility:** All manifests carry `schemaVersion: "1.0.0"`. Future schema migrations must provide deterministic up-converters without mutating historical entry hashes.
+
+---
+
+## 8. Addendum (#2766): Consent, Human Review and Custody Governance
+
+The #1425 custody ledger now also records consent, human review decisions, overrides, appeals,
+corrections and deletions as custody events. Details, rules and the maintainer-item mapping are in
+[EVIDENCE_BUNDLE_CUSTODY_LEDGER.md](EVIDENCE_BUNDLE_CUSTODY_LEDGER.md) section 6. Decisions that
+affect this ADR:
+
+- **Invariant 1 is kept**: corrections append a new entry and a `SUPERSEDED` event; the original entry
+  and its hashes never change. Deleting a file or a redacted view keeps the entry hash, so the chain and
+  Merkle root still verify. Deleting a bundle leaves a hash-sealed tombstone.
+- **Invariant 3 is kept**: no evidence, consent or decision is stored on a server. The API stays
+  stateless; it only reports `governanceVerification` and `signatureVerification` next to `verified`.
+  Durable server-side custody storage is proposed (create-only Firestore events behind the API) but not
+  built, because it would change this invariant and needs a maintainer decision.
+- **Invariant 5 is extended**: review, override and appeal decisions must name a person and are refused
+  unless marked as taken by a person. Nothing in the app approves, rejects or deletes evidence on its own.
+- **Identity**: a valid hash chain is not proof of who recorded an event or that the reported event
+  happened. Optional ECDSA P-256 signatures, checked against a deployer-configured list of public keys
+  with key ids, versions, roles, rotation and revocation, show only that the key holder signed.
+
+| Failure Mode | Trigger / Cause | System Behavior & Remediation |
+| :--- | :--- | :--- |
+| `CUSTODY_NOT_PERSISTED` | Storage full or blocked when a custody event is written. | The step fails with a visible error instead of keeping the event only in memory. Download a custody backup; restore it later (verified, refuses forks). |
+| `LEDGER_CONFLICT` | An imported archive is older than, or forks from, the ledger on the device. | Import refused in the workspace; nothing is overwritten. |
+| `LEGAL_HOLD` | Deleting evidence while an appeal is pending. | Refused until the appeal outcome is recorded. |
+| Server unreachable | Network or `5xx`/`429` on the verification API. | Retried with backoff, then checked on the device and marked `degraded`. |
+| No device or app available | Outage or field work without the app. | Paper custody form; lines copied in later with `recordManualCustodyEntry`, marked as copied from paper. |

@@ -13,6 +13,7 @@ import recommendationFairnessAudit from "./_lib/handlers/recommendation-fairness
 import explainableServiceRanker from "./_lib/handlers/explainable-service-ranker.js";
 import civicSourceFreshnessPrediction from "./_lib/civic-source-freshness-prediction.js";
 import counterJourney from "./_lib/counter-journey.js";
+import handwrittenIntake from "./_lib/handlers/handwritten-intake.js";
 import importBatches from "./_lib/import-batches.js";
 import neighbourhoodResourceExchange from "./_lib/neighbourhood-resource-exchange.js";
 import roadHazards from "./_lib/road-hazards.js";
@@ -32,6 +33,7 @@ import bottleneckFeedback from "./_lib/handlers/bottleneck-feedback.js";
 import accessibilityAccommodation from "./_lib/handlers/accessibility-accommodation.js";
 import birthDeathCorrection from "./_lib/handlers/birth-death-correction.js";
 import grievanceDepartmentRouting from "./_lib/handlers/grievance-department-routing.js";
+import complaintTriage from "./_lib/handlers/complaint-triage.js";
 import addressChange from "./_lib/handlers/address-change-corrections.js";
 import agentWorkflows from "./_lib/handlers/agent-workflows.js";
 import anganwadiCalendar from "./_lib/handlers/anganwadi-calendar.js";
@@ -68,6 +70,7 @@ import tenderCorrections from "./_lib/handlers/tender-corrections.js";
 import transitConcessions from "./_lib/handlers/transit-concessions.js";
 import transportLostAndFound from "./_lib/handlers/transport-lost-and-found.js";
 import busStopAccessibilityAudit from "./_lib/handlers/bus-stop-accessibility-audit.js";
+import buildingAccessibilityAudits from "./_lib/handlers/building-accessibility-audits.js";
 import openContractingAnalytics from "./_lib/handlers/open-contracting-analytics.js";
 import wardBudgetProposals from "./_lib/handlers/ward-budget-proposals.js";
 import wardAnalytics from "./_lib/handlers/ward-analytics.js";
@@ -153,7 +156,10 @@ import {
 import accessibilityInspector from "./_lib/handlers/accessibility-inspector.js";
 
 import publicToilets from "./_lib/handlers/public-toilets.js";
+import documentVerification from "./_lib/handlers/document-verification.js";
+import duplicateGrievances from "./_lib/handlers/duplicate-grievances.js";
 import toiletInspections from "./_lib/handlers/toilet-inspections.js";
+import formOcrReview from "./_lib/handlers/form-ocr-review.js";
 import pedestrianBarriers from "./_lib/handlers/pedestrian-barriers.js";
 import accessibilityBarrierSla from "./_lib/handlers/accessibility-barrier-sla.js";
 import waterQualityRegister from "./_lib/handlers/water-quality-register.js";
@@ -222,6 +228,7 @@ const baseHandlers = {
   "content-change-summary": contentChangeSummary,
   "privacy-safe-service-feedback": privacySafeServiceFeedback,
   "grievance-department-routing": grievanceDepartmentRouting,
+  "complaint-triage": complaintTriage,
   "fair-scheduler": fairScheduler,
   "partner-ingestion": partnerIngestion,
   "abuse-control-plane": abuseControlPlane,
@@ -235,6 +242,7 @@ const baseHandlers = {
   "explainable-service-ranker": explainableServiceRanker,
   "civic-source-freshness-prediction": civicSourceFreshnessPrediction,
   "counter-journey": counterJourney,
+  "handwritten-intake": handwrittenIntake,
   "import-batches": importBatches,
   "neighbourhood-resource-exchange": neighbourhoodResourceExchange,
   "road-hazards": roadHazards,
@@ -311,9 +319,12 @@ const baseHandlers = {
   "property-tax-objection": propertyTaxObjection,
   "catalog-completeness-score": catalogCompletenessScore,
   "certificate-readiness": certificateReadiness,
+  "document-verification": documentVerification,
   "official-url-validator": officialUrlValidator,
   "public-toilets": publicToilets,
+  "duplicate-grievances": duplicateGrievances,
   "toilet-inspections": toiletInspections,
+  "form-ocr-review": formOcrReview,
   "rental-checklist-corrections": rentalChecklist,
   "send-email": sendEmail,
   "senior-proxy-assistance": seniorProxyAssistance,
@@ -333,6 +344,7 @@ const baseHandlers = {
   "transit-concessions": transitConcessions,
   "transport-lost-and-found": transportLostAndFound,
   "bus-stop-accessibility-audit": busStopAccessibilityAudit,
+  "building-accessibility-audits": buildingAccessibilityAudits,
   "ward-budget-proposals": wardBudgetProposals,
   "water-quality-register": waterQualityRegister,
   "waterbody-restoration": waterbodyRestoration,
@@ -637,6 +649,7 @@ export function createApiDispatcher({
       "agent-memory-scope",
       "agent-approval-inbox",
       "grievance-department-routing",
+      "complaint-triage",
       "grievance-completeness-coach",
       "civic-issue-category-guide",
       "accessibility-barrier-sla",
@@ -652,6 +665,7 @@ export function createApiDispatcher({
       "library-resource-directory",
       "anganwadi-calendar",
       "school-defect-register",
+      "duplicate-grievances",
       "road-sign-inspections",
       "public-asset-damage",
       "flood-depth-reports",
@@ -667,6 +681,7 @@ export function createApiDispatcher({
       "office-queue-observatory",
       "transport-lost-and-found",
       "bus-stop-accessibility-audit",
+      "building-accessibility-audits",
       "waste-collection-reliability",
       "water-meter-dispute",
       "property-tax-objection",
@@ -674,6 +689,7 @@ export function createApiDispatcher({
       "birth-death-correction",
       "pension-life-certificate",
       "certificate-readiness",
+      "document-verification",
       "udid-journey-navigator",
       "scholarship-delay-tracker",
       "civic-agent-policy",
@@ -682,10 +698,12 @@ export function createApiDispatcher({
       "recommendation-fairness-audit",
       "civic-source-freshness-prediction",
       "counter-journey",
+      "handwritten-intake",
       "import-batches",
       "neighbourhood-resource-exchange",
       "road-hazards",
       "streetlight-outage-reports",
+      "form-ocr-review",
     ];
     const delegatedRoute = delegatedApiRoutes.find(
       (route) => targetRoute === route || targetRoute.startsWith(`${route}/`)

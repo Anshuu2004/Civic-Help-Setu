@@ -72,6 +72,16 @@ export default function DocumentAuthenticityPage({
           )}
         </div>
 
+        <section aria-label="Issuer record check">
+          <h2>Check a file against its issuer’s record (optional)</h2>
+          <p>
+            Some issuing offices may publish document fingerprints in an optional log. If yours does, you can check a
+            file against its record. The file is fingerprinted on your device and is not uploaded. A missing record does
+            not mean a document is false; the office’s own channel above still decides.
+          </p>
+          <p><Link to="/document-verification">Check a document against the issuer log</Link></p>
+        </section>
+
         <h2>Report a scam</h2>
         <p>
           If money has been taken, call {CYBERCRIME_HELPLINE} at once. File reports at{' '}

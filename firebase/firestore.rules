@@ -633,6 +633,40 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Document transparency log (#2757): server API only (Clerk log roles, Admin SDK transactions).
+    // The log is public through /api/document-verification read endpoints, never through direct reads.
+    match /documentLogEntries/{entryId} {
+      allow read, write: if false;
+    }
+    match /documentLogCheckpoints/{checkpointId} {
+      allow read, write: if false;
+    }
+    match /documentLogMeta/{metaId} {
+      allow read, write: if false;
+    }
+    match /documentLogAudit/{eventId} {
+      allow read, write: if false;
+    }
+
+    // Duplicate grievance workflow (#2753): server API only. Complaints, candidate pairs,
+    // notifications and the audit chain are written in Admin SDK transactions after the
+    // API has checked the Clerk role and ward jurisdiction.
+    match /duplicateGrievanceComplaints/{complaintId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievancePairs/{pairId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievanceNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievanceAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /duplicateGrievanceMeta/{metaId} {
+      allow read, write: if false;
+    }
+
     // Toilet inspection workflow (#2746): server API only (Clerk staff roles, Admin SDK transactions).
     match /toiletInspections/{inspectionId} {
       allow read, write: if false;
@@ -650,11 +684,68 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Government-form OCR review (#2755): server API only (Clerk roles, Admin SDK transactions).
+    // Submissions hold sealed (AES-256-GCM) values and expire through the `expiresAt` TTL.
+    match /formOcrSubmissions/{submissionId} {
+      allow read, write: if false;
+    }
+    match /formOcrReviewAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /formOcrReviewMeta/{metaId} {
+      allow read, write: if false;
+    }
+
+    // Handwritten counter intake (#2756): server API only. Records hold applicant details typed
+    // from paper forms; the audit chain and its head are value-free. Admin SDK transactions only.
+    match /handwrittenIntakeRecords/{intakeId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeAudit/{entryId} {
+      allow read, write: if false;
+    }
+    match /handwrittenIntakeMeta/{docId} {
+      allow read, write: if false;
+    }
+
+    // Public-building accessibility audits (#2751): server API only (Clerk staff roles, Admin SDK transactions).
+    match /buildingAccessibilityAudits/{auditId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditLog/{entryId} {
+      allow read, write: if false;
+    }
+    match /buildingAccessibilityAuditMeta/{metaId} {
+      allow read, write: if false;
+    }
+
     // Governed Agent Tool Registry (#1146): server-only audit & revocation records.
     match /agent_tool_registry_revocations/{revocationId} {
       allow read, write: if false;
     }
     match /agent_tool_registry_audit/{auditId} {
+      allow read, write: if false;
+    }
+
+    // Complaint triage workflow (#2752): server API only. Complaints, receipts,
+    // notifications and the audit chain are written in Admin SDK transactions after
+    // the Clerk session, role and area are checked; no client reads or writes them.
+    match /complaintTriageComplaints/{complaintId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageReceipts/{receiptId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageNotifications/{notificationId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageAuditEntries/{entryId} {
+      allow read, write: if false;
+    }
+    match /complaintTriageAuditHeads/{jurisdictionId} {
       allow read, write: if false;
     }
 

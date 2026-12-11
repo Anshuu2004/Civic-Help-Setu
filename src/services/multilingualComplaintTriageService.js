@@ -4,8 +4,9 @@
  * A pure, dependency-free core that suggests a category, urgency queue and
  * department for a complaint, keeps deterministic rules separate from the learned
  * model, and sends anything uncertain, urgent, statutory, out of jurisdiction or in
- * an unsupported language to a human queue. It has no storage, network or UI and
- * nothing imports it yet. The existing grievance routing services are not changed.
+ * an unsupported language to a human queue. It has no storage, network or UI of its
+ * own. The complaint workflow in src/services/complaintTriageWorkflowService.js (#2752)
+ * connects it to the app. The existing grievance routing services are not changed.
  *
  * Layers (kept separate on purpose):
  *   1. Text handling       normalizeText, detectScript, redactText
@@ -586,8 +587,11 @@ export function applyRules(text, policy = DEFAULT_POLICY) {
  * `jurisdiction` maps wardId to `{ departments?: { category: deptId } }`; a ward not
  * in the table is out of jurisdiction. `classify` is an optional replacement for the
  * built-in model with the same return shape as `predictProbabilities`.
+ * `classifyScripts` (optional) lists the scripts `classify` was built for, for example
+ * `['latin']`. Text in one of those scripts counts as covered even without a trained
+ * model. Left out, only `model.trainedScripts` decides coverage, as before.
  */
-export function triageComplaint(input, { model, jurisdiction, classify, policy: overrides } = {}) {
+export function triageComplaint(input, { model, jurisdiction, classify, classifyScripts, policy: overrides } = {}) {
   const policy = policyOf(overrides);
   if (!input || typeof input.complaintId !== 'string' || !ID_RE.test(input.complaintId)) fail('invalid_id', 'complaintId is required');
   if (typeof input.text !== 'string' || input.text.trim().length === 0 || input.text.length > 20000) fail('invalid_text', 'text must be a non-empty string up to 20000 characters');
@@ -611,7 +615,8 @@ export function triageComplaint(input, { model, jurisdiction, classify, policy: 
   }
 
   let prediction = null;
-  const supported = model && model.trainedScripts && model.trainedScripts[lang.script] >= 10;
+  const classifyCovers = typeof classify === 'function' && Array.isArray(classifyScripts) && classifyScripts.includes(lang.script);
+  const supported = classifyCovers || (model && model.trainedScripts && model.trainedScripts[lang.script] >= 10);
   if (!lang.letters) {
     flags.push(/\p{L}/u.test(stripRedactionTokens(redaction.text)) ? 'unrecognised_script' : 'no_readable_text');
     reasons.push('language_unknown');

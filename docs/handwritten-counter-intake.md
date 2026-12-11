@@ -4,6 +4,8 @@ Module: `src/services/handwrittenCounterIntakeService.js`. Tests: `src/services/
 
 A pure, dependency-free core for the parts around a handwriting recogniser at a civic counter. The recogniser itself is NOT included and none is bundled: it is a replaceable component that must be chosen and evaluated per script. This module adds no UI and no storage, and no existing code is changed.
 
+**Used by the counter intake workflow (#2756).** The staff page `/handwritten-intake`, the encrypted IndexedDB queue and the sync API `/api/handwritten-intake` are built on this module. See [Handwritten intake workflow](handwritten-intake-workflow.md). For that, `createOfflineQueue` gained optional additions that leave the behaviour above unchanged for existing callers: the item id is passed to `seal` and `unseal` (so the ciphertext can be bound to its item), `unseal` may return a promise, `enqueueAsync` accepts a `seal` that returns a promise, `snapshot()` and `options.restore` persist and reload the sealed items (`restored()` counts entries that could not be loaded), `remove(id)` deletes a synced or `needs_attention` item, `sync(send, { ignoreBackoff: true })` sends items still in backoff, and a sender result with `permanent: true` moves the item straight to `needs_attention`.
+
 ## What is in it
 
 1. Image preprocessing on plain grayscale arrays (`{ width, height, data }`, 0 is ink): 3x3 median denoise, Otsu threshold, skew estimation by projection profile (+-15 degrees, 0.5 degree steps), deskew, and `preprocessPage` which runs them and returns what was done. It is a small pure-JS stand-in so the behaviour is deterministic and testable. A deployment may use OpenCV for speed and quality, provided it keeps the same contract and records its version. Images are size-limited (4096 per side, 4 million pixels).
@@ -34,7 +36,7 @@ paper form -> scan or photo (outside this module)
 - `createOfflineQueue` requires `seal` and `unseal` functions and refuses to start without them, so plaintext cannot be stored by accident. This module does not implement encryption. A deployment must supply real authenticated encryption and key management (for example a key held by the device's secure storage). The tests use a toy reversible function and prove nothing about cryptographic strength.
 - Items are retried with backoff (30 s doubling to a 6 h cap, 8 attempts by default), then become `needs_attention`. Stale items (default 14 days) also become `needs_attention`. Nothing unsynced is deleted automatically. A person calls `retry`.
 - The queue is bounded (500 items). When it is full `enqueue` throws, so staff know to sync before taking more.
-- The queue object is in memory. Persisting it to device storage is the integrator's job and must use the sealed form only.
+- The queue object is in memory. Persisting it to device storage is the integrator's job and must use the sealed form only. The #2756 workflow does this with `snapshot()` and `restore` in `src/services/handwrittenIntakeSecureQueue.js` (AES-256-GCM, non-extractable key in IndexedDB).
 
 ## Failure and fallback
 
@@ -69,7 +71,7 @@ Collect only the schema's fields. Raw images are not accepted by the record, que
 
 ## Accessibility and multilingual notes
 
-Reasons and flags are codes, so a UI can render them in the counter's language. This module ships no translations. A counter UI must support large touch targets, keyboard use, screen readers, high contrast and low-bandwidth operation, and must show uncertainty as text. None of that UI is built here.
+Reasons and flags are codes, so a UI can render them in the counter's language. This module ships no translations. A counter UI must support large touch targets, keyboard use, screen readers, high contrast and low-bandwidth operation, and must show uncertainty as text. None of that UI is built here; the #2756 staff page renders the reasons in English, Hindi, Bengali and Tamil.
 
 ## Limits
 
@@ -77,7 +79,7 @@ Reasons and flags are codes, so a UI can render them in the counter's language. 
 - The preprocessing is simple. It handles global skew and speckle noise, not warped pages, shadows, curved lines or heavy background texture.
 - Script detection counts characters by Unicode range. Short or numeric text may have no script.
 - Language-specific post-processing is limited to digits and look-alike letters. Spelling correction, transliteration and name matching are not included.
-- In-memory queue and record. No persistence or crash recovery here.
+- In-memory queue and record. No persistence or crash recovery here (the #2756 workflow adds an encrypted IndexedDB store and server-side idempotency around it).
 
 ## Rollout and rollback
 
