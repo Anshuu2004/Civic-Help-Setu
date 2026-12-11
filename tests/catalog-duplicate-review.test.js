@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import handler from '../api/_lib/handlers/catalog-duplicate-review.js';
+import { createCatalogDuplicateReviewHandler } from '../api/_lib/handlers/catalog-duplicate-review.js';
+
+// Stands in for the Clerk check (#1973): the reviewer comes from a verified session token, never
+// from x-actor-role headers. See tests/catalog-duplicate-review-auth.test.js for the real verifier.
+const TEST_REVIEWERS = {
+  'admin-token': { id: 'user_admin', role: 'admin' },
+  'maintainer-token': { id: 'user_maintainer', role: 'maintainer', jurisdiction: 'National' },
+};
+const verifyActor = async (req) => {
+  const token = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '');
+  const actor = TEST_REVIEWERS[token];
+  return actor ? { ok: true, actor } : { ok: false, status: 401, error: 'Authentication required.' };
+};
+const handler = createCatalogDuplicateReviewHandler({ verifyActor });
 
 function makeRes() {
   const res = {
@@ -45,7 +58,7 @@ describe('catalog-duplicate-review API handler (#1580, #1953)', () => {
       {
         method: 'POST',
         url: '/api/catalog-duplicate-review/review',
-        headers: { 'x-actor-role': 'admin' },
+        headers: { authorization: 'Bearer admin-token' },
         body: {
           pairId: 'a___b',
           decision: 'MARKED_DISTINCT',
@@ -64,7 +77,7 @@ describe('catalog-duplicate-review API handler (#1580, #1953)', () => {
       {
         method: 'POST',
         url: '/api/catalog-duplicate-review/review',
-        headers: { 'x-actor-role': 'maintainer', 'x-actor-jurisdiction': 'National' },
+        headers: { authorization: 'Bearer maintainer-token' },
         body: {
           pairId: 'svc-a___svc-b',
           decision: 'CONFIRMED_DUPLICATE',
@@ -83,7 +96,7 @@ describe('catalog-duplicate-review API handler (#1580, #1953)', () => {
       {
         method: 'GET',
         url: '/api/catalog-duplicate-review/audit-log',
-        headers: { 'x-actor-role': 'admin' },
+        headers: { authorization: 'Bearer admin-token' },
       },
       logRes
     );
@@ -119,7 +132,7 @@ describe('catalog-duplicate-review API handler (#1580, #1953)', () => {
       {
         method: 'POST',
         url: '/api/catalog-duplicate-review/merge',
-        headers: { 'x-actor-role': 'maintainer', 'x-actor-jurisdiction': 'National' },
+        headers: { authorization: 'Bearer maintainer-token' },
         body: {
           primaryId: 'dup-1',
           secondaryId: 'dup-2',
@@ -139,7 +152,7 @@ describe('catalog-duplicate-review API handler (#1580, #1953)', () => {
       {
         method: 'POST',
         url: '/api/catalog-duplicate-review/merge',
-        headers: { 'x-actor-role': 'maintainer', 'x-actor-jurisdiction': 'National' },
+        headers: { authorization: 'Bearer maintainer-token' },
         body: {
           primaryId: 'dup-1',
           secondaryId: 'dup-2',

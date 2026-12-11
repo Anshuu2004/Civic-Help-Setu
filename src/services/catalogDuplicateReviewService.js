@@ -25,6 +25,7 @@ import {
   DEFAULT_SIMILARITY_THRESHOLD,
 } from './duplicateServiceDetector.js';
 import { getAllServices, CUSTOM_SERVICES_KEY } from './serviceCatalog.js';
+import { roleOf } from './accessControl.js';
 import { safeHttpUrl } from '../utils/safeContent.js';
 
 export const DUPLICATE_REVIEW_AUDIT_KEY = 'civicbridge_duplicate_review_audit_log';
@@ -53,6 +54,20 @@ const getStorage = () =>
 export function hasForbiddenPII(text) {
   if (!text || typeof text !== 'string') return false;
   return EMAIL_RE.test(text) || PHONE_RE.test(text) || AADHAAR_RE.test(text);
+}
+
+/**
+ * The reviewer for the browser workspace: the signed-in user, with the role taken from the account
+ * and nothing else (#1973). roleOf gives exactly "admin" or "citizen", so only an admin account
+ * passes authorizeDuplicateReviewer; a role chosen on the page or sent by the caller never counts.
+ */
+export function reviewerFromUser(user) {
+  if (!user || typeof user !== 'object') return null;
+  return {
+    id: user.id,
+    role: roleOf(user),
+    jurisdiction: typeof user.jurisdiction === 'string' && user.jurisdiction ? user.jurisdiction : undefined,
+  };
 }
 
 export function authorizeDuplicateReviewer(actor, requiredJurisdiction = null) {

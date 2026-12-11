@@ -1,6 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CatalogDuplicateReviewWorkspace from './CatalogDuplicateReviewWorkspace.jsx';
+
+// The workspace reads the reviewer from the signed-in account (#1973).
+vi.mock('../context/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'user_admin', role: 'admin', username: 'Test Admin' } }),
+}));
 
 describe('CatalogDuplicateReviewWorkspace', () => {
   it('renders candidate pairs, side-by-side field comparison, and merge/dismiss controls', () => {
