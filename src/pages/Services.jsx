@@ -13,14 +13,22 @@ import ComparisonFloatingTray from '../components/services/ComparisonFloatingTra
 import { comparisonService, MAX_COMPARE_LIMIT } from '../services/comparisonService';
 import { getSearchSuggestions, rankAndFilterServices } from '../services/searchRankingEngine';
 import StandardPageHeader from '../components/common/StandardPageHeader';
-import { Layers, Scale, Building2, Share2 } from 'lucide-react';
-import { parseServiceFilters, normalizeSearchQuery, buildShareableDirectoryUrl } from '../utils/searchParams';
+import { Layers, Scale, Building2 } from 'lucide-react';
+import {
+  parseServiceFilters,
+  normalizeSearchQuery,
+  buildShareableDirectoryUrl,
+  isSensitiveShareText,
+  listOmittedShareFilters,
+} from '../utils/searchParams';
 import { parseJurisdictionFilters } from '../services/jurisdictionService';
 import RtiBuilderModal from '../components/services/RtiBuilderModal';
 import GrievanceClassificationRouterModal from '../components/grievance/GrievanceClassificationRouterModal';
 import DirectoryKeyboardHelp from '../components/services/DirectoryKeyboardHelp';
 import SelectedServicesCsvExportControl from '../components/services/SelectedServicesCsvExportControl';
 import CategoryBreadcrumbs from '../components/services/CategoryBreadcrumbs';
+import DirectoryShareLink from '../components/services/DirectoryShareLink';
+import { PERSONAL_DETAILS_NOTICE } from '../services/directoryShareLinkService';
 
 const Services = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -138,10 +146,23 @@ const Services = () => {
     setSearchParams(nextParams, { replace });
   };
 
+  // The search and eligibility boxes write into the address bar, which ends up in browser history
+  // and in any copied link. Text that looks like an ID, phone or case number, email or secret is
+  // refused instead of being written there (#1964).
+  const [personalDetailsNotice, setPersonalDetailsNotice] = useState('');
+  const updateFreeTextParam = (key, value) => {
+    if (isSensitiveShareText(value)) {
+      setPersonalDetailsNotice(PERSONAL_DETAILS_NOTICE);
+      return;
+    }
+    setPersonalDetailsNotice('');
+    updateParam(key, value, '', { replace: true });
+  };
+
   const handleCategoryChange = (cat) => updateParam('cat', cat, 'All');
-  const handleSearchChange = (query) => updateParam('q', normalizeSearchQuery(query), '', { replace: true });
+  const handleSearchChange = (query) => updateFreeTextParam('q', normalizeSearchQuery(query));
   const handleModeChange = (mode) => updateParam('mode', mode, 'All');
-  const handleEligibilityChange = (value) => updateParam('elig', value, '', { replace: true });
+  const handleEligibilityChange = (value) => updateFreeTextParam('elig', value);
   const handleDifficultyChange = (diff) => updateParam('diff', diff, 'All');
   const handleDepartmentChange = (dept) => updateParam('dept', dept, 'All');
   const handleStateChange = (state) => {
@@ -177,39 +198,30 @@ const Services = () => {
   }, [searchParams]);
 
   const handleResetFilters = () => {
+    setPersonalDetailsNotice('');
     setSearchParams({}, { replace: false });
     setDirectoryAnnouncement('All directory filters reset.');
   };
 
-  const [shareCopiedNotice, setShareCopiedNotice] = useState('');
-  const handleCopyShareLink = async () => {
-    const sharePath = buildShareableDirectoryUrl(
-      '/services',
-      {
-        searchQuery,
-        category: activeCategory,
-        department: selectedDepartment,
-        mode: selectedMode,
-        difficulty: selectedDifficulty,
-        fee: selectedFee,
-        speed: selectedSpeed,
-        sortBy,
-        state: selectedState,
-        district: selectedDistrict
-      },
-      { categories, departments }
-    );
-    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : sharePath;
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(fullUrl);
-        setShareCopiedNotice('Copied shareable directory link.');
-        return;
-      }
-    } catch {
-      // Clipboard blocked; fall through to announce URL path
-    }
-    setShareCopiedNotice(`Shareable directory URL ready: ${sharePath}`);
+  // The link keeps only allowlisted, non-sensitive filters (src/utils/searchParams.js); the page
+  // says which choices were left out.
+  const buildShareLink = () => {
+    const filters = {
+      searchQuery,
+      category: activeCategory,
+      department: selectedDepartment,
+      mode: selectedMode,
+      eligibility: eligibilityQuery,
+      difficulty: selectedDifficulty,
+      fee: selectedFee,
+      speed: selectedSpeed,
+      sortBy,
+      state: selectedState,
+      district: selectedDistrict
+    };
+    const sharePath = buildShareableDirectoryUrl('/services', filters, { categories, departments });
+    const url = typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : sharePath;
+    return { url, omitted: listOmittedShareFilters(filters) };
   };
 
   const handleSelectChip = (chip) => {
@@ -419,25 +431,31 @@ const Services = () => {
         {/* Quick Filter Presets Chips */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
           <QuickFilterPresets activePresetId={activePresetId} onSelectPreset={handleSelectPreset} />
-          <button
-            type="button"
-            onClick={handleCopyShareLink}
-            className="btn btn-outline"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
-          >
-            <Share2 size={14} aria-hidden="true" />
-            <span>Copy Shareable Link</span>
-          </button>
+          <DirectoryShareLink buildLink={buildShareLink} resetKey={searchParams.toString()} />
         </div>
-        {shareCopiedNotice && (
-          <p className="sr-only" role="status" aria-live="polite">{shareCopiedNotice}</p>
-        )}
         <noscript>
           <form method="get" action="/services" style={{ marginBottom: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             <input type="text" name="q" defaultValue={searchQuery} aria-label="Search civic services" placeholder="Search services..." />
             <button type="submit">Apply Directory Filters</button>
           </form>
         </noscript>
+
+        <p
+          className={personalDetailsNotice ? undefined : 'sr-only'}
+          role="status"
+          aria-live="polite"
+          style={personalDetailsNotice ? {
+            margin: '0.75rem 0',
+            padding: '0.65rem 0.85rem',
+            borderRadius: '0.75rem',
+            border: '1px solid rgba(234, 88, 12, 0.45)',
+            background: 'rgba(234, 88, 12, 0.08)',
+            color: 'var(--text-primary)',
+            fontSize: '0.85rem',
+          } : undefined}
+        >
+          {personalDetailsNotice}
+        </p>
 
         {/* Multi-Faceted Filter & Search Toolbar */}
         <FilterToolbar
