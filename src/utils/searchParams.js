@@ -106,12 +106,29 @@ export const SHAREABLE_FILTER_KEYS = Object.freeze([
   'district'
 ]);
 
+// Values that identify a person, a case or a session. Service names such as "Aadhaar update",
+// "PAN card" or "password reset" are ordinary directory searches and must stay shareable, so a
+// keyword only counts when a value follows it (#1964).
 const SENSITIVE_SHARE_PATTERNS = [
+  // Aadhaar-like 12-digit numbers, with or without spaces or dashes
   /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/,
+  // PAN
   /\b[A-Z]{5}\d{4}[A-Z]\b/i,
+  // Email address
   /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+  // Indian mobile number, also written as 5 + 5 digits
   /\b(?:\+91[\s-]?)?[6-9]\d{9}\b/,
-  /\b(?:bearer|token|session|auth|password|otp|aadhaar|pan|case\s*(?:id|no|number)|application\s*(?:id|no|number))\b/i
+  /\b[6-9]\d{4}[\s-]\d{5}\b/,
+  // Any other number of 8 or more digits, also with single spaces or dashes between them
+  // (account, ration card or application numbers, or an Aadhaar number still being typed)
+  /\d(?:[\s-]?\d){7,}/,
+  // Bearer tokens and JWTs
+  /\bbearer\s+[\w.~+/=-]{8,}/i,
+  /\beyJ[\w-]{5,}\.[\w-]{5,}/,
+  // A secret keyword followed by a value that contains a digit ("otp 4821", "token=ab12cd")
+  /\b(?:token|session|auth|password|passwd|pwd|otp)\b\s*[:=#-]?\s*(?=[\w.~+/-]*\d)[\w.~+/-]{4,}/i,
+  // A case or application reference followed by its number ("case #4455", "application no. 2024/17")
+  /\b(?:case|application|applicant|reference|ref|acknowledgement|acknowledgment|ack|complaint|grievance|registration|reg)\s*(?:id|no\.?|num|number|#)\s*[:=#.-]?\s*[A-Z]*\d/i
 ];
 
 export const isSensitiveShareText = (value) => {
@@ -168,6 +185,20 @@ export const buildShareableFilterParams = (filters = {}, { categories = [], depa
   }
 
   return params;
+};
+
+/**
+ * Which of the current choices a shared link leaves out, so the page can say so (#1964):
+ * 'search' when the search text looks like personal details, 'eligibility' whenever there is
+ * eligibility text (it can describe the person's own situation, so it is never shared).
+ */
+export const listOmittedShareFilters = (filters = {}) => {
+  const omitted = [];
+  const query = normalizeText(filters.searchQuery ?? filters.q ?? '', MAX_SEARCH_LENGTH);
+  if (query && isSensitiveShareText(query)) omitted.push('search');
+  const eligibility = normalizeText(filters.eligibility ?? filters.elig ?? '', MAX_ELIGIBILITY_LENGTH);
+  if (eligibility) omitted.push('eligibility');
+  return omitted;
 };
 
 export const buildShareableDirectoryUrl = (basePath = '/services', filters = {}, known = {}) => {

@@ -3,7 +3,8 @@ import {
   buildShareableDirectoryUrl,
   buildShareableFilterParams,
   decodeShareableDirectoryFilters,
-  isSensitiveShareText
+  isSensitiveShareText,
+  listOmittedShareFilters
 } from './searchParams.js';
 
 const known = {
@@ -91,3 +92,51 @@ describe('shareable directory filter URL (#1944)', () => {
   });
 });
 
+
+describe('personal-details screening for directory links (#1964)', () => {
+  it.each([
+    'Aadhaar update',
+    'aadhaar card enrollment',
+    'PAN card',
+    'PAN Card Application Form (49A/49AA)',
+    'password reset',
+    'OTP not received',
+    'case status',
+    'application number',
+    'auth letter',
+    'birth certificate 2024',
+    'pincode 110001',
+  ])('keeps the ordinary search "%s" shareable', (text) => {
+    expect(isSensitiveShareText(text)).toBe(false);
+    expect(buildShareableFilterParams({ searchQuery: text }, known).get('q')).toBe(text);
+  });
+
+  it.each([
+    ['an Aadhaar-like number', 'aadhaar 1234 5678 9012'],
+    ['a dashed Aadhaar-like number', '1234-5678-9012'],
+    ['a PAN', 'abcde1234f'],
+    ['an email address', 'help me citizen@example.com'],
+    ['a mobile number', '+91 9876543210'],
+    ['a mobile number written 5 + 5', '98765 43210'],
+    ['a long account-like number', 'ration 123456789'],
+    ['the first 8 digits of a spaced Aadhaar number', 'aadhaar 1234 5678'],
+    ['an OTP with its value', 'otp 482913'],
+    ['a token with its value', 'token=ab12cd34'],
+    ['a bearer token', 'Bearer abcdefghijkl'],
+    ['a JWT', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig'],
+    ['a case number', 'widow pension case #4455'],
+    ['an application number', 'application no. 2024/17'],
+    ['a complaint reference', 'complaint id CMP77'],
+  ])('treats %s as personal details', (_name, text) => {
+    expect(isSensitiveShareText(text)).toBe(true);
+    expect(buildShareableFilterParams({ searchQuery: text }, known).has('q')).toBe(false);
+  });
+
+  it('lists the choices a shared link leaves out', () => {
+    expect(listOmittedShareFilters({ searchQuery: 'birth certificate' })).toEqual([]);
+    expect(listOmittedShareFilters({ searchQuery: 'case no 4455' })).toEqual(['search']);
+    expect(listOmittedShareFilters({ searchQuery: 'pension', eligibility: 'widow' })).toEqual(['eligibility']);
+    expect(listOmittedShareFilters({ eligibility: '   ' })).toEqual([]);
+    expect(listOmittedShareFilters()).toEqual([]);
+  });
+});
