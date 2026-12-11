@@ -68,6 +68,15 @@ export default function AppointmentPrepReminder({
   const notesHintId = `${baseId}-notes-hint`;
   const notesErrorId = `${baseId}-notes-error`;
   const errorBannerId = `${baseId}-error-banner`;
+  // Separate from errorBannerId: both banners can be on screen at once, and a failed save must
+  // move focus to its own message, not to the load problem above it (#1961).
+  const loadErrorBannerId = `${baseId}-load-error`;
+  const listHeadingId = `${baseId}-list-heading`;
+  const submitButtonId = `${baseId}-submit`;
+  // Per-reminder controls, so focus can go back to the control a person came from (#1961).
+  const editButtonId = (id) => `${baseId}-edit-${id}`;
+  const deleteButtonId = (id) => `${baseId}-delete-${id}`;
+  const cancelDeleteButtonId = (id) => `${baseId}-cancel-delete-${id}`;
 
   const [loadState, setLoadState] = useState(() =>
     loadAppointmentReminders(storage, serviceId)
@@ -224,11 +233,30 @@ export default function AppointmentPrepReminder({
   };
 
   const handleCancelEdit = () => {
+    // The Cancel edit button disappears, so focus goes back to the reminder's Edit button (#1961).
+    focusTargetRef.current = editingId && reminders.some((r) => r.id === editingId)
+      ? editButtonId(editingId)
+      : submitButtonId;
     setEditingId(null);
     setFieldErrors({});
     setFormErrors([]);
     setForm(EMPTY_FORM());
     setStatusMessage('Edit cancelled.');
+  };
+
+  const handleAskDelete = (reminder) => {
+    setConfirmDeleteId(reminder.id);
+    // The Delete button is replaced by the confirmation; focus the safe choice, Cancel (#1961).
+    focusTargetRef.current = cancelDeleteButtonId(reminder.id);
+    setStatusMessage(
+      `Delete the reminder on ${formatReminderDisplay(reminder, today ? { today } : {}).dateLabel}? Choose Yes, delete or Cancel.`
+    );
+  };
+
+  const handleCancelDelete = (reminder) => {
+    setConfirmDeleteId(null);
+    focusTargetRef.current = deleteButtonId(reminder.id);
+    setStatusMessage('Delete cancelled. The reminder is kept.');
   };
 
   const handleConfirmDelete = (id) => {
@@ -252,6 +280,8 @@ export default function AppointmentPrepReminder({
     }
     setConfirmDeleteId(null);
     setStatusMessage('Reminder deleted from this browser.');
+    // The reminder and its buttons are gone: focus the list heading rather than the top of the page.
+    focusTargetRef.current = listHeadingId;
   };
 
   const dateDescribedBy = [dateHintId, fieldErrors.date ? dateErrorId : null]
@@ -313,7 +343,7 @@ export default function AppointmentPrepReminder({
 
       {!loadState.ok && (
         <div
-          id={errorBannerId}
+          id={loadErrorBannerId}
           role="alert"
           tabIndex={-1}
           style={{
@@ -502,6 +532,7 @@ export default function AppointmentPrepReminder({
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
+            id={submitButtonId}
             type="submit"
             className="btn btn-primary"
             disabled={disabled}
@@ -538,7 +569,7 @@ export default function AppointmentPrepReminder({
       </p>
 
       <div style={{ marginTop: '0.85rem' }}>
-        <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.92rem' }}>
+        <h4 id={listHeadingId} tabIndex={-1} style={{ margin: '0 0 0.5rem', fontSize: '0.92rem' }}>
           Saved local reminders for {serviceName || 'this service'} ({reminders.length})
         </h4>
         {reminders.length === 0 ? (
@@ -618,6 +649,7 @@ export default function AppointmentPrepReminder({
 
                     <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                       <button
+                        id={editButtonId(reminder.id)}
                         type="button"
                         className="btn btn-secondary"
                         disabled={disabled}
@@ -637,11 +669,12 @@ export default function AppointmentPrepReminder({
 
                       {!isConfirmingDelete ? (
                         <button
+                          id={deleteButtonId(reminder.id)}
                           type="button"
                           className="btn btn-secondary"
                           disabled={disabled}
                           aria-label={`Delete reminder on ${display.dateLabel}`}
-                          onClick={() => setConfirmDeleteId(reminder.id)}
+                          onClick={() => handleAskDelete(reminder)}
                           style={{
                             fontSize: '0.8rem',
                             padding: '0.3rem 0.65rem',
@@ -659,16 +692,19 @@ export default function AppointmentPrepReminder({
                             type="button"
                             className="btn btn-secondary"
                             disabled={disabled}
+                            aria-label={`Yes, delete the reminder on ${display.dateLabel}`}
                             onClick={() => handleConfirmDelete(reminder.id)}
                             style={{ fontSize: '0.8rem', padding: '0.3rem 0.65rem' }}
                           >
                             Yes, delete
                           </button>
                           <button
+                            id={cancelDeleteButtonId(reminder.id)}
                             type="button"
                             className="btn btn-secondary"
                             disabled={disabled}
-                            onClick={() => setConfirmDeleteId(null)}
+                            aria-label={`Cancel deleting the reminder on ${display.dateLabel}`}
+                            onClick={() => handleCancelDelete(reminder)}
                             style={{ fontSize: '0.8rem', padding: '0.3rem 0.65rem' }}
                           >
                             Cancel
