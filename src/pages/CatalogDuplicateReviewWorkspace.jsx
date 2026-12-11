@@ -5,6 +5,7 @@ import {
   mergeDuplicateRecords,
   previewDuplicateMerge,
   hasForbiddenPII,
+  reviewerFromUser,
 } from '../services/catalogDuplicateReviewService';
 import {
   REVIEW_STATUS,
@@ -14,13 +15,17 @@ import {
   extractOfficialUrls,
 } from '../services/duplicateServiceDetector';
 import { safeHttpUrl } from '../utils/safeContent';
+import { useAuth } from '../context/AuthContext';
 
 export default function CatalogDuplicateReviewWorkspace({ initialServices = null }) {
   const [threshold, setThreshold] = useState(DEFAULT_SIMILARITY_THRESHOLD);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [jurisdictionFilter, setJurisdictionFilter] = useState('all');
-  const [actorRole, setActorRole] = useState('maintainer');
+  // The reviewer is the signed-in account, never a role picked on the page (#1973).
+  const { user } = useAuth();
+  const reviewer = reviewerFromUser(user);
+  const canDecide = reviewer?.role === 'admin';
   const [notesByPair, setNotesByPair] = useState({});
   const [primaryByPair, setPrimaryByPair] = useState({});
   const [previewPairId, setPreviewPairId] = useState(null);
@@ -77,7 +82,7 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
         decision,
         notes: note,
         jurisdiction: extractJurisdictionText(candidate.serviceA),
-        actor: { role: actorRole },
+        actor: reviewer,
         confirmed: true,
       });
       setPreviewPairId(null);
@@ -127,7 +132,7 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
         services: initialServices,
         notes: note,
         jurisdiction: extractJurisdictionText(candidate.serviceA),
-        actor: { role: actorRole },
+        actor: reviewer,
         confirmed: true,
         persistToCatalog: !Array.isArray(initialServices),
       });
@@ -237,19 +242,12 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
         </div>
 
         <div>
-          <label htmlFor="dup-role" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600 }}>
-            Reviewer role
-          </label>
-          <select
-            id="dup-role"
-            value={actorRole}
-            onChange={(e) => setActorRole(e.target.value)}
-            style={{ width: '100%', padding: '0.45rem 0.6rem', marginTop: '0.25rem' }}
-          >
-            <option value="maintainer">Maintainer</option>
-            <option value="admin">Admin</option>
-            <option value="citizen">Citizen (Read-only)</option>
-          </select>
+          <span style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600 }}>Reviewer</span>
+          <p id="dup-reviewer" style={{ margin: '0.35rem 0 0', fontSize: '0.85rem' }}>
+            {canDecide
+              ? `${user.username || user.fullName || 'Signed-in admin'} (admin)`
+              : 'Read-only: only a signed-in admin can record decisions or merge records.'}
+          </p>
         </div>
       </section>
 
@@ -500,25 +498,31 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
                   <button
                     type="button"
-                    disabled={!candidate.serviceA?.id || !candidate.serviceB?.id || candidate.reviewStatus === REVIEW_STATUS.MERGED}
+                    disabled={!canDecide || !candidate.serviceA?.id || !candidate.serviceB?.id || candidate.reviewStatus === REVIEW_STATUS.MERGED}
                     onClick={() => setPreviewPairId(isPreviewingMerge ? null : candidate.pairId)}
                   >
                     Preview Merge &amp; Attribution
                   </button>
                   <button
                     type="button"
+                    disabled={!canDecide}
+                    aria-describedby="dup-reviewer"
                     onClick={() => handleDecision(candidate, REVIEW_STATUS.CONFIRMED_DUPLICATE)}
                   >
                     Confirm Duplicate
                   </button>
                   <button
                     type="button"
+                    disabled={!canDecide}
+                    aria-describedby="dup-reviewer"
                     onClick={() => handleDecision(candidate, REVIEW_STATUS.MARKED_DISTINCT)}
                   >
                     Mark Distinct
                   </button>
                   <button
                     type="button"
+                    disabled={!canDecide}
+                    aria-describedby="dup-reviewer"
                     onClick={() => handleDecision(candidate, REVIEW_STATUS.PENDING)}
                   >
                     Reset Pending
@@ -544,7 +548,7 @@ export default function CatalogDuplicateReviewWorkspace({ initialServices = null
                       <strong>{mergePreview.relinkableFeedbackCount}</strong> correction feedback report(s).
                     </p>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button type="button" onClick={() => handleMergeConfirm(candidate)}>
+                      <button type="button" disabled={!canDecide} onClick={() => handleMergeConfirm(candidate)}>
                         Confirm Human-Reviewed Merge
                       </button>
                       <button type="button" onClick={() => setPreviewPairId(null)}>

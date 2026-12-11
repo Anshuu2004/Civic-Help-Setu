@@ -722,8 +722,17 @@ function AppRoot() {
                             <Route path="/admin/bulk-edit-preview" element={<BulkEditPreviewWorkspace />} />
                             <Route path="/scheduled-publication" element={<ScheduledPublicationWorkspace />} />
                             <Route path="/scheduled-updates" element={<ScheduledPublicationWorkspace />} />
-                            <Route path="/catalog-duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
-                            <Route path="/duplicate-review" element={<CatalogDuplicateReviewWorkspace />} />
+                            {/* Merging or archiving catalogue records is an admin action (#1973). */}
+                            <Route path="/catalog-duplicate-review" element={
+                              <ProtectedRoute requiredRole="admin">
+                                <CatalogDuplicateReviewWorkspace />
+                              </ProtectedRoute>
+                            } />
+                            <Route path="/duplicate-review" element={
+                              <ProtectedRoute requiredRole="admin">
+                                <CatalogDuplicateReviewWorkspace />
+                              </ProtectedRoute>
+                            } />
                             <Route path="/service-archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
                             <Route path="/archive-restore" element={<ServiceArchiveRestoreWorkspace />} />
                             <Route path="/catalog-change-reason" element={<CatalogChangeReasonWorkspace />} />
