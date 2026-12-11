@@ -161,6 +161,24 @@ test('toilet inspection records are server-only (#2746)', async () => {
   }
 });
 
+test('eligibility policy workflow records are server-only (#2754)', async () => {
+  const collections = [
+    'eligibilityPolicyServices',
+    'eligibilityPolicyVersions',
+    'eligibilityPolicyCases',
+    'eligibilityPolicyNotifications',
+    'eligibilityPolicyAudit',
+    'eligibilityPolicyMeta',
+  ];
+  for (const collectionName of collections) {
+    const path = `${collectionName}/doc-1`;
+    for (const db of [signedOut(), anonymous('anon1'), citizen('alice'), admin()]) {
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(setDoc(doc(db, path), { status: 'approved' }));
+    }
+  }
+});
+
 test('government-form OCR review records are server-only (#2755)', async () => {
   for (const collectionName of ['formOcrSubmissions', 'formOcrReviewAudit', 'formOcrReviewMeta']) {
     const path = `${collectionName}/record-1`;

@@ -2,7 +2,9 @@
 
 Module: `src/services/versionedEligibilityPolicyService.js`. Tests: `src/services/versionedEligibilityPolicyService.test.js`.
 
-A pure, dependency-free core. Rules are JSON data (no code, no eval). Each evaluation shows matched criteria, unmet criteria, missing fields, missing evidence, the rule version and its effective date, and a plain-language explanation. It adds no UI and no storage, and no existing code is changed. Existing engines (`eligibilityRuleEngine.js`, `eligibilityRulesVersioningService.js` and others) are left as they are; this module does not replace them and is not wired to them.
+A pure, dependency-free core. Rules are JSON data (no code, no eval). Each evaluation shows matched criteria, unmet criteria, missing fields, missing evidence, the rule version and its effective date, and a plain-language explanation. The module itself has no UI and no storage. Existing engines (`eligibilityRuleEngine.js`, `eligibilityRulesVersioningService.js` and others) are left as they are; this module does not replace them.
+
+It is wired into the app by the eligibility rules workflow (#2754): stored policies and versions, an API with sign-in, a citizen page, a staff page, human decisions and appeals. See [eligibility-policy-workflow.md](eligibility-policy-workflow.md). The workflow rebuilds a registry from storage on every request with the `restore` option below.
 
 ## Principles
 
@@ -36,6 +38,10 @@ approved -> withdraw | rollback (new version copying an older one)
 - `activeAt(service, date)` returns the approved version in effect on that date. The latest `effectiveFrom` wins.
 - Rollback publishes a NEW approved version that copies an older one from a chosen date, closes the open period of the version it replaces, and records `rollbackOf`.
 - The audit log is a SHA-256 hash chain (`verifyAuditLog`). Evaluations are logged with service, version, applicant reference and outcome, and no applicant values.
+
+### Restoring a registry from storage
+
+`createPolicyRegistry({ restore: { versions, decisions } })` rebuilds a registry from stored state. Each `versions` entry is `{ ruleSet, status: draft | approved | withdrawn, publishedBy, approvedBy? }` and each rule set is validated again; each `decisions` entry is a value returned earlier by `recordDecision`, `appeal` or `resolveAppeal`. Anything malformed throws `bad_restore` and nothing is restored. Restoring records no audit events (they were recorded when the steps happened). At most 500 versions and 500 decisions (`RESTORE_LIMITS`).
 
 ## Simulation and conflict detection
 
@@ -75,11 +81,11 @@ Only the fields named by the rule set are needed. No raw documents or biometric 
 
 ## Accessibility and multilingual notes
 
-Explanations are lines with a stable `code` plus text from a replaceable catalog (`options.messages`) and per-criterion `text` written by the rule author in any language. This module ships no translations. A UI must show the explanation as text (not colour only), support screen readers, and work on small screens. These UI parts are not implemented.
+Explanations are lines with a stable `code` plus text from a replaceable catalog (`options.messages`) and per-criterion `text` written by the rule author in any language. This module ships no translations. A UI must show the explanation as text (not colour only), support screen readers, and work on small screens. The pages added in #2754 do this; see [eligibility-policy-workflow.md](eligibility-policy-workflow.md).
 
 ## Limits
 
-- In-memory registry, no persistence or concurrency control.
+- In-memory registry. Persistence and concurrency control are added by the workflow in #2754 (one Firestore transaction per step).
 - No ML here at all. Field extraction is a separate module and enters only as `ml_extracted` values.
 - Rule sets in tests are synthetic. No real scheme, threshold or law is encoded.
 - Conflict detection is static and conservative, as described.

@@ -1478,6 +1478,56 @@
       ]
     },
     {
+      "collectionGroup": "eligibilityPolicyCases",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "citizenRef", "order": "ASCENDING" },
+        { "fieldPath": "updatedAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "eligibilityPolicyCases",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "state", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "updatedAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "eligibilityPolicyCases",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "updatedAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "eligibilityPolicyNotifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "audienceRef", "order": "ASCENDING" },
+        { "fieldPath": "createdAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "eligibilityPolicyNotifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "audienceRole", "order": "ASCENDING" },
+        { "fieldPath": "jurisdictionKey", "order": "ASCENDING" },
+        { "fieldPath": "createdAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "eligibilityPolicyNotifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "audienceRole", "order": "ASCENDING" },
+        { "fieldPath": "createdAtMs", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "formOcrSubmissions",
       "queryScope": "COLLECTION",
       "fields": [

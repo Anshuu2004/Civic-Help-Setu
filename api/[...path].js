@@ -142,6 +142,7 @@ import publicAssetDamage from "./_lib/handlers/public-asset-damage.js";
 import illegalDumpingHotspots from "./_lib/handlers/illegal-dumping-hotspots.js";
 import streetlightOutageReports from "./_lib/handlers/streetlight-outage-reports.js";
 import signalOutageReports from "./_lib/handlers/signal-outage-reports.js";
+import eligibilityPolicies from "./_lib/handlers/eligibility-policies.js";
 import heatReliefObservations from "./_lib/handlers/heat-relief-observations.js";
 
 import { GET as graphGET, POST as graphPOST } from "./_lib/graphRoute.js";
@@ -365,6 +366,7 @@ const baseHandlers = {
   "illegal-dumping-hotspots": illegalDumpingHotspots,
   "streetlight-outage-reports": streetlightOutageReports,
   "signal-outage-reports": signalOutageReports,
+  "eligibility-policies": eligibilityPolicies,
   "public-projects": publicProjects,
   "tenant-administration": tenantAdministration,
   "ghg-inventory": ghgInventory,
@@ -670,6 +672,7 @@ export function createApiDispatcher({
       "toilet-inspections",
       "illegal-dumping-hotspots",
       "signal-outage-reports",
+      "eligibility-policies",
       "workflow-completion-analytics",
       "contact-verification-campaign",
       "public-contact-directory",
